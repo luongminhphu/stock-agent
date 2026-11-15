@@ -34,6 +34,10 @@ class BriefDelivery(Protocol):
     async def deliver(self, brief: Any, *, phase: str) -> None: ...
 
 
+class DeliveryNotReady(RuntimeError):
+    """Discord delivery not wired yet (bot not ready / channel missing)."""
+
+
 class BriefingListener:
     """Subscribe BriefingRequestedEvent và execute briefing pipeline."""
 
@@ -63,6 +67,21 @@ class BriefingListener:
         logger.info("briefing_listener.registered")
 
     async def _handle(self, event: BriefingRequestedEvent) -> None:
+        try:
+            await self.run(
+                event.brief_type, triggered_by=event.triggered_by, event_id=event.event_id
+            )
+        except DeliveryNotReady:
+            return  # event path keeps its historical silent skip (already logged)
+
+    async def run(
+        self, phase: str, *, triggered_by: str = "scheduler", event_id: str | None = None
+    ) -> None:
+        """Generate + persist + deliver one brief. Raises on failure (callers decide).
+
+        Scheduled jobs call this directly (briefing.jobs) so the run ledger records
+        the real outcome; the event path (manual triggers) still works via _handle.
+        """
         from src.briefing.service import BriefingService
         from src.platform.bootstrap import (
             get_briefing_agent,
@@ -72,11 +91,9 @@ class BriefingListener:
         from src.platform.db import AsyncSessionLocal
         from src.watchlist.service import WatchlistService
 
-        phase = event.brief_type  # "morning" | "eod"
-
         if self._delivery is None or not self._delivery.is_ready(phase):
             logger.warning("briefing_listener.delivery_not_ready", phase=phase)
-            return
+            raise DeliveryNotReady(phase)
 
         try:
             async with AsyncSessionLocal() as session:
@@ -106,8 +123,8 @@ class BriefingListener:
             logger.info(
                 "briefing_listener.sent",
                 phase=phase,
-                event_id=event.event_id,
-                triggered_by=event.triggered_by,
+                event_id=event_id,
+                triggered_by=triggered_by,
             )
 
             # Emit BriefingReadyEvent — consumed by readmodel.CacheSubscriber
@@ -127,8 +144,8 @@ class BriefingListener:
             logger.exception(
                 "briefing_listener.error",
                 phase=phase,
-                event_id=event.event_id,
-                triggered_by=event.triggered_by,
+                event_id=event_id,
+                triggered_by=triggered_by,
                 error=str(exc),
             )
             raise  # Re-raise → EventBus records in dead_letters, worker continues
