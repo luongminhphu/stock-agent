@@ -18,17 +18,27 @@ export function linear(d0, d1, r0, r1) {
   return (v) => r0 + (v - d0) * k;
 }
 
-/** Re-render on resize and on colour-scheme change. Returns a disposer. */
+/** Re-render on resize and on colour-scheme change, at most once per frame. Returns a disposer. */
 export function autoRender(host, draw) {
+  let frame = 0;
+  const schedule = () => {
+    if (!frame) frame = requestAnimationFrame(() => { frame = 0; draw(); });
+  };
   draw();
-  const ro = new ResizeObserver(() => draw());
+  const ro = new ResizeObserver(schedule);
   ro.observe(host);
   const mq = matchMedia('(prefers-color-scheme: dark)');
   const meta = document.querySelector('meta[name="color-scheme"]');
-  const mo = meta ? new MutationObserver(draw) : null;
+  const mo = meta ? new MutationObserver(schedule) : null;
   mo?.observe(meta, { attributes: true });
-  mq.addEventListener('change', draw);
-  return () => { ro.disconnect(); mo?.disconnect(); mq.removeEventListener('change', draw); };
+  mq.addEventListener('change', schedule);
+  return () => {
+    cancelAnimationFrame(frame);
+    ro.disconnect(); mo?.disconnect(); mq.removeEventListener('change', schedule);
+  };
 }
+
+/** Smallest text in any chart (MASTER §2: 12px floor, SVG included). */
+export const FONT = 12;
 
 export const axisLabel = (v) => fmtPrice(Math.round(v / 500) * 500);

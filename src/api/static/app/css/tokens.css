@@ -26,6 +26,8 @@
     --surface-2:   light-dark(#EFEEEA, #22262F);
     --rule:        light-dark(#E4E2DC, #2A2E38);
     --rule-strong: light-dark(#CFCCC4, #3A3F4B);
+    /* information-bearing graphics + input borders: >= 3:1 on --bg/--surface/--surface-2 (WCAG 1.4.11) */
+    --graphic:     light-dark(#85827A, #6B7180);
     --text:        light-dark(#16181D, #EDEEF2);
     --text-muted:  light-dark(#575B66, #9EA3B0);
     --accent:      light-dark(#3B4CCA, #9AA6FF);
@@ -45,8 +47,9 @@
     --chart-ink:  light-dark(#2A2E3A, #D5D8E2);
     --chart-grid: light-dark(#ECEAE4, #262A33);
     --dur: 140ms;
+    --dur-exit: 100ms;
 
-    --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; --s6: 28px; --s7: 40px;
+    --s0: 2px; --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; --s6: 28px; --s7: 40px;
     --radius: 12px; --radius-sm: 8px;
     --fs-xs: 12px; --fs-sm: 13px; --fs-md: 15px; --fs-lg: 17px; --fs-xl: 22px; --fs-2xl: 30px; --fs-3xl: 44px;
     --shadow: 0 1px 2px light-dark(#0000000D, #00000066);

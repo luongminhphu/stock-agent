@@ -1,18 +1,30 @@
 /* base — reset, typography, focus, motion. */
 @layer base {
   *, *::before, *::after { box-sizing: border-box; }
-  html { -webkit-text-size-adjust: 100%; }
+  /* Keep keyboard focus clear of the sticky header (and the fixed bottom nav on phones):
+     WCAG 2.2 focus-not-obscured. Values track .top / .bottom heights in components.css. */
+  html { -webkit-text-size-adjust: 100%; scroll-padding-top: 104px; }
   body { margin: 0; background: var(--bg); color: var(--text); font: 400 var(--fs-md)/1.5 var(--font-ui); }
   h1, h2, h3 { margin: 0; line-height: 1.2; text-wrap: balance; }
   p { margin: 0; text-wrap: pretty; }
+  small { font-size: var(--fs-xs); } /* never let the UA shrink below the 12px floor */
   a { color: var(--accent); text-underline-offset: 3px; }
   button { font: inherit; color: inherit; }
   :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
   .num { font-family: var(--font-num); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
   .muted { color: var(--text-muted); }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .skip-link { position: absolute; left: 8px; top: -48px; background: var(--surface); padding: 8px 12px; border-radius: 8px; z-index: 50; }
-  .skip-link:focus { top: 8px; }
+  .skip-link { position: absolute; left: var(--s2); top: -48px; background: var(--surface); padding: var(--s2) var(--s3); border-radius: var(--radius-sm); z-index: 50; }
+  .skip-link:focus { top: var(--s2); }
+  /* The UA `[hidden]` rule does not reach SVG elements: without this the sprite renders as a
+     300×150 box. <use> still resolves symbols inside a display:none sprite. */
+  svg[hidden] { display: none; }
+  /* Phosphor symbols from the inline sprite in index.html; colour follows the text. */
+  .icon { width: 20px; height: 20px; flex: none; fill: currentColor; vertical-align: middle; }
+  .icon--nav { width: 24px; height: 24px; }
+  @media (max-width: 760px) {
+    html { scroll-padding-top: 96px; scroll-padding-bottom: 72px; }
+  }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
   }
