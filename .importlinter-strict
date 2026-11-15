@@ -1,0 +1,87 @@
+# Strict ownership contracts (warn mode) — xem .importlinter cho contract blocking.
+# `src` là namespace package → liệt kê từng segment làm root package.
+[importlinter]
+root_packages =
+    src.ai
+    src.api
+    src.bot
+    src.briefing
+    src.core
+    src.market
+    src.platform
+    src.portfolio
+    src.readmodel
+    src.thesis
+    src.watchlist
+include_external_packages = False
+
+# ── Strict contracts (Giai đoạn 2, chế độ cảnh báo) ───────────────────────────
+# Mỗi contract là một quy tắc ownership trong README. CI chạy file này với
+# continue-on-error; mỗi PR backend giảm số vi phạm. Khi một contract về 0 vi phạm,
+# chuyển nó sang .importlinter (blocking). Không thêm ignore_imports để "làm xanh".
+# Chạy: PYTHONPATH=. lint-imports --config .importlinter-strict --no-cache
+
+[importlinter:contract:adapters-no-repository]
+name = api/bot là adapter mỏng — không import repository (đi qua service/readmodel)
+type = forbidden
+allow_indirect_imports = True
+source_modules =
+    src.api
+    src.bot
+forbidden_modules =
+    src.thesis.repository
+    src.watchlist.repository
+    src.portfolio.repository
+    src.briefing.repository
+    src.ai.memory.repository
+
+[importlinter:contract:ai-no-domain]
+name = ai không chứa rule thesis/watchlist/portfolio — ngữ cảnh vào ai dưới dạng DTO
+type = forbidden
+allow_indirect_imports = True
+source_modules =
+    src.ai
+forbidden_modules =
+    src.thesis
+    src.watchlist
+    src.portfolio
+    src.briefing
+
+[importlinter:contract:domain-no-ai-client]
+name = chỉ ai.agents gọi ai.client — domain dùng agent facade
+type = forbidden
+allow_indirect_imports = True
+source_modules =
+    src.thesis
+    src.watchlist
+    src.portfolio
+    src.briefing
+    src.readmodel
+    src.market
+    src.core
+forbidden_modules =
+    src.ai.client
+
+[importlinter:contract:portfolio-independent]
+name = portfolio không import thesis/watchlist/briefing/ai (portfolio/README)
+type = forbidden
+allow_indirect_imports = True
+source_modules =
+    src.portfolio
+forbidden_modules =
+    src.thesis
+    src.watchlist
+    src.briefing
+    src.ai
+
+[importlinter:contract:readmodel-read-only]
+name = readmodel chỉ đọc — không gọi AI, adapter thị trường hay service locator
+type = forbidden
+allow_indirect_imports = True
+source_modules =
+    src.readmodel
+forbidden_modules =
+    src.ai.agents
+    src.ai.client
+    src.market.adapters
+    src.platform.bootstrap

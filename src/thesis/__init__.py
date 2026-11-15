@@ -3,7 +3,6 @@
 Public API:
     Models:       Thesis, Assumption, Catalyst, ThesisReview, ThesisSnapshot
     Enums:        ThesisStatus, AssumptionStatus, CatalystStatus, ReviewVerdict
-    Repository:   ThesisRepository
     Services:     ThesisService, ScoringService, InvalidationService
     Listeners:    ThesisReviewListener  (Wave 6 — event-driven review loop)
     DTOs:         CreateThesisInput, UpdateThesisInput
@@ -25,7 +24,6 @@ from src.thesis.models import (
     ThesisSnapshot,
     ThesisStatus,
 )
-from src.thesis.repository import ThesisRepository
 from src.thesis.scoring_service import ScoringService
 from src.thesis.service import (
     CreateThesisInput,
@@ -51,8 +49,6 @@ __all__ = [
     "AssumptionStatus",
     "CatalystStatus",
     "ReviewVerdict",
-    # Repository
-    "ThesisRepository",
     # Services
     "ThesisService",
     "ScoringService",
