@@ -22,7 +22,8 @@ from src.bot.commands.base import BaseCog
 from src.bot.commands.thesis_aggregate_embeds import build_aggregate_embed
 from src.bot.commands.thesis_embeds import STATUS_ICON
 from src.platform.logging import get_logger
-from src.thesis import ThesisRepository, ThesisStatus
+from src.thesis import ThesisStatus
+from src.thesis.repository import ThesisRepository
 from src.thesis.service import CreateThesisInput, ThesisNotFoundError, ThesisService
 
 logger = get_logger(__name__)
