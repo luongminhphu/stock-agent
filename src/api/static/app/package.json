@@ -1,0 +1,6 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "Marks js/ as ES modules for node --test. No dependencies.",
+  "scripts": { "test": "node --test tests/*.test.js" }
+}

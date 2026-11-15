@@ -95,3 +95,11 @@ async def test_security_headers_present(client):
     assert "default-src 'self'" in csp and "frame-ancestors 'none'" in csp
     assert "'sha256-" in csp  # inline theme bootstrap whitelisted by hash
     assert r.headers["x-content-type-options"] == "nosniff"
+
+
+async def test_new_app_requires_login(with_key, remote_client):
+    r = await remote_client.get("/app")
+    assert r.status_code == 303 and r.headers["location"] == "/dashboard/login"
+    ok = await remote_client.get("/app", headers={HEADER_NAME: KEY})
+    assert ok.status_code == 200 and "stock-agent" in ok.text
+    assert (await remote_client.get("/app/js/core/escape.js")).status_code == 200

@@ -68,6 +68,8 @@ _STATIC_DIR = Path(__file__).resolve().parent / "static"
 _DASHBOARD_DIR = _STATIC_DIR / "dashboard"
 _DASHBOARD_HTML = _DASHBOARD_DIR / "index.html"
 _LOGIN_HTML = _DASHBOARD_DIR / "login.html"
+_APP_DIR = _STATIC_DIR / "app"
+_APP_HTML = _APP_DIR / "index.html"
 
 # Inline SVG favicon — no file needed, no 404.
 _FAVICON_SVG = (
@@ -139,7 +141,7 @@ def create_app() -> FastAPI:
         redirect_slashes=False,
     )
 
-    csp = build_csp(inline_script_hashes(_DASHBOARD_HTML, _LOGIN_HTML))
+    csp = build_csp(inline_script_hashes(_DASHBOARD_HTML, _LOGIN_HTML, _APP_HTML))
     app.middleware("http")(make_security_headers_middleware(csp))
     app.middleware("http")(request_context_middleware)
 
@@ -167,6 +169,17 @@ def create_app() -> FastAPI:
     # Serve dashboard HTML with no-store cache header so index.html is always
     # fresh. This explicit route is registered BEFORE the /dashboard asset mount
     # so FastAPI matches it first for the exact path GET /dashboard.
+    # New UI (design-system/stock-agent, Giai đoạn 2+). Runs alongside /dashboard until
+    # every screen has migrated; same login cookie.
+    @app.get("/app", include_in_schema=False, response_model=None)
+    async def serve_app(request: Request) -> FileResponse | RedirectResponse:
+        if not is_authenticated(request):
+            return RedirectResponse("/dashboard/login", status_code=303)
+        return FileResponse(_APP_HTML, headers={"cache-control": _CACHE_NO_STORE})
+
+    if _APP_DIR.exists():
+        app.mount("/app", _CacheBustedStaticFiles(directory=_APP_DIR, html=False), name="app-assets")
+
     @app.get("/dashboard/login", include_in_schema=False)
     async def serve_login() -> FileResponse:
         return FileResponse(_LOGIN_HTML, headers={"cache-control": _CACHE_NO_STORE})

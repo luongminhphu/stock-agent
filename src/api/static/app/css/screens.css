@@ -1,0 +1,6 @@
+/* screens — one section per screen (js/screens/<name>/). Filled in Giai đoạn 3. */
+@layer screens {
+  .placeholder { max-width: 62ch; display: grid; gap: var(--s3); }
+  .kitchen { display: grid; gap: var(--s4); }
+  .kitchen .row { display: flex; gap: var(--s3); align-items: center; flex-wrap: wrap; }
+}
