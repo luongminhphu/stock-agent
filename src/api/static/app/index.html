@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<script>try{document.querySelector('meta[name="color-scheme"]').content=localStorage.getItem("color-scheme")||"light dark"}catch(e){}</script>
+<title>stock-agent</title>
+<link rel="preload" href="/app/fonts/be-vietnam-pro-vietnamese-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/app/app.bundle.css?v=1">
+</head>
+<body>
+<a class="skip-link" href="#screen">Bỏ qua điều hướng</a>
+<header class="top">
+  <div class="top-in">
+    <a class="brand" href="#/hom-nay">stock-agent</a>
+    <nav class="tabs" aria-label="Điều hướng chính" data-nav>
+      <a href="#/hom-nay">Hôm nay</a><a href="#/danh-muc">Danh mục</a><a href="#/ke-hoach">Kế hoạch</a><a href="#/thi-truong">Thị trường</a><a href="#/phai-sinh">Phái sinh</a>
+    </nav>
+    <label class="search"><span aria-hidden="true">⌕</span><span class="sr-only">Tìm mã</span>
+      <input id="search" type="search" placeholder="Tìm mã…" autocomplete="off" enterkeyhint="go"><kbd>/</kbd></label>
+    <div class="scheme" role="group" aria-label="Giao diện">
+      <button type="button" data-scheme="light dark">Tự động</button><button type="button" data-scheme="light">Sáng</button><button type="button" data-scheme="dark">Tối</button>
+    </div>
+  </div>
+  <div class="strip num" aria-label="Chỉ số thị trường" id="strip"></div>
+</header>
+<main id="screen" tabindex="-1"></main>
+<nav class="bottom" aria-label="Điều hướng chính" data-nav>
+  <a href="#/hom-nay">Hôm nay</a><a href="#/danh-muc">Danh mục</a><a href="#/ke-hoach">Kế hoạch</a><a href="#/thi-truong">Thị trường</a><a href="#/phai-sinh">Phái sinh</a>
+</nav>
+<script type="module" src="/app/js/main.js?v=1"></script>
+</body>
+</html>
