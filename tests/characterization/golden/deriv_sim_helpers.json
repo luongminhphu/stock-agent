@@ -1,0 +1,88 @@
+{
+ "atr": 452.14,
+ "levels": [
+  [
+   1333.5,
+   1378.5
+  ],
+  [
+   1338.5,
+   1383.5
+  ],
+  [
+   1333.5,
+   1378.5
+  ],
+  [
+   1366.5,
+   1321.5
+  ],
+  [
+   1371.5,
+   1326.5
+  ],
+  [
+   1366.5,
+   1321.5
+  ]
+ ],
+ "levels_atr": [
+  1333.05,
+  1378.25
+ ],
+ "points": [
+  12.400000000000091,
+  -12.400000000000091
+ ],
+ "primary": [
+  "base",
+  "fade",
+  "base",
+  "base"
+ ],
+ "signal_side": [
+  "LONG",
+  "SHORT",
+  null,
+  null
+ ],
+ "stats": {
+  "avg_loss": null,
+  "avg_win": null,
+  "by_reason": {
+   "roll": 0,
+   "signal": 0,
+   "stop": 0,
+   "target": 0
+  },
+  "losses": 0,
+  "max_drawdown": 0,
+  "profit_factor": null,
+  "total_pnl": 0,
+  "trades": 0,
+  "win_rate": null,
+  "win_rate_long": null,
+  "win_rate_short": null,
+  "wins": 0
+ },
+ "stats_empty": {
+  "avg_loss": null,
+  "avg_win": null,
+  "by_reason": {
+   "roll": 0,
+   "signal": 0,
+   "stop": 0,
+   "target": 0
+  },
+  "losses": 0,
+  "max_drawdown": 0,
+  "profit_factor": null,
+  "total_pnl": 0,
+  "trades": 0,
+  "win_rate": null,
+  "win_rate_long": null,
+  "win_rate_short": null,
+  "wins": 0
+ },
+ "trade_pnl": 2239999.9999999907
+}

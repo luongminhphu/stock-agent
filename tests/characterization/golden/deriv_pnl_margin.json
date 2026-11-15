@@ -1,0 +1,51 @@
+{
+ "margin": [
+  22958500.0,
+  94390800.0
+ ],
+ "margin_rate": 54020000.0,
+ "pnl": [
+  1179999.9999999953,
+  -3570000.000000027,
+  -1179999.9999999953,
+  3570000.000000027,
+  1179999.9999999953,
+  -3570000.000000027
+ ],
+ "round_tick": [
+  1350.0,
+  1350.0,
+  1350.1,
+  1350.0
+ ],
+ "view": {
+  "code": "VN30F2612",
+  "days_to_expiry": 32,
+  "entry_price": 1340.2,
+  "expiry": "2026-12-17",
+  "initial_margin": 45566800,
+  "mark_price": 1352.7,
+  "notional": 270540000,
+  "pnl_on_margin_pct": 5.49,
+  "pnl_points": 12.5,
+  "qty": 2,
+  "roll_warning": false,
+  "side": "LONG",
+  "unrealized_pnl": 2500000
+ },
+ "view_short": {
+  "code": "VN30F2701",
+  "days_to_expiry": 67,
+  "entry_price": 1360.0,
+  "expiry": "2027-01-21",
+  "initial_margin": 23120000,
+  "mark_price": 1352.7,
+  "notional": 135270000,
+  "pnl_on_margin_pct": 3.16,
+  "pnl_points": 7.3,
+  "qty": 1,
+  "roll_warning": false,
+  "side": "SHORT",
+  "unrealized_pnl": 730000
+ }
+}

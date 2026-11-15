@@ -1,0 +1,137 @@
+{
+ "analogs": [
+  {
+   "entry_close": 15700.0,
+   "entry_date": "2015-12-24",
+   "max_drawdown": {
+    "120": -0.1943,
+    "60": -0.0675
+   },
+   "returns": {
+    "120": -0.1854,
+    "60": 0.0274
+   }
+  },
+  {
+   "entry_close": 20230.0,
+   "entry_date": "2019-01-03",
+   "max_drawdown": {
+    "120": -0.1686,
+    "60": -0.1661
+   },
+   "returns": {
+    "120": 0.0756,
+    "60": -0.0776
+   }
+  },
+  {
+   "entry_close": 22580.0,
+   "entry_date": "2020-06-12",
+   "max_drawdown": {
+    "120": -0.0027,
+    "60": -0.0027
+   },
+   "returns": {
+    "120": 0.0691,
+    "60": 0.0461
+   }
+  },
+  {
+   "entry_close": 23490.0,
+   "entry_date": "2020-12-02",
+   "max_drawdown": {
+    "120": -0.1064,
+    "60": -0.0013
+   },
+   "returns": {
+    "120": -0.0843,
+    "60": 0.1205
+   }
+  },
+  {
+   "entry_close": 22860.0,
+   "entry_date": "2021-11-23",
+   "max_drawdown": {
+    "120": -0.1448,
+    "60": -0.1448
+   },
+   "returns": {
+    "120": -0.0984,
+    "60": 0.1225
+   }
+  }
+ ],
+ "as_of": "2024-12-20",
+ "confidence": "thap",
+ "dropped": [
+  "volume",
+  "momentum_3m",
+  "earnings",
+  "valuation"
+ ],
+ "history_from": "2015-01-05",
+ "last_close": 15410.0,
+ "matched_on": [
+  "trend",
+  "range_52w",
+  "market"
+ ],
+ "matching_days": 147,
+ "notes": [
+  "Không đủ tiền lệ khớp toàn bộ trạng thái — đã bỏ điều kiện: volume, momentum_3m, earnings, valuation"
+ ],
+ "outcomes": {
+  "120": {
+   "avg_max_drawdown": -0.0754,
+   "base_median_return": -0.0348,
+   "base_win_rate": 0.4374,
+   "edge": 0.1648,
+   "episodes": 5,
+   "horizon": 120,
+   "median_return": 0.1386,
+   "p10_return": -0.0645,
+   "p90_return": 0.4066,
+   "prob_high": 0.7833,
+   "prob_low": 0.4212,
+   "raw_win_rate": 0.791,
+   "win_prob": 0.6022
+  },
+  "60": {
+   "avg_max_drawdown": -0.0669,
+   "base_median_return": -0.0162,
+   "base_win_rate": 0.4491,
+   "edge": 0.1719,
+   "episodes": 8,
+   "horizon": 60,
+   "median_return": 0.0463,
+   "p10_return": -0.0536,
+   "p90_return": 0.2171,
+   "prob_high": 0.7816,
+   "prob_low": 0.4605,
+   "raw_win_rate": 0.709,
+   "win_prob": 0.621
+  }
+ },
+ "path": {
+  "episodes": 5,
+  "horizon": 120,
+  "median_days_to_stop": 6.0,
+  "median_days_to_target": 16.0,
+  "neither": 0.0,
+  "stop_first": 0.4,
+  "stop_pct": 0.0905,
+  "target_first": 0.6,
+  "target_pct": 0.1386
+ },
+ "state": {
+  "earnings": "declining",
+  "market": "bear",
+  "momentum_3m": "down",
+  "range_52w": "low",
+  "trend": "below_both",
+  "valuation": "cheap",
+  "volume": "normal"
+ },
+ "suggestion": "NGHIENG_MUA",
+ "ticker": "T11"
+}
