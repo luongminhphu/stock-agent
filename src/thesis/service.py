@@ -71,10 +71,10 @@ def _resolve_user_id(user_id: str | None) -> str:
     raise ValueError("user_id is required")
 
 
-async def _emit_thesis_closed(thesis: Thesis, close_reason: str) -> None:
-    """Fire-and-forget ThesisClosedEvent emission."""
+def _emit_thesis_closed(session: AsyncSession, thesis: Thesis, close_reason: str) -> None:
+    """Queue ThesisClosedEvent; it is published only if the caller's transaction commits."""
     try:
-        from src.platform.event_bus import get_event_bus
+        from src.platform.event_bus import publish_after_commit
         from src.platform.events import ThesisClosedEvent
 
         event = ThesisClosedEvent(
@@ -85,7 +85,7 @@ async def _emit_thesis_closed(thesis: Thesis, close_reason: str) -> None:
             thesis_title=thesis.title or "",
             thesis_summary=thesis.summary or "",
         )
-        await get_event_bus().publish(event)
+        publish_after_commit(session, event)
     except Exception as exc:  # noqa: BLE001
         logger.warning("thesis.closed_event.emit_failed", error=str(exc))
 
@@ -184,7 +184,7 @@ class ThesisService:
         thesis.closed_at = datetime.now(UTC)
         await self._repo.save(thesis)
         logger.info("thesis.closed", thesis_id=thesis_id)
-        await _emit_thesis_closed(thesis, close_reason="closed")
+        _emit_thesis_closed(self._session, thesis, close_reason="closed")
         return thesis
 
     async def invalidate(self, thesis_id: int, user_id: str) -> Thesis:
@@ -194,7 +194,7 @@ class ThesisService:
         thesis.closed_at = datetime.now(UTC)
         await self._repo.save(thesis)
         logger.info("thesis.invalidated", thesis_id=thesis_id)
-        await _emit_thesis_closed(thesis, close_reason="invalidated")
+        _emit_thesis_closed(self._session, thesis, close_reason="invalidated")
         return thesis
 
     async def reactivate(self, thesis_id: int, user_id: str) -> Thesis:
