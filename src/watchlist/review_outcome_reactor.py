@@ -291,10 +291,11 @@ class ReviewOutcomeReactor:
         # Emit ThesisClosedEvent when invalidated so post-mortem + memory chains fire
         if new_status == ThesisStatus.INVALIDATED:
             try:
-                from src.platform.event_bus import get_event_bus
+                from src.platform.event_bus import publish_after_commit
                 from src.platform.events import ThesisClosedEvent
 
-                await get_event_bus().publish(
+                publish_after_commit(
+                    session,
                     ThesisClosedEvent(
                         thesis_id=thesis.id,
                         user_id=thesis.user_id or "",
@@ -302,7 +303,7 @@ class ReviewOutcomeReactor:
                         close_reason="review_invalidated",
                         thesis_title=getattr(thesis, "title", "") or "",
                         thesis_summary=getattr(thesis, "summary", "") or "",
-                    )
+                    ),
                 )
             except Exception as _ev_exc:  # noqa: BLE001
                 logger.warning(
