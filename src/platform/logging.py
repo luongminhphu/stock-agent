@@ -9,6 +9,7 @@ import logging
 from typing import Any
 
 import structlog
+from structlog.typing import EventDict
 
 # Loggers cần suppress ở WARNING+ để không nhấn chìm business logs
 _NOISY_LOGGERS = [
@@ -38,7 +39,7 @@ def _secrets() -> tuple[str, ...]:
     return _secret_cache
 
 
-def redact_secrets(_logger: Any, _method: str, event_dict: dict[str, Any]) -> dict[str, Any]:
+def redact_secrets(_logger: Any, _method: str, event_dict: EventDict) -> EventDict:
     """structlog processor: never let a configured secret reach the log sink."""
     secrets = _secrets()
     if not secrets:
