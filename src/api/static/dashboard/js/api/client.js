@@ -83,6 +83,7 @@ function _errorText(status, raw) {
     const d = JSON.parse(text).detail;
     if (typeof d === 'string') return d;
     if (Array.isArray(d)) return d.map(x => x?.msg ?? String(x)).join('; ');
+    if (d && typeof d.message === 'string') return d.message;
   } catch { /* không phải JSON */ }
   return text.length > 300 ? `${text.slice(0, 300)}…` : text;
 }
@@ -97,6 +98,11 @@ async function fetchJson(url, options = {}) {
     cache: method === 'GET' ? 'no-store' : (options.cache ?? 'default'),
     headers: { ...authHeaders(), ...(options.headers ?? {}) },
   });
+  if (r.status === 401) {
+    // Session cookie missing/expired → back to the login page (server issues a new cookie).
+    location.assign('/dashboard/login');
+    throw new Error('401 Cần đăng nhập lại.');
+  }
   if (!r.ok) {
     const raw = await r.text().catch(() => r.statusText);
     throw new Error(`${r.status} ${_errorText(r.status, raw)}`);

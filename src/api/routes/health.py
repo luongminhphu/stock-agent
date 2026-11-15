@@ -9,9 +9,10 @@ GET /api/v1/me   — returns owner_user_id from settings (used by dashboard JS)
 
 from __future__ import annotations
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
 
+from src.api.auth import require_api_access
 from src.platform.config import settings
 from src.platform.health import HealthStatus, check_liveness, check_readiness
 
@@ -39,7 +40,12 @@ async def readiness() -> JSONResponse:
     )
 
 
-@router.get("/api/v1/me", summary="Current owner identity", tags=["auth"])
+@router.get(
+    "/api/v1/me",
+    summary="Current owner identity",
+    tags=["auth"],
+    dependencies=[Depends(require_api_access)],
+)
 async def get_me() -> JSONResponse:
     """Returns the owner_user_id configured via OWNER_USER_ID env var.
 
