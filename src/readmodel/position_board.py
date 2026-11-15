@@ -132,6 +132,18 @@ def summarize(rows: list[BoardRow]) -> dict[str, Any]:
     }
 
 
+@dataclass
+class BoardInputs:
+    """Raw inputs of the board, before shaping (see build_rows)."""
+
+    positions: list[Any]
+    watchlist: list[str]
+    prices: dict[str, float]
+    reports: dict[str, Any]
+    errors: dict[str, str]
+    quotes_ok: bool = True
+
+
 class PositionBoardService:
     def __init__(self, session: Any, quote_service: Any, baserate_service: Any) -> None:
         self._session = session
@@ -143,7 +155,8 @@ class PositionBoardService:
         async with self._sem:
             return await self._baserate.analyze(ticker)
 
-    async def get_board(self, user_id: str, today: date) -> dict[str, Any]:
+    async def collect(self, user_id: str) -> BoardInputs:
+        """Load positions, watchlist, prices and precedent reports (shared by /board and v2)."""
         from src.portfolio.repository import PortfolioRepository  # noqa: PLC0415
         from src.watchlist.repository import WatchlistRepository  # noqa: PLC0415
 
@@ -153,6 +166,7 @@ class PositionBoardService:
         tickers = list(dict.fromkeys([p.ticker.upper() for p in positions] + watch))
 
         prices: dict[str, float] = {}
+        quotes_ok = True
         if tickers:
             try:
                 prices = {
@@ -160,6 +174,7 @@ class PositionBoardService:
                     for q in await self._quotes.get_bulk_quotes(tickers)
                 }
             except Exception as exc:  # noqa: BLE001 — thiếu giá vẫn trả tiền lệ
+                quotes_ok = False
                 logger.warning("position_board.quotes_failed", error=str(exc))
 
         reports: dict[str, Any] = {}
@@ -172,7 +187,11 @@ class PositionBoardService:
                 errors[t] = str(exc)[:200]
 
         await asyncio.gather(*(one(t) for t in tickers))
-        rows = build_rows(positions, watch, prices, reports, errors)
+        return BoardInputs(positions, watch, prices, reports, errors, quotes_ok)
+
+    async def get_board(self, user_id: str, today: date) -> dict[str, Any]:
+        i = await self.collect(user_id)
+        rows = build_rows(i.positions, i.watchlist, i.prices, i.reports, i.errors)
         return {
             "as_of": today.isoformat(),
             "summary": summarize(rows),

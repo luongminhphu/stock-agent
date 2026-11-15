@@ -10,3 +10,5 @@ Owner: read-optimized projections for UI and queries.
 
 **Screen queries for `/app` (/api/v2):** `shell_query` — market strip (index quotes, ratios
 not percents) and ticker search (accent-insensitive, the user's known tickers first).
+`board_screen` — "Danh mục": position board + natural frequency (wins/episodes) + stored plan
+lights; ratios as fractions; row errors as flags (never exception text).

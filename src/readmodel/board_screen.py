@@ -1,0 +1,204 @@
+"""BoardScreenQuery — one read for the /app "Danh mục" screen (GET /api/v2/screens/board).
+
+Owner: readmodel. Read-only; no AI, no market adapters.
+
+Combines, per ticker:
+  * the position board (readmodel.position_board — same rows as /api/v1/board),
+  * the natural frequency behind each probability (wins / episodes, MASTER §1.1),
+  * the stored plan light of the user's open plans (thesis.plan_light, written after the
+    close by PlanCheckService — this screen never re-evaluates plans).
+
+Panels run concurrently, each with its own session (no shared AsyncSession):
+  * ``board`` is the core panel — if it fails the request fails.
+  * ``plans`` is optional — on failure the rows come back without a plan and
+    ``partial`` lists "plans". Missing quotes are reported as "quotes".
+
+v2 numbers: every ratio is a fraction (0.0533 = +5.33%); /api/v1/board keeps percents.
+Row errors never carry exception text (``evidence_error`` is a flag).
+"""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import date, datetime
+from typing import Any
+
+from src.platform.logging import get_logger
+from src.readmodel.position_board import (
+    MAIN_HORIZON,
+    BoardRow,
+    PositionBoardService,
+    build_rows,
+    summarize,
+)
+
+logger = get_logger(__name__)
+
+# Worst first: a ticker with several open plans shows its most urgent light.
+LIGHT_ORDER = {"do": 0, "vang": 1, "xanh": 2, "xam": 3}
+
+
+@dataclass(frozen=True)
+class PlanLight:
+    id: int
+    light: str | None  # xanh | vang | do | xam | None (not checked yet)
+    summary: str | None
+    checked_at: datetime | None
+    stop_price: float | None
+    target_price: float | None
+
+
+def natural_wins(report: Any, horizon: int = MAIN_HORIZON) -> int | None:
+    """Episodes with a profit, as used by the base-rate posterior: round(raw_rate · n)."""
+    if report is None:
+        return None
+    o = report.outcomes.get(horizon)
+    if o is None or o.raw_win_rate is None or not o.episodes:
+        return None
+    return round(o.raw_win_rate * o.episodes)
+
+
+def pick_plan(plans: list[PlanLight]) -> PlanLight | None:
+    if not plans:
+        return None
+    return min(plans, key=lambda p: (LIGHT_ORDER.get(p.light or "", 9), p.id))
+
+
+def _ratio(pct: float | None) -> float | None:
+    return None if pct is None else round(pct / 100, 6)
+
+
+def screen_row(row: BoardRow, wins: int | None, plan: PlanLight | None) -> dict[str, Any]:
+    return {
+        "ticker": row.ticker,
+        "held": row.in_portfolio,
+        "watched": row.in_watchlist,
+        "qty": row.qty,
+        "avg_cost": row.avg_cost,
+        "price": row.price,
+        "market_value": row.market_value,
+        "weight": _ratio(row.weight),
+        "pnl": _ratio(row.pnl_pct),
+        "evidence": {
+            "episodes": row.episodes,
+            "wins": wins,
+            "win_prob": row.win_prob_120,
+            "base_win": row.base_win_120,
+            "edge": row.edge_120,
+            "median": row.median_120,
+            "p10": row.p10_120,
+            "p90": row.p90_120,
+            "typical_drawdown": row.typical_drawdown,
+            "confidence": row.confidence,
+            "suggestion": row.suggestion,
+        },
+        "drawdown_flag": row.drawdown_flag,
+        "state": row.state,
+        "plan": None
+        if plan is None
+        else {
+            "id": plan.id,
+            "light": plan.light,
+            "summary": plan.summary,
+            "checked_at": plan.checked_at,
+            "stop_price": plan.stop_price,
+            "target_price": plan.target_price,
+        },
+        "evidence_error": row.error is not None,
+    }
+
+
+def screen_summary(rows: list[BoardRow], out_rows: list[dict[str, Any]]) -> dict[str, Any]:
+    base = summarize(rows)
+    held = [r for r in out_rows if r["held"]]
+    lights = {"xanh": 0, "vang": 0, "do": 0, "none": 0}
+    for r in held:
+        light = (r["plan"] or {}).get("light")
+        lights[light if light in ("xanh", "vang", "do") else "none"] += 1
+    counted = [r["evidence"] for r in held if r["evidence"]["wins"] is not None]
+    return {
+        "holdings": base["holdings"],
+        "watchlist_only": base["watchlist_only"],
+        "portfolio_value": base["portfolio_value"],
+        "weighted_win_prob": base["weighted_win_prob_120"],
+        # natural frequency behind the weighted probability (MASTER §1.1)
+        "holdings_wins": sum(e["wins"] for e in counted) if counted else None,
+        "holdings_episodes": sum(e["episodes"] for e in counted) if counted else None,
+        "plan_lights": lights,
+        "abnormal_drawdowns": base["abnormal_drawdowns"],
+        "insufficient": base["insufficient"],
+    }
+
+
+async def open_plan_lights(session: Any, user_id: str) -> dict[str, list[PlanLight]]:
+    from sqlalchemy import select  # noqa: PLC0415
+
+    from src.thesis.models import Thesis  # noqa: PLC0415
+    from src.thesis.plan_service import OPEN_STATUSES  # noqa: PLC0415
+
+    stmt = select(
+        Thesis.id,
+        Thesis.ticker,
+        Thesis.plan_light,
+        Thesis.plan_summary,
+        Thesis.plan_checked_at,
+        Thesis.stop_loss,
+        Thesis.target_price,
+    ).where(Thesis.user_id == user_id, Thesis.status.in_(OPEN_STATUSES))
+    out: dict[str, list[PlanLight]] = {}
+    for r in (await session.execute(stmt)).all():
+        out.setdefault(r.ticker.upper(), []).append(
+            PlanLight(
+                r.id, r.plan_light, r.plan_summary, r.plan_checked_at, r.stop_loss, r.target_price
+            )
+        )
+    return out
+
+
+class BoardScreenQuery:
+    def __init__(
+        self,
+        session_factory: Callable[[], Any],
+        quote_service: Any,
+        baserate_service: Any,
+    ) -> None:
+        self._sessions = session_factory
+        self._quotes = quote_service
+        self._baserate = baserate_service
+
+    async def _board(self, user_id: str) -> Any:
+        async with self._sessions() as session:
+            return await PositionBoardService(session, self._quotes, self._baserate).collect(
+                user_id
+            )
+
+    async def _plans(self, user_id: str) -> dict[str, list[PlanLight]]:
+        async with self._sessions() as session:
+            return await open_plan_lights(session, user_id)
+
+    async def run(self, user_id: str, today: date) -> tuple[dict[str, Any], list[str]]:
+        board_res, plans_res = await asyncio.gather(
+            self._board(user_id), self._plans(user_id), return_exceptions=True
+        )
+        if isinstance(board_res, BaseException):
+            raise board_res
+        partial: list[str] = []
+        plans: dict[str, list[PlanLight]] = {}
+        if isinstance(plans_res, BaseException):
+            logger.warning(
+                "readmodel.board_screen.plans_failed", error_type=type(plans_res).__name__
+            )
+            partial.append("plans")
+        else:
+            plans = plans_res
+        if not board_res.quotes_ok:
+            partial.append("quotes")
+        i = board_res
+        rows = build_rows(i.positions, i.watchlist, i.prices, i.reports, i.errors)
+        out_rows = [
+            screen_row(r, natural_wins(i.reports.get(r.ticker)), pick_plan(plans.get(r.ticker, [])))
+            for r in rows
+        ]
+        return {"summary": screen_summary(rows, out_rows), "rows": out_rows}, partial

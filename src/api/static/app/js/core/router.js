@@ -26,14 +26,22 @@ export function createRouter({ routes, outlet, fallback = '/hom-nay', onChange =
     return null;
   }
 
+  let seq = 0; // navigation counter: a slower, older navigation must not overwrite a newer one
+
   async function go() {
-    const path = location.hash.replace(/^#/, '') || fallback;
+    const mine = ++seq;
+    // Screens may keep UI state in a query (#/danh-muc?loc=held); routes match the path only.
+    const path = location.hash.replace(/^#/, '').split('?')[0] || fallback;
     const hit = resolve(path);
     if (!hit) { location.replace(`#${fallback}`); return; }
-    if (typeof unmount === 'function') unmount();
-    outlet.replaceChildren();
     const screen = await hit.route.load();
-    unmount = await screen.mount(outlet, hit.params);
+    if (mine !== seq) return;
+    if (typeof unmount === 'function') unmount();
+    unmount = null;
+    outlet.replaceChildren();
+    const dispose = await screen.mount(outlet, hit.params);
+    if (mine !== seq) { if (typeof dispose === 'function') dispose(); return; }
+    unmount = dispose;
     onChange(hit.route, hit.params);
     outlet.querySelector('h1')?.focus({ preventScroll: true });
   }

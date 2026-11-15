@@ -1,4 +1,4 @@
-"""/api/v2 shell routes: envelope shape, partial on provider failure, search, auth."""
+"""/api/v2 routes: envelope shape, partial on provider failure, search, board screen, auth."""
 
 from __future__ import annotations
 
@@ -76,3 +76,25 @@ async def test_v2_requires_credentials_when_exposed(app, monkeypatch) -> None:  
         for path in ("/api/v2/shell/market-strip", "/api/v2/symbols?q=FPT"):
             r = await remote.get(path)
             assert r.status_code == 401, path
+
+
+async def test_board_screen_empty_user_envelope(app, bootstrapped_client) -> None:  # type: ignore[no-untyped-def]
+    from src.api.deps import get_current_user_id
+
+    app.dependency_overrides[get_current_user_id] = lambda: "nobody-board-v2"
+    r = await bootstrapped_client.get("/api/v2/screens/board")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["data"]["rows"] == []
+    s = body["data"]["summary"]
+    assert s["holdings"] == 0 and s["holdings_wins"] is None
+    assert s["plan_lights"] == {"xanh": 0, "vang": 0, "do": 0, "none": 0}
+    assert body["meta"]["as_of"] and body["meta"]["partial"] == []
+
+
+async def test_board_screen_requires_credentials_when_exposed(app, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    monkeypatch.setattr(settings, "dashboard_api_key", SecretStr("k-" + "x" * 30))
+    monkeypatch.setattr(settings, "environment", "production")
+    transport = ASGITransport(app=app, client=("203.0.113.7", 5555))
+    async with AsyncClient(transport=transport, base_url="http://test") as remote:
+        assert (await remote.get("/api/v2/screens/board")).status_code == 401

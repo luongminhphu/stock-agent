@@ -55,6 +55,11 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
             raise
 
 
+def get_session_factory() -> Any:
+    """Session factory for screen queries that open one session per panel (v2 readmodel)."""
+    return AsyncSessionLocal
+
+
 async def get_current_user_id() -> str:
     """Return the single owner's user_id from settings.
 

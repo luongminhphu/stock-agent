@@ -48,17 +48,36 @@ export function leanChip(suggestion) {
   return html`<span class="chip ${cls}">${label}</span>`;
 }
 
-const LIGHT = { xanh: ['chip--ok', 'Đúng kế hoạch'], vang: ['chip--warn', 'Cần xem lại'], do: ['chip--bad', 'Kế hoạch sai'] };
+const LIGHT = {
+  xanh: ['chip--ok', 'Đúng kế hoạch'],
+  vang: ['chip--warn', 'Cần xem lại'],
+  do: ['chip--bad', 'Kế hoạch sai'],
+  xam: ['chip--none', 'Kế hoạch đã đóng'],
+  unchecked: ['chip--none', 'Chưa kiểm tra'], // plan exists, the after-close check has not run yet
+};
 export function planChip(light) {
   const [cls, label] = LIGHT[light] ?? ['chip--none', 'Chưa có kế hoạch'];
   return html`<span class="chip ${cls}">${label}</span>`;
 }
 
+/**
+ * Shared scale for every range bar on a screen, so rows compare at a glance.
+ * Ratios in, rounded outward to 5% and never narrower than −20%…+20%.
+ */
+export function rangeDomain(ranges) {
+  const vals = ranges.flatMap((r) => [r?.p10, r?.p90]).filter((v) => v != null);
+  const step = 0.05;
+  const lo = Math.floor(Math.min(-0.2, ...vals) / step) * step;
+  const hi = Math.ceil(Math.max(0.2, ...vals) / step) * step;
+  return { lo: Math.round(lo * 100) / 100, hi: Math.round(hi * 100) / 100 };
+}
+
 /** Outcome range 10%–90% with median tick; values are ratios (0.24 = +24%). */
-export function rangeBar({ p10, p90, median }) {
+export function rangeBar({ p10, p90, median }, { lo = -0.25, hi = 0.3 } = {}) {
   if (p10 == null || p90 == null || median == null) return html`<span class="muted">—</span>`;
-  const pct = (v) => Math.round(v * 1000) / 10;
-  return html`<div class="range" style="--p10:${pct(p10)};--p90:${pct(p90)};--med:${pct(median)}" role="img"
+  const clamp = (v) => Math.min(hi, Math.max(lo, v));
+  const pct = (v) => Math.round(clamp(v) * 1000) / 10;
+  return html`<div class="range" style="--lo:${pct(lo)};--hi:${pct(hi)};--p10:${pct(p10)};--p90:${pct(p90)};--med:${pct(median)}" role="img"
       aria-label="10%: ${fmtPct(p10)}, trung vị ${fmtPct(median)}, 90%: ${fmtPct(p90)}">
       <i class="zero"></i><i class="band"></i><i class="med"></i></div>`;
 }
