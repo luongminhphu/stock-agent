@@ -178,7 +178,9 @@ def create_app() -> FastAPI:
         return FileResponse(_APP_HTML, headers={"cache-control": _CACHE_NO_STORE})
 
     if _APP_DIR.exists():
-        app.mount("/app", _CacheBustedStaticFiles(directory=_APP_DIR, html=False), name="app-assets")
+        app.mount(
+            "/app", _CacheBustedStaticFiles(directory=_APP_DIR, html=False), name="app-assets"
+        )
 
     @app.get("/dashboard/login", include_in_schema=False)
     async def serve_login() -> FileResponse:
