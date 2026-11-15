@@ -3,7 +3,6 @@
 Public API:
     Models:      WatchlistItem, Alert, Reminder
     Enums:       AlertConditionType, AlertStatus, ReminderFrequency
-    Repository:  WatchlistRepository
     Services:    WatchlistService, ScanService
     DTOs:        AddToWatchlistInput, CreateAlertInput
     Results:     ScanResult, ScanSignal
@@ -25,7 +24,6 @@ from src.watchlist.models import (
     ReminderFrequency,
     WatchlistItem,
 )
-from src.watchlist.repository import WatchlistRepository
 from src.watchlist.review_outcome_reactor import ReviewOutcomeReactor
 from src.watchlist.scan_service import (
     ScanResult,
@@ -52,8 +50,6 @@ __all__ = [
     "AlertConditionType",
     "AlertStatus",
     "ReminderFrequency",
-    # Repository
-    "WatchlistRepository",
     # Services
     "WatchlistService",
     "ScanService",

@@ -70,6 +70,12 @@ jobs:
       - name: Check segment contracts
         run: PYTHONPATH=. lint-imports --no-cache
 
+      # Giai đoạn 2: contract ownership chặt (README) — cảnh báo, chưa chặn merge.
+      # Mỗi PR backend giảm vi phạm; contract về 0 thì chuyển sang .importlinter.
+      - name: Strict ownership contracts (warn)
+        continue-on-error: true
+        run: PYTHONPATH=. lint-imports --config .importlinter-strict --no-cache
+
   # -----------------------------------------------------------------------
   # Job 2: Type check (mypy)
   # -----------------------------------------------------------------------

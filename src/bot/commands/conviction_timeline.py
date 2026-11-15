@@ -76,7 +76,7 @@ class ConvictionTimelineCog(BaseCog, name="conviction"):
         - (timeline, id)      → thesis found; timeline may have total == 0
         """
         from src.readmodel.timeline_service import ThesisTimelineService
-        from src.thesis import ThesisRepository
+        from src.thesis.repository import ThesisRepository
 
         async with self.db_session() as session:
             thesis = await ThesisRepository(session).latest_active_by_ticker(

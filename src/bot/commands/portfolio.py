@@ -345,7 +345,7 @@ class PortfolioCog(BaseCog):
                     return
 
                 # Validate thesis ownership + ticker match
-                from src.thesis import ThesisRepository  # noqa: PLC0415
+                from src.thesis.repository import ThesisRepository  # noqa: PLC0415
 
                 thesis = await ThesisRepository(session).get_by_id(thesis_id)
                 if thesis is None:
