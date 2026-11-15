@@ -7,3 +7,6 @@ Owner: read-optimized projections for UI and queries.
 **Contract:** All queries here are read-only. No writes. No business logic. Exposes `DashboardService`, `LeaderboardService`, `ThesisTimelineQuery`. Write-side mutations must go through domain segment services.
 
 **Do NOT put here:** write-side business logic, AI calls, market data fetching.
+
+**Screen queries for `/app` (/api/v2):** `shell_query` — market strip (index quotes, ratios
+not percents) and ticker search (accent-insensitive, the user's known tickers first).

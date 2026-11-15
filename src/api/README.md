@@ -7,3 +7,13 @@ Owner: HTTP API surface.
 **Contract:** Routes expose capabilities from `readmodel` and domain services only. No business logic in route handlers. Thin as possible — validate input, call service, return DTO.
 
 **Do NOT put here:** domain logic, AI prompts, direct DB queries outside readmodel.
+
+## /api/v2 (new UI at `/app`)
+
+Envelope `{data, meta}` and error contract live in `dto/v2/__init__.py`; DTOs in `dto/v2/*.py`
+(`extra="forbid"`). Routers are mounted under `/api/v2` with `require_api_access`.
+
+| Route | Module | Readmodel |
+|---|---|---|
+| `GET /shell/market-strip` | `routes/v2_shell.py` | `shell_query.market_strip` (provider failure → `meta.partial=["quotes"]`) |
+| `GET /symbols?q=&limit=` | `routes/v2_shell.py` | `shell_query.search_for_user` |
