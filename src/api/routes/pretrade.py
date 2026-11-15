@@ -21,6 +21,7 @@ from src.api.deps import (
     get_quote_service,
     get_ticker_context_service,
 )
+from src.api.errors import hide_exc
 from src.platform.logging import get_logger
 
 logger = get_logger(__name__)
@@ -82,6 +83,6 @@ async def pretrade_check(
         logger.error("pretrade.api.error", ticker=body.ticker, error=str(exc))
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=f"Không kiểm tra được {body.ticker.upper()}: {exc}",
+            detail=hide_exc(exc, f"Không kiểm tra được {body.ticker.upper()}"),
         ) from exc
     return PreTradeCheckResponse(**result.model_dump(), advice_id=svc.last_advice_id)

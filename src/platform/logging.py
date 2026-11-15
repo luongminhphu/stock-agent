@@ -6,6 +6,7 @@ Owner: platform segment.
 from __future__ import annotations
 
 import logging
+from typing import Any
 
 import structlog
 
@@ -18,6 +19,39 @@ _NOISY_LOGGERS = [
 ]
 
 
+_SECRET_FIELDS = ("discord_token", "perplexity_api_key", "dashboard_api_key")
+_secret_cache: tuple[str, ...] | None = None
+
+
+def _secrets() -> tuple[str, ...]:
+    global _secret_cache
+    if _secret_cache is None:
+        from src.platform.config import settings  # noqa: PLC0415 — avoid import cycle
+
+        vals = []
+        for name in _SECRET_FIELDS:
+            v = getattr(settings, name, "")
+            v = v.get_secret_value() if hasattr(v, "get_secret_value") else str(v or "")
+            if len(v) >= 8:  # short placeholders ("x", "test") would redact everything
+                vals.append(v)
+        _secret_cache = tuple(vals)
+    return _secret_cache
+
+
+def redact_secrets(_logger: Any, _method: str, event_dict: dict[str, Any]) -> dict[str, Any]:
+    """structlog processor: never let a configured secret reach the log sink."""
+    secrets = _secrets()
+    if not secrets:
+        return event_dict
+    for k, v in event_dict.items():
+        if isinstance(v, str):
+            for sec in secrets:
+                if sec in v:
+                    v = v.replace(sec, "***")
+            event_dict[k] = v
+    return event_dict
+
+
 def configure_logging(level: str = "INFO") -> None:
     numeric_level = getattr(logging, level.upper(), logging.INFO)
     logging.basicConfig(level=numeric_level)
@@ -28,10 +62,12 @@ def configure_logging(level: str = "INFO") -> None:
 
     structlog.configure(
         processors=[
+            structlog.contextvars.merge_contextvars,
             structlog.stdlib.add_log_level,
             structlog.processors.TimeStamper(fmt="iso"),
             structlog.processors.StackInfoRenderer(),
             structlog.processors.format_exc_info,
+            redact_secrets,
             structlog.processors.JSONRenderer(),
         ],
         # FilteringBoundLogger hỗ trợ positional args (`logger.info("x=%s", x)`) —

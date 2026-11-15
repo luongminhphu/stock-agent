@@ -36,6 +36,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.api.deps import get_current_user_id, get_db, get_quote_service
+from src.api.errors import hide_exc
 from src.platform.db import AsyncSessionLocal
 from src.platform.logging import get_logger
 from src.portfolio.service import (
@@ -283,7 +284,8 @@ async def buy_stock(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(exc)
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=hide_exc(exc, "Lỗi máy chủ, thử lại sau."),
         ) from exc
 
     await _refresh_snapshot_after_commit(quote_svc, user_id, result.ticker)
@@ -352,7 +354,8 @@ async def sell_stock(
         ) from exc
     except Exception as exc:
         raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(exc)
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=hide_exc(exc, "Lỗi máy chủ, thử lại sau."),
         ) from exc
 
     # Full sell → position_closed=True để xoá snapshot hôm nay của ticker.
@@ -435,7 +438,8 @@ async def adjust_position(
     except Exception as exc:
         await session.rollback()
         raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(exc)
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=hide_exc(exc, "Lỗi máy chủ, thử lại sau."),
         ) from exc
 
     # Refresh snapshot SAU commit — isolated session, never-raises.
@@ -502,7 +506,8 @@ async def edit_position(
     except Exception as exc:
         await session.rollback()
         raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(exc)
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=hide_exc(exc, "Lỗi máy chủ, thử lại sau."),
         ) from exc
 
     # Refresh snapshot hôm nay SAU commit — dashboard phản ánh giá mới ngay.
@@ -644,7 +649,7 @@ async def get_sizing_preview(
         except Exception as exc:
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail=f"Không lấy được giá {ticker}: {exc}",
+                detail=hide_exc(exc, f"Không lấy được giá {ticker}"),
             ) from exc
 
     svc = PositionSizingService(session)

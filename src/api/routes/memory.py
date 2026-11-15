@@ -23,6 +23,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.api.deps import get_ai_client, get_current_user_id, get_db
+from src.api.errors import hide_exc
 
 router = APIRouter(prefix="/memory", tags=["memory"])
 
@@ -90,7 +91,7 @@ async def refresh_memory(
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"Pattern synthesis failed: {exc}",
+            detail=hide_exc(exc, "Không tổng hợp được pattern"),
         ) from exc
 
     if output is None:
