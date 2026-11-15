@@ -404,7 +404,17 @@ Thứ tự theo mức ưu tiên. “Sửa code” nghĩa là PR giao diện riê
     - Thử phần tử focus không bị header/bottom nav che.
     - Thành phần đồ hoạ ≥ 3:1 (đo bằng script).
 
-## 7. Việc tiếp theo (chờ duyệt)
+### Quyết định của chủ dự án (15/11/2026)
+
+- **Mục 2:** density **8**, áp dụng cho cả thẻ lẫn bảng.
+- **Mục 8:** dùng bộ icon **Phosphor** (`@phosphor-icons/core` 2.1.1, MIT).
+  - Chép từng SVG weight `regular` vào `src/api/static/app/icons/` kèm `LICENSE`.
+  - Không thêm thư viện JS, không dùng CDN.
+- **Mục 11:** chip gợi ý dùng **màu trung tính**, chỉ khác hình chấm.
+
+MASTER.md đã cập nhật theo 3 quyết định trên và các mục 1–12 còn lại của §6.
+
+## 7. Việc tiếp theo
 
 1. Duyệt hoặc chỉnh các mục ở §6, đặc biệt mục 2 (density), mục 8 (icon / dependency) và mục 11
    (màu chip).
