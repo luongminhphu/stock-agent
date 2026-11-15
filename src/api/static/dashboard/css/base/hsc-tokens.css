@@ -16,12 +16,13 @@
   /* ── rgb tuples (cho phép alpha: rgba(var(--up-rgb), .12)) ── */
   /* Dark dùng tone sáng của mỗi hue — đọc trên nền đen */
   --up-rgb:    0, 255, 17;   /* sg50 #00FF11 */
-  --down-rgb:  255, 0, 17;   /* sr50 #FF0011 */
+  --down-rgb:  255, 77, 87;  /* #FF4D57 — sr50 #FF0011 was 4.51:1 on n20, 3.82 on n30 */
   --ref-rgb:   255, 212, 0;  /* sy50 #FFD400 */
-  --ceil-rgb:  183, 41, 254; /* sm50 #B729FE */
+  --ceil-rgb:  204, 107, 255; /* #CC6BFF — sm50 #B729FE was 4.08:1 on n20 */
   --floor-rgb: 90, 206, 224; /* sc50 #5ACEE0 */
   --orange-rgb: 255, 176, 32; /* chart-index / caution */
   --ink-rgb:   214, 231, 255; /* ink trắng-lanh trên nền tối */
+  --muted-a:   0.60;          /* secondary text: 0.52 dropped to 4.36:1 on n30 */
 
   /* Grounds (dark-first, direct từ HSC primitives) */
   --hsc-n10: #000000;
@@ -39,7 +40,7 @@
 
   /* Ink trên dark ground */
   --hsc-text-primary:   #FFFFFF;
-  --hsc-text-secondary: rgba(var(--ink-rgb), 0.52);
+  --hsc-text-secondary: rgba(var(--ink-rgb), var(--muted-a));
   --hsc-text-tertiary:  rgba(var(--ink-rgb), 0.32);
 
   /* Tag/component tints */
@@ -83,12 +84,13 @@
    ============================================ */
 [data-theme="light"] {
   /* tuples tone đậm (sg40/sr40/sy10/sm40/sc30) */
-  --up-rgb:    33, 163, 59;   /* sg40 #21A33B */
+  --up-rgb:    24, 122, 44;   /* sg30 #187A2C — sg40 #21A33B was 3.30:1 on white */
   --down-rgb:  184, 46, 55;   /* sr40 #B82E37 */
-  --ref-rgb:   143, 118, 17;  /* sy10 #8F7611 — sy50 quá nhạt trên trắng */
+  --ref-rgb:   122, 100, 0;   /* #7A6400 — sy10 #8F7611 was 4.40:1 on white */
   --ceil-rgb:  153, 24, 217;  /* sm40 #9918D9 */
-  --floor-rgb: 20, 126, 143;  /* sc30 #147E8F */
+  --floor-rgb: 15, 110, 125;  /* #0F6E7D — sc30 #147E8F was 4.39:1 on n20 */
   --ink-rgb:   11, 45, 92;    /* navy ink — HSC black-a* ramp */
+  --muted-a:   0.72;          /* secondary text: 0.52 was 3.18:1 on white */
 
   /* Grounds — HSC light semantic layer */
   --hsc-n10: #FFFFFF;  /* bg-app */
@@ -119,7 +121,7 @@
   --hsc-yellow-a24:  rgba(var(--ref-rgb), 0.24);
   --hsc-yellow:      rgb(var(--ref-rgb));
   --hsc-red-a12:     rgba(var(--down-rgb), 0.12);
-  --hsc-text-secondary: rgba(var(--ink-rgb), 0.52);
+  --hsc-text-secondary: rgba(var(--ink-rgb), var(--muted-a));
   --hsc-text-tertiary:  rgba(var(--ink-rgb), 0.32);
 
   /* Legacy aliases */
@@ -136,12 +138,13 @@
    vi light cascade override toan bo :root vars cho moi phan tu con. */
 [data-theme="dark"] {
   --up-rgb:    0, 255, 17;
-  --down-rgb:  255, 0, 17;
+  --down-rgb:  255, 77, 87;
   --ref-rgb:   255, 212, 0;
-  --ceil-rgb:  183, 41, 254;
+  --ceil-rgb:  204, 107, 255;
   --floor-rgb: 90, 206, 224;
   --orange-rgb: 255, 176, 32;
   --ink-rgb:   214, 231, 255;
+  --muted-a:   0.60;
 
   --hsc-n10: #000000;
   --hsc-n20: #14171A;
@@ -169,7 +172,7 @@
   --hsc-yellow-a24:  rgba(var(--ref-rgb), 0.24);
   --hsc-yellow:      rgb(var(--ref-rgb));
   --hsc-red-a12:     rgba(var(--down-rgb), 0.12);
-  --hsc-text-secondary: rgba(var(--ink-rgb), 0.52);
+  --hsc-text-secondary: rgba(var(--ink-rgb), var(--muted-a));
   --hsc-text-tertiary:  rgba(var(--ink-rgb), 0.32);
 
   /* Legacy aliases */

@@ -149,7 +149,12 @@
     "^pf-",
     "^br-",
     "^dv-",
-    "^sg-"
+    "^sg-",
+    "^acc-verdict-tag--",
+    "^avc-verdict--",
+    "^avc-fill--",
+    "^dq-tag--",
+    "^qt-pt-prio--"
   ],
   "patterns": [
     "dna-.*"

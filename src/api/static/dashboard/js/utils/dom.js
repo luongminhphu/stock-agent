@@ -19,6 +19,8 @@ export function el(id) {
 export function showToast(msg, type = 'success', ms = 3000) {
   const t = document.createElement('div');
   t.className = `toast ${type}`;
+  // Announce to screen readers without moving focus: errors interrupt, the rest wait.
+  t.setAttribute('role', type === 'error' ? 'alert' : 'status');
   t.textContent = msg;
   document.body.appendChild(t);
   setTimeout(() => t.remove(), ms);

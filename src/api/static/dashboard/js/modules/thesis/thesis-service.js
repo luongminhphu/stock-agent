@@ -412,8 +412,9 @@ export async function openApplyAiReviewModal(thesisId) {
     body.innerHTML = `<div class="error-banner" style="margin:0">Không tải được gợi ý: ${esc(err.message)}</div>`;
   } finally {
     if (confirmBtn) {
-      confirmBtn.disabled = false;
-      confirmBtn.textContent = 'Xác nhận áp dụng';
+      // Nothing to apply (empty list or load error) → keep the button disabled.
+      confirmBtn.disabled = !state.aiSelectedRecIds.length;
+      confirmBtn.textContent = 'Áp dụng';
     }
   }
 }

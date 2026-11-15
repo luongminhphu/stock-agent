@@ -13,7 +13,7 @@
 
   
   --text: var(--hsc-text-primary);
-  --muted: rgba(var(--ink-rgb), 0.52);
+  --muted: rgba(var(--ink-rgb), var(--muted-a, 0.52)); 
   --faint: rgba(var(--ink-rgb), 0.32);
 
   
@@ -236,12 +236,13 @@ th.status {
   
   
   --up-rgb:    0, 255, 17;   
-  --down-rgb:  255, 0, 17;   
+  --down-rgb:  255, 77, 87;  
   --ref-rgb:   255, 212, 0;  
-  --ceil-rgb:  183, 41, 254; 
+  --ceil-rgb:  204, 107, 255; 
   --floor-rgb: 90, 206, 224; 
   --orange-rgb: 255, 176, 32; 
   --ink-rgb:   214, 231, 255; 
+  --muted-a:   0.60;          
 
   
   --hsc-n10: #000000;
@@ -259,7 +260,7 @@ th.status {
 
   
   --hsc-text-primary:   #FFFFFF;
-  --hsc-text-secondary: rgba(var(--ink-rgb), 0.52);
+  --hsc-text-secondary: rgba(var(--ink-rgb), var(--muted-a));
   --hsc-text-tertiary:  rgba(var(--ink-rgb), 0.32);
 
   
@@ -296,12 +297,13 @@ th.status {
 
 [data-theme="light"] {
   
-  --up-rgb:    33, 163, 59;   
+  --up-rgb:    24, 122, 44;   
   --down-rgb:  184, 46, 55;   
-  --ref-rgb:   143, 118, 17;  
+  --ref-rgb:   122, 100, 0;   
   --ceil-rgb:  153, 24, 217;  
-  --floor-rgb: 20, 126, 143;  
+  --floor-rgb: 15, 110, 125;  
   --ink-rgb:   11, 45, 92;    
+  --muted-a:   0.72;          
 
   
   --hsc-n10: #FFFFFF;  
@@ -332,7 +334,7 @@ th.status {
   --hsc-yellow-a24:  rgba(var(--ref-rgb), 0.24);
   --hsc-yellow:      rgb(var(--ref-rgb));
   --hsc-red-a12:     rgba(var(--down-rgb), 0.12);
-  --hsc-text-secondary: rgba(var(--ink-rgb), 0.52);
+  --hsc-text-secondary: rgba(var(--ink-rgb), var(--muted-a));
   --hsc-text-tertiary:  rgba(var(--ink-rgb), 0.32);
 
   
@@ -346,12 +348,13 @@ th.status {
 
 [data-theme="dark"] {
   --up-rgb:    0, 255, 17;
-  --down-rgb:  255, 0, 17;
+  --down-rgb:  255, 77, 87;
   --ref-rgb:   255, 212, 0;
-  --ceil-rgb:  183, 41, 254;
+  --ceil-rgb:  204, 107, 255;
   --floor-rgb: 90, 206, 224;
   --orange-rgb: 255, 176, 32;
   --ink-rgb:   214, 231, 255;
+  --muted-a:   0.60;
 
   --hsc-n10: #000000;
   --hsc-n20: #14171A;
@@ -379,7 +382,7 @@ th.status {
   --hsc-yellow-a24:  rgba(var(--ref-rgb), 0.24);
   --hsc-yellow:      rgb(var(--ref-rgb));
   --hsc-red-a12:     rgba(var(--down-rgb), 0.12);
-  --hsc-text-secondary: rgba(var(--ink-rgb), 0.52);
+  --hsc-text-secondary: rgba(var(--ink-rgb), var(--muted-a));
   --hsc-text-tertiary:  rgba(var(--ink-rgb), 0.32);
 
   
@@ -430,9 +433,15 @@ body {
 a { color: inherit; }
 button, input, select { font: inherit; }
 
- h2, h3, p { margin: 0; }
+h1, h2, h3, p { margin: 0; }
 
- h2, h3 { font-family: var(--font-display); }
+h1, h2, h3 { font-family: var(--font-display); }
+h1 {
+  font-size: var(--text-2xl);   
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1.15;
+}
 h2 {
   font-size: var(--text-md);    
   font-weight: 600;
@@ -611,6 +620,11 @@ td.currency, th.currency {
   cursor: pointer;
 }
 .danger-btn:hover { background: rgba(var(--down-rgb), 0.16); }
+
+.primary-btn:disabled, .ghost-btn:disabled, .danger-btn:disabled { opacity: .5; cursor: not-allowed; }
+.primary-btn:disabled:hover { background: var(--brand); }
+.ghost-btn:disabled:hover { border-color: var(--line-strong); color: var(--muted); }
+.danger-btn:disabled:hover { background: rgba(var(--down-rgb), 0.08); }
 
 .icon-btn {
   width: var(--btn-h);
@@ -6883,6 +6897,8 @@ details.backtesting-panel > summary.panel-header {
   color: var(--bg);
   background: var(--muted);
 }
+.qt-pt-prio--blocking { background: var(--danger); }
+.qt-pt-prio--high     { background: var(--warning); }
 .qt-pt-cat { font-size: 0.72rem; color: var(--muted); }
 .qt-pt-issue { color: var(--text); font-weight: 600; margin-top: 2px; }
 .qt-pt-res { color: var(--muted); }
@@ -7482,6 +7498,10 @@ details.backtesting-panel > summary.panel-header {
   opacity: 0.55;
   flex-shrink: 0;
 }
+.dq-tag--live::before { background: var(--hsc-price-increase); opacity: 0.9; }
+.dq-tag--stale { border-style: dashed; }
+.dq-tag--fallback,
+.dq-tag--quote { opacity: 0.85; }
 
 .trend-tag { letter-spacing: 0.01em; }
 
@@ -7590,6 +7610,11 @@ tr.row--near-stop td:first-child { box-shadow: inset 3px 0 0 rgba(var(--ref-rgb)
   letter-spacing: 0.02em;
   border: 1px solid transparent;
 }
+.avc-verdict--buy     { background: rgba(var(--up-rgb), 0.14);   color: var(--chip-up-text);   border-color: rgba(var(--up-rgb), 0.35); }
+.avc-verdict--sell    { background: rgba(var(--down-rgb), 0.14); color: var(--chip-down-text); border-color: rgba(var(--down-rgb), 0.35); }
+.avc-verdict--hold    { background: rgba(38, 129, 255, 0.10);    color: var(--brand);          border-color: rgba(38, 129, 255, 0.35); }
+.avc-verdict--watch   { background: rgba(var(--ref-rgb), 0.14);  color: var(--chip-ref-text);  border-color: rgba(var(--ref-rgb), 0.35); }
+.avc-verdict--neutral { background: rgba(var(--ink-rgb), 0.08);  color: var(--text);           border-color: rgba(var(--ink-rgb), 0.2); }
 .avc-meta { color: var(--muted); font-size: var(--text-sm); font-variant-numeric: var(--hsc-numeric); }
 .avc-section .suggest-section-title { margin-bottom: 4px; }
 .avc-list { margin: 0; padding-left: 1.1em; font-size: var(--text-base); line-height: 1.55; }
@@ -7597,6 +7622,9 @@ tr.row--near-stop td:first-child { box-shadow: inset 3px 0 0 rgba(var(--ref-rgb)
 .avc-empty { margin: 0; color: var(--muted); font-size: var(--text-sm); }
 .avc-confidence-row { display: flex; align-items: center; gap: 10px; }
 .avc-confidence-value { font-variant-numeric: var(--hsc-numeric); font-weight: 600; font-size: var(--text-sm); min-width: 36px; text-align: right; }
+.avc-fill--high { background: var(--hsc-price-increase); }
+.avc-fill--mid  { background: var(--hsc-price-reference); }
+.avc-fill--low  { background: var(--hsc-price-reduced); }
 .avc-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-top: 4px; border-top: 1px solid var(--line); }
 .avc-cta {
   min-height: 30px;
@@ -7671,6 +7699,17 @@ tr.row--near-stop td:first-child { box-shadow: inset 3px 0 0 rgba(var(--ref-rgb)
   color: var(--muted);
   white-space: nowrap;
   margin-top: 2px;
+}
+.acc-verdict-tag--ai_edge {
+  background: rgba(var(--up-rgb), 0.12);
+  color: var(--chip-up-text);
+  border-color: rgba(var(--up-rgb), 0.28);
+}
+.acc-verdict-tag--self_edge,
+.acc-verdict-tag--low_adoption {
+  background: rgba(var(--ref-rgb), 0.12);
+  color: var(--chip-ref-text);
+  border-color: rgba(var(--ref-rgb), 0.30);
 }
 .acc-verdict-headline {
   margin: 0;

@@ -8,8 +8,8 @@
  * Contract đọc:
  *   { days, generated_at, by_source: { core, briefing, pretrade }, trend[], summary }
  */
-import { apiBase, getJson } from '../../api/client.js';
-import { esc } from '../../utils/format.js';
+import { apiBase, getJson } from '../../api/client.js?v=1';
+import { esc } from '../../utils/format.js?v=1';
 
 const RANGES = [7, 30, 90];
 let _days = 30;
