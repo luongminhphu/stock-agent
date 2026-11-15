@@ -22,7 +22,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from src.ai.client import AIClient
+from src.ai.agents.post_mortem import PostMortemAgent
 from src.ai.schemas import PostMortemOutput
 from src.platform.db import AsyncSessionLocal
 from src.platform.event_bus import get_event_bus
@@ -39,8 +39,8 @@ class PostMortemService:
     to avoid holding a long-lived session across the event bus queue.
     """
 
-    def __init__(self, ai_client: AIClient, session_factory: Any = None) -> None:
-        self._ai = ai_client
+    def __init__(self, agent: PostMortemAgent, session_factory: Any = None) -> None:
+        self._agent = agent
         self._session_factory = session_factory or AsyncSessionLocal
 
     def register(self) -> None:
@@ -98,19 +98,13 @@ class PostMortemService:
             if event.outcome_pnl_pct is not None
             else "not yet available"
         )
-        prompt = _build_prompt(
+        return await self._agent.analyze(
             ticker=event.ticker,
             title=event.thesis_title,
             summary=event.thesis_summary,
             close_reason=event.close_reason,
             pnl_str=pnl_str,
             lesson_context=lesson_context,
-        )
-        return await self._ai.chat(
-            system_prompt=_SYSTEM_PROMPT,
-            user_prompt=prompt,
-            response_schema=PostMortemOutput,
-            max_tokens=AIClient.COMPLEX_MAX_TOKENS,
         )
 
     async def _emit(self, event: ThesisClosedEvent, output: PostMortemOutput) -> None:
@@ -136,42 +130,3 @@ class PostMortemService:
             verdict=output.verdict,
             pattern=output.pattern,
         )
-
-
-# ---------------------------------------------------------------------------
-# Prompt builders
-# ---------------------------------------------------------------------------
-
-_SYSTEM_PROMPT = """\
-Bạn là AI phân tích đầu tư chứng khoán Việt Nam. Nhiệm vụ của bạn là thực hiện post-mortem
-một thesis đầu tư vừa đóng, rút ra bài học cụ thể và gắn nhãn pattern hành vi nhà đầu tư.
-
-Yêu cầu đầu ra:
-- lesson: 1-2 câu súc tích, rõ nguyên nhân thành công/thất bại
-- pattern: 1 nhãn ngắn gọn (snake_case), ví dụ: premature_entry, thesis_drift, catalyst_miss,
-  correct_breakout, stop_loss_discipline, overconfidence, position_sizing_error
-- verdict: CORRECT | INCORRECT | MIXED | INCONCLUSIVE
-- confidence: 0.0-1.0
-- memory_tags: 3-5 từ khoá ngắn để index memory (ticker + pattern + market context)
-"""
-
-
-def _build_prompt(
-    ticker: str,
-    title: str,
-    summary: str,
-    close_reason: str,
-    pnl_str: str,
-    lesson_context: str,
-) -> str:
-    parts = [
-        f"Ticker: {ticker}",
-        f"Thesis: {title}",
-        f"Summary: {summary}",
-        f"Close reason: {close_reason}",
-        f"P&L: {pnl_str}",
-    ]
-    if lesson_context:
-        parts.append(f"\nBài học lịch sử liên quan:\n{lesson_context}")
-    parts.append("\nHãy thực hiện post-mortem và trả về structured output.")
-    return "\n".join(parts)

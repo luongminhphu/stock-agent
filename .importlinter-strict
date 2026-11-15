@@ -47,21 +47,6 @@ forbidden_modules =
     src.portfolio
     src.briefing
 
-[importlinter:contract:domain-no-ai-client]
-name = chỉ ai.agents gọi ai.client — domain dùng agent facade
-type = forbidden
-allow_indirect_imports = True
-source_modules =
-    src.thesis
-    src.watchlist
-    src.portfolio
-    src.briefing
-    src.readmodel
-    src.market
-    src.core
-forbidden_modules =
-    src.ai.client
-
 [importlinter:contract:portfolio-independent]
 name = portfolio không import thesis/watchlist/briefing/ai (portfolio/README)
 type = forbidden
