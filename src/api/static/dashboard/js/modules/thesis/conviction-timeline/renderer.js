@@ -18,6 +18,9 @@ import {
 import { ensureChartJs, destroyCharts, buildDualChart, hexToRgba } from './chart-utils.js?v=1';
 import { icon as ic } from '../../../utils/icons.js?v=2';
 
+// Ticker → safe token for element ids / CSS selectors (never raw API data).
+const safeId = (v) => String(v ?? '').replace(/[^A-Za-z0-9_-]/g, '_');
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Data parser
 // ─────────────────────────────────────────────────────────────────────────────
@@ -217,7 +220,7 @@ export function buildScaffold({ data, labels, scores, prices, events }) {
           <div class="cv-leg cv-leg--line" style="--lc:rgba(109,170,69,.7)">AI Review</div>
         </div>
         <div class="cv-canvas-wrap cv-canvas--dual">
-          <canvas id="cvChart-${data.ticker}"></canvas>
+          <canvas id="cvChart-${safeId(data.ticker)}"></canvas>
         </div>
         <div class="cv-tier-strip">${tierLegend}</div>
       </div>
@@ -228,7 +231,7 @@ export function buildScaffold({ data, labels, scores, prices, events }) {
             <span class="cv-event-title">AI Reviews</span>
             <span class="cv-chip">${listEvents.length}</span>
           </div>
-          <div class="cv-event-list" id="cvEventList-${data.ticker}">
+          <div class="cv-event-list" id="cvEventList-${safeId(data.ticker)}">
             ${renderEventList(events)}
           </div>
         </div>` : ''}
@@ -281,13 +284,13 @@ export async function loadConvictionTimeline(thesisId) {
     const { labels, scores, prices, events } = parsePoints(data.points);
     slot.innerHTML = buildScaffold({ data, labels, scores, prices, events });
 
-    const canvasEl = slot.querySelector(`#cvChart-${data.ticker}`);
+    const canvasEl = slot.querySelector(`#cvChart-${safeId(data.ticker)}`);
     if (canvasEl) {
       destroyCharts(data.ticker);
       buildDualChart(canvasEl, { labels, scores, prices, events, entryPrice: data.entry_price });
     }
 
-    const listEl = slot.querySelector(`#cvEventList-${data.ticker}`);
+    const listEl = slot.querySelector(`#cvEventList-${safeId(data.ticker)}`);
     if (listEl && events.length) wireEventList(listEl, events);
 
   } catch (err) {

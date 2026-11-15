@@ -11,6 +11,7 @@
  *   watchlist:scan-complete — sau scan thành công → AttentionPanel refresh
  */
 
+import { esc } from '../../utils/format.js?v=1';
 import { el, showToast }         from '../../utils/dom.js?v=1';
 import { getJson, sendJson }     from '../../api/client.js?v=1';
 import { renderWatchlist }       from './watchlist-renderer.js?v=1';
@@ -68,7 +69,7 @@ export async function loadWatchlist() {
       signalsMap: _signalsMap,
     });
   } catch (err) {
-    wrap.innerHTML = `<p class="empty-state">Lỗi tải watchlist: ${err.message}</p>`;
+    wrap.innerHTML = `<p class="empty-state">Lỗi tải watchlist: ${esc(err.message)}</p>`;
     console.error('[watchlist-loader] loadWatchlist error:', err);
   }
 }

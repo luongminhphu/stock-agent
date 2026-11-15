@@ -8,6 +8,7 @@
  * Auto-refresh mỗi 5 phút.
  */
 
+import { esc } from '../../utils/format.js?v=1';
 import { apiBase } from '../../api/client.js?v=1';
 import { RefreshScheduler } from '../../utils/refresh-scheduler.js?v=1';
 import { icon as ic } from '../../utils/icons.js?v=2';
@@ -94,11 +95,11 @@ function renderItem(item) {
   return `
     <li class="attn-item ${clickable}" data-urgency="${item.urgency}" ${thesisAttr}
         role="${item.thesis_id ? 'button' : 'listitem'}" tabindex="${item.thesis_id ? '0' : '-1'}"
-        aria-label="${label}: ${item.ticker} — ${item.message}">
+        aria-label="${esc(label)}: ${esc(item.ticker)} — ${esc(item.message)}">
       <span class="attn-item__icon" aria-hidden="true">${icon}</span>
       <div class="attn-item__body">
         <div class="attn-item__top">
-          <span class="attn-item__ticker">${item.ticker}</span>
+          <span class="attn-item__ticker">${esc(item.ticker)}</span>
           <span class="attn-item__msg">${msg}</span>
         </div>
         ${meta ? `<div class="attn-item__meta">${meta}</div>` : ''}

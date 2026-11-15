@@ -127,7 +127,7 @@ export function bindSuggestEvents() {
       result.querySelector('.apply-suggest-btn')?.addEventListener('click', () =>
         applySuggestToThesisForm(data, ticker));
     } catch (err) {
-      result.innerHTML = `<div class="error-banner" style="margin:0;">AI suggest lỗi: ${err.message}</div>`;
+      result.innerHTML = `<div class="error-banner" style="margin:0;">AI suggest lỗi: ${esc(err.message)}</div>`;
       result.classList.remove('hidden');
     } finally {
       btn.disabled = false;
@@ -157,7 +157,7 @@ export function bindSuggestEvents() {
           showToast('Đã điền assumption từ AI');
         }));
     } catch (err) {
-      result.innerHTML = `<div class="error-banner" style="margin:0;">AI suggest lỗi: ${err.message}</div>`;
+      result.innerHTML = `<div class="error-banner" style="margin:0;">AI suggest lỗi: ${esc(err.message)}</div>`;
       result.classList.remove('hidden');
     } finally {
       loading.classList.add('hidden');
@@ -187,7 +187,7 @@ export function bindSuggestEvents() {
           showToast('Đã điền catalyst từ AI');
         }));
     } catch (err) {
-      result.innerHTML = `<div class="error-banner" style="margin:0;">AI suggest lỗi: ${err.message}</div>`;
+      result.innerHTML = `<div class="error-banner" style="margin:0;">AI suggest lỗi: ${esc(err.message)}</div>`;
       result.classList.remove('hidden');
     } finally {
       loading.classList.add('hidden');

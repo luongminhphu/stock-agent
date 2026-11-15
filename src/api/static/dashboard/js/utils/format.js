@@ -51,8 +51,8 @@ export function fmtDate(d) {
  * @returns {string} HTML string
  */
 export function badge(val) {
-  const cls = String(val || '').toLowerCase();
-  return `<span class="badge ${cls}">${val || '\u2014'}</span>`;
+  const cls = String(val || '').toLowerCase().replace(/[^a-z0-9_-]/g, '');
+  return `<span class="badge ${cls}">${val ? esc(val) : '\u2014'}</span>`;
 }
 
 /**

@@ -51,6 +51,11 @@ from src.api.routes.rrg import router as rrg_router
 from src.api.routes.thesis import router as thesis_router
 from src.api.routes.today_loop import router as today_loop_router
 from src.api.routes.watchlist import router as watchlist_router
+from src.api.security_headers import (
+    build_csp,
+    inline_script_hashes,
+    make_security_headers_middleware,
+)
 from src.platform.bootstrap import bootstrap, shutdown
 from src.platform.config import settings
 from src.platform.logging import get_logger
@@ -131,6 +136,9 @@ def create_app() -> FastAPI:
         # with a body are never silently redirected (307 drops the body in most clients).
         redirect_slashes=False,
     )
+
+    csp = build_csp(inline_script_hashes(_DASHBOARD_HTML, _LOGIN_HTML))
+    app.middleware("http")(make_security_headers_middleware(csp))
 
     app.add_middleware(
         CORSMiddleware,

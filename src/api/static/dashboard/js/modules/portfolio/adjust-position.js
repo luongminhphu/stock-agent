@@ -21,6 +21,7 @@
  *   'trade:confirmed' — để app.js refresh holdings + attention (cùng hook với quick-trade)
  */
 
+import { esc } from '../../utils/format.js?v=1';
 import { icon as ic } from '../../utils/icons.js?v=2';
 
 const MODAL_ID = 'adj-modal';
@@ -344,7 +345,7 @@ async function _loadHistory() {
       const pnl = (t.trade_type === 'sell' && t.realized_pnl != null)
         ? `<span class="hist-pnl ${t.realized_pnl >= 0 ? 'positive' : 'negative'}">P&L ${t.realized_pnl >= 0 ? '+' : ''}${t.realized_pnl.toLocaleString('vi-VN')} ₫</span>`
         : '';
-      const note = t.note ? `<div class="hist-note">${t.note}</div>` : '';
+      const note = t.note ? `<div class="hist-note">${esc(t.note)}</div>` : '';
       return `<div class="hist-item ${meta.cls}">
         <div class="hist-row">
           <span class="hist-icon">${meta.icon}</span>

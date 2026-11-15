@@ -77,7 +77,7 @@ export function icon(name, opts = {}) {
   const size = opts.size ?? 16;
   const cls  = opts.cls ? ` ${opts.cls}` : '';
   const a11y = opts.label
-    ? `role="img" aria-label="${opts.label}"`
+    ? `role="img" aria-label="${String(opts.label).replace(/[&<>'"]/g, c => `&#${c.charCodeAt(0)};`)}"`
     : 'aria-hidden="true"';
   return `<svg class="ic${cls}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ${a11y}>${body}</svg>`;
 }

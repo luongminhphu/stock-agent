@@ -50,8 +50,8 @@ function _buildDigestItem(t) {
 
   return `
     <div class="tds-item" ${thesisAttr} role="button" tabindex="0"
-         aria-label="${t.ticker}: ${(t.flags ?? []).join(', ')}">
-      <span class="tds-ticker">${t.ticker ?? '—'}</span>
+         aria-label="${esc(t.ticker)}: ${esc((t.flags ?? []).join(', '))}">
+      <span class="tds-ticker">${esc(t.ticker ?? '—')}</span>
       <span class="tds-flags">${flags}</span>
       <div class="tds-aside">
         ${pnl ? `<span class="tds-pnl ${pnlCls}">${pnl}</span>` : ''}
