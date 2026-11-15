@@ -415,7 +415,7 @@ def _wire_feedback_loop_monitor(bot: commands.Bot) -> None:
     # S-02: scheduled-job failure alerts used to go nowhere (never wired).
     from src.platform.scheduler_monitor import get_monitor
 
-    get_monitor().set_alert_channel(channel)  # type: ignore[arg-type]
+    get_monitor().set_alert_channel(channel)
     logger.info("bot.scheduler_monitor.wired", channel_id=channel_id)
 
 
