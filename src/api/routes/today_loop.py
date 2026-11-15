@@ -25,7 +25,7 @@ from __future__ import annotations
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.api.deps import default_user_id, get_db
@@ -65,6 +65,11 @@ async def get_today_loop(
     Always returns 200. stale_sources lists any source that failed.
     No AI calls. No mutation. Pure read + aggregate.
     """
+    if user_id != default_user_id():
+        raise HTTPException(
+            status_code=403,
+            detail={"code": "FORBIDDEN_USER", "message": "Không có quyền xem dữ liệu này."},
+        )
     return await build_today_loop_digest(
         session=session,
         user_id=user_id,

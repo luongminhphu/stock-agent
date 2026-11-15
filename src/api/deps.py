@@ -85,10 +85,16 @@ def resolve_user_id(request: Request) -> str:
         @router.get("/dashboard/{user_id}/stats")
         async def get_stats(user_id: UserId, session: DbSession): ...
     """
+    owner = default_user_id()
     path_uid = request.path_params.get("user_id")
-    if path_uid:
-        return str(path_uid)
-    return default_user_id()
+    if path_uid and str(path_uid) != owner:
+        # Single-user mode: the only principal is the owner. A different id in the
+        # URL is an attempt to read someone else's data (IDOR) — refuse it.
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={"code": "FORBIDDEN_USER", "message": "Không có quyền xem dữ liệu này."},
+        )
+    return owner
 
 
 def default_user_id() -> str:

@@ -29,11 +29,13 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
+from src.api.auth import is_authenticated, require_api_access
+from src.api.auth import router as auth_router
 from src.api.routes.board import router as board_router
 from src.api.routes.briefing import router as briefing_router
 from src.api.routes.decisions import router as decisions_router
@@ -58,6 +60,7 @@ logger = get_logger(__name__)
 _STATIC_DIR = Path(__file__).resolve().parent / "static"
 _DASHBOARD_DIR = _STATIC_DIR / "dashboard"
 _DASHBOARD_HTML = _DASHBOARD_DIR / "index.html"
+_LOGIN_HTML = _DASHBOARD_DIR / "login.html"
 
 # Inline SVG favicon — no file needed, no 404.
 _FAVICON_SVG = (
@@ -121,6 +124,7 @@ def create_app() -> FastAPI:
         version="0.1.0",
         description="AI-native stock analysis platform for HOSE, HNX, UPCoM.",
         docs_url="/docs" if settings.environment != "production" else None,
+        openapi_url="/openapi.json" if settings.environment != "production" else None,
         redoc_url=None,
         lifespan=lifespan,
         # Disable automatic trailing-slash redirect so POST/PUT/PATCH requests
@@ -152,8 +156,12 @@ def create_app() -> FastAPI:
     # Serve dashboard HTML with no-store cache header so index.html is always
     # fresh. This explicit route is registered BEFORE the /dashboard asset mount
     # so FastAPI matches it first for the exact path GET /dashboard.
-    @app.get("/dashboard", include_in_schema=False)
-    async def serve_dashboard() -> FileResponse:
+    @app.get("/dashboard/login", include_in_schema=False)
+    async def serve_login() -> FileResponse:
+        return FileResponse(_LOGIN_HTML, headers={"cache-control": _CACHE_NO_STORE})
+
+    @app.get("/dashboard", include_in_schema=False, response_model=None)
+    async def serve_dashboard(request: Request) -> FileResponse | RedirectResponse:
         """Serve static dashboard shell with no-store cache header.
 
         no-store prevents Cloudflare and the browser from caching index.html.
@@ -164,6 +172,8 @@ def create_app() -> FastAPI:
         CSS/JS sub-resources are served by the /dashboard StaticFiles mount below.
         API data is fetched client-side from /api/v1/readmodel/dashboard/{user_id}/...
         """
+        if not is_authenticated(request):
+            return RedirectResponse("/dashboard/login", status_code=303)
         return FileResponse(
             _DASHBOARD_HTML,
             headers={"cache-control": _CACHE_NO_STORE},
@@ -188,20 +198,30 @@ def create_app() -> FastAPI:
 
     # Register API routers — order matters for OpenAPI grouping
     app.include_router(health_router)
-    app.include_router(market_router, prefix="/api/v1")
-    app.include_router(board_router, prefix="/api/v1")  # Danh mục & Watchlist + tiền lệ
-    app.include_router(plans_router, prefix="/api/v1")  # Kế hoạch nắm giữ
-    app.include_router(thesis_router, prefix="/api/v1")
-    app.include_router(watchlist_router, prefix="/api/v1")
-    app.include_router(briefing_router, prefix="/api/v1")
-    app.include_router(readmodel_router, prefix="/api/v1")
-    app.include_router(decisions_router, prefix="/api/v1")
-    app.include_router(memory_router, prefix="/api/v1")  # Wave 9b
-    app.include_router(portfolio_router, prefix="/api/v1")  # Wave 11 — Quick Trade
-    app.include_router(today_loop_router, prefix="/api/v1")  # Daily investor loop
-    app.include_router(rrg_router, prefix="/api/v1")  # RRG chart
-    app.include_router(pretrade_router, prefix="/api/v1")  # P1b — kiểm tra AI trước lệnh
-    app.include_router(derivatives_router, prefix="/api/v1")  # HĐTL VN30
+    app.include_router(auth_router)
+    protected = [Depends(require_api_access)]
+    app.include_router(market_router, prefix="/api/v1", dependencies=protected)
+    app.include_router(
+        board_router, prefix="/api/v1", dependencies=protected
+    )  # Danh mục & Watchlist + tiền lệ
+    app.include_router(plans_router, prefix="/api/v1", dependencies=protected)  # Kế hoạch nắm giữ
+    app.include_router(thesis_router, prefix="/api/v1", dependencies=protected)
+    app.include_router(watchlist_router, prefix="/api/v1", dependencies=protected)
+    app.include_router(briefing_router, prefix="/api/v1", dependencies=protected)
+    app.include_router(readmodel_router, prefix="/api/v1", dependencies=protected)
+    app.include_router(decisions_router, prefix="/api/v1", dependencies=protected)
+    app.include_router(memory_router, prefix="/api/v1", dependencies=protected)  # Wave 9b
+    app.include_router(
+        portfolio_router, prefix="/api/v1", dependencies=protected
+    )  # Wave 11 — Quick Trade
+    app.include_router(
+        today_loop_router, prefix="/api/v1", dependencies=protected
+    )  # Daily investor loop
+    app.include_router(rrg_router, prefix="/api/v1", dependencies=protected)  # RRG chart
+    app.include_router(
+        pretrade_router, prefix="/api/v1", dependencies=protected
+    )  # P1b — kiểm tra AI trước lệnh
+    app.include_router(derivatives_router, prefix="/api/v1", dependencies=protected)  # HĐTL VN30
 
     @app.exception_handler(Exception)
     async def unhandled_exception_handler(request: Any, exc: Exception) -> JSONResponse:
