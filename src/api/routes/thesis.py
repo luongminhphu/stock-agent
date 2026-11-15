@@ -71,6 +71,7 @@ from src.api.dto.thesis import (
     ThesisReviewResponse,
     ThesisUpdateRequest,
 )
+from src.api.errors import hide_exc
 from src.market.registry import SymbolNotFoundError, SymbolRegistry
 from src.readmodel.dashboard_service import DashboardService
 from src.readmodel.schemas import ConvictionTimelineResponse
@@ -162,12 +163,12 @@ async def suggest_thesis(
     except ValueError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=f"AI response could not be parsed: {exc}",
+            detail=hide_exc(exc, "AI trả về dữ liệu không đọc được"),
         ) from exc
     except AIError as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=f"AI suggest failed: {exc}",
+            detail=hide_exc(exc, "AI chưa gợi ý được"),
         ) from exc
 
 
@@ -708,7 +709,7 @@ async def trigger_review(
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=f"AI review failed: {exc}",
+            detail=hide_exc(exc, "AI chưa review được"),
         ) from exc
     return ThesisReviewResponse.model_validate(review)
 

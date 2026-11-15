@@ -22,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.api.deps import get_briefing_service, get_current_user_id, get_db
 from src.api.dto.briefing import BriefResponse, FeedbackRequest
+from src.api.errors import hide_exc
 
 router = APIRouter(prefix="/briefing", tags=["briefing"])
 
@@ -100,7 +101,7 @@ async def generate_brief(
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"{phase} brief generation failed: {exc}",
+            detail=hide_exc(exc, f"Không tạo được bản tin {phase}"),
         ) from exc
     return BriefResponse(snapshot_id=brief.snapshot_id, **brief.output.model_dump())
 
@@ -119,7 +120,7 @@ async def get_morning_brief(
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"Morning brief failed: {exc}",
+            detail=hide_exc(exc, "Không tạo được bản tin sáng"),
         ) from exc
     return BriefResponse(snapshot_id=brief.snapshot_id, **brief.output.model_dump())
 
@@ -135,7 +136,7 @@ async def get_eod_brief(
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"EOD brief failed: {exc}",
+            detail=hide_exc(exc, "Không tạo được bản tin cuối ngày"),
         ) from exc
     return BriefResponse(snapshot_id=brief.snapshot_id, **brief.output.model_dump())
 

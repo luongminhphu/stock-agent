@@ -22,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.api.deps import get_current_user_id, get_db, get_derivatives_service, get_quote_service
 from src.api.dto.market import BaseRateResponse
+from src.api.errors import hide_exc
 from src.api.routes.market import baserate_response
 from src.market.derivatives import IM_RATE_DEFAULT, hedge_plan, position_view
 from src.market.ohlcv_service import _today_ict
@@ -99,7 +100,8 @@ class PositionPreviewResponse(BaseModel):
 
 def _bad_gateway(exc: Exception) -> HTTPException:
     return HTTPException(
-        status_code=status.HTTP_502_BAD_GATEWAY, detail=f"Derivatives data unavailable: {exc}"
+        status_code=status.HTTP_502_BAD_GATEWAY,
+        detail=hide_exc(exc, "Chưa lấy được dữ liệu phái sinh"),
     )
 
 

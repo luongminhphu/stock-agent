@@ -31,11 +31,13 @@ from typing import Any
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from src.api.auth import is_authenticated, require_api_access
 from src.api.auth import router as auth_router
+from src.api.errors import unhandled_exception_handler
+from src.api.observability import request_context_middleware
 from src.api.routes.board import router as board_router
 from src.api.routes.briefing import router as briefing_router
 from src.api.routes.decisions import router as decisions_router
@@ -139,6 +141,7 @@ def create_app() -> FastAPI:
 
     csp = build_csp(inline_script_hashes(_DASHBOARD_HTML, _LOGIN_HTML))
     app.middleware("http")(make_security_headers_middleware(csp))
+    app.middleware("http")(request_context_middleware)
 
     app.add_middleware(
         CORSMiddleware,
@@ -231,13 +234,7 @@ def create_app() -> FastAPI:
     )  # P1b — kiểm tra AI trước lệnh
     app.include_router(derivatives_router, prefix="/api/v1", dependencies=protected)  # HĐTL VN30
 
-    @app.exception_handler(Exception)
-    async def unhandled_exception_handler(request: Any, exc: Exception) -> JSONResponse:
-        logger.error("api.unhandled_exception", path=str(request.url), error=str(exc))
-        return JSONResponse(
-            status_code=500,
-            content={"detail": "Internal server error"},
-        )
+    app.add_exception_handler(Exception, unhandled_exception_handler)
 
     return app
 

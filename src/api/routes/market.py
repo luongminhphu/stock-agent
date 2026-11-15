@@ -39,6 +39,7 @@ from src.api.dto.market import (
     TickerContextResponse,
     TrackRecordResponse,
 )
+from src.api.errors import hide_exc
 from src.market.baserate import FEATURE_LABELS, BaseRateService
 from src.market.baserate_actions import next_step
 from src.market.ohlcv_service import OHLCVService, OHLCVServiceNotConfiguredError
@@ -89,7 +90,7 @@ async def get_quote(
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"Market data unavailable for '{ticker}': {exc}",
+            detail=hide_exc(exc, f"Chưa lấy được giá {ticker}"),
         ) from exc
 
     return QuoteResponse(
@@ -137,7 +138,7 @@ async def get_ticker_context(
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"Market context unavailable for '{ticker}': {exc}",
+            detail=hide_exc(exc, f"Chưa lấy được bối cảnh {ticker}"),
         ) from exc
 
     q = ctx.quote
@@ -209,7 +210,7 @@ async def get_ohlcv(
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"OHLCV data unavailable for '{ticker}': {exc}",
+            detail=hide_exc(exc, f"Chưa lấy được dữ liệu nến {ticker}"),
         ) from exc
 
     return [
@@ -254,7 +255,7 @@ async def get_base_rate(
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"Base-rate data unavailable for '{ticker}': {exc}",
+            detail=hide_exc(exc, f"Chưa tính được tiền lệ {ticker}"),
         ) from exc
 
     resp = baserate_response(rep)
@@ -288,7 +289,7 @@ async def get_base_rate_track_record(
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"Track record unavailable for '{ticker}': {exc}",
+            detail=hide_exc(exc, f"Chưa tính được kiểm chứng {ticker}"),
         ) from exc
     return TrackRecordResponse(
         **{k: v for k, v in vars(rec).items() if k not in ("signals", "calibration")},

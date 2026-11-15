@@ -30,6 +30,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 
 from src.api.deps import get_current_user_id, get_decision_service, get_lesson_service
+from src.api.errors import hide_exc
 
 router = APIRouter(tags=["decisions"])
 
@@ -181,7 +182,8 @@ async def log_decision(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(exc)
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=hide_exc(exc, "Lỗi máy chủ, thử lại sau."),
         ) from exc
     return DecisionResponse.from_orm(decision)
 
@@ -227,7 +229,8 @@ async def evaluate_decision(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(exc)
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=hide_exc(exc, "Lỗi máy chủ, thử lại sau."),
         ) from exc
     return DecisionResponse.from_orm(decision)
 
@@ -251,7 +254,8 @@ async def replay_decision(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(exc)
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=hide_exc(exc, "Lỗi máy chủ, thử lại sau."),
         ) from exc
 
     r = envelope.replay
