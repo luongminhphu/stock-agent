@@ -123,6 +123,15 @@ class EventBus:
         Returns:
             True if the event was enqueued, False if deduplicated.
         """
+        return self._enqueue_nowait(event, dedup_key, dedup_window)
+
+    def _enqueue_nowait(
+        self,
+        event: DomainEvent,
+        dedup_key: str | None,
+        dedup_window: timedelta,
+    ) -> bool:
+        """Dedup check + non-blocking enqueue (the queue is unbounded)."""
         if dedup_key:
             full_key = f"{type(event).__name__}:{dedup_key}"
             last_seen = self._dedup.get(full_key)
@@ -136,7 +145,7 @@ class EventBus:
                 return False
             self._dedup[full_key] = datetime.utcnow()
 
-        await self._queue.put(event)
+        self._queue.put_nowait(event)
         logger.debug("Published %s (id=%s)", type(event).__name__, event.event_id)
         return True
 
@@ -253,3 +262,50 @@ def reset_event_bus() -> None:
     """Reset the singleton — for use in tests only."""
     global _bus
     _bus = None
+
+
+# ── transactional publishing ──────────────────────────────────────────────────
+
+_PENDING_KEY = "_event_bus_pending"
+
+
+def publish_after_commit(
+    session: Any,
+    event: DomainEvent,
+    dedup_key: str | None = None,
+    dedup_window: timedelta = DEFAULT_DEDUP_WINDOW,
+    bus: EventBus | None = None,
+) -> None:
+    """Queue ``event`` for publication only when ``session``'s transaction commits.
+
+    Use this instead of ``await bus.publish(...)`` whenever the event describes a
+    state change written through ``session``: subscribers then never observe a
+    change that was rolled back (dual-write). On rollback the pending events are
+    discarded. Accepts an ``AsyncSession`` or a sync ``Session``.
+    """
+    from sqlalchemy import event as sa_event  # local: platform keeps import cost low
+
+    sync_session = getattr(session, "sync_session", session)
+    pending: list[tuple[DomainEvent, str | None, timedelta, EventBus | None]]
+    pending = sync_session.info.setdefault(_PENDING_KEY, [])
+    pending.append((event, dedup_key, dedup_window, bus))
+
+    if sync_session.info.get(_PENDING_KEY + "_hooked"):
+        return
+    sync_session.info[_PENDING_KEY + "_hooked"] = True
+
+    def _after_commit(sess: Any) -> None:
+        items = sess.info.pop(_PENDING_KEY, [])
+        for ev, key, window, target in items:
+            try:
+                (target or get_event_bus())._enqueue_nowait(ev, key, window)
+            except Exception:  # noqa: BLE001 — never break the caller's commit
+                logger.exception("publish_after_commit failed for %s", type(ev).__name__)
+
+    def _after_rollback(sess: Any) -> None:
+        dropped = sess.info.pop(_PENDING_KEY, [])
+        if dropped:
+            logger.info("publish_after_commit: dropped %d event(s) after rollback", len(dropped))
+
+    sa_event.listen(sync_session, "after_commit", _after_commit)
+    sa_event.listen(sync_session, "after_rollback", _after_rollback)

@@ -184,6 +184,11 @@ class ThesisReviewListener:
                     thesis_id=thesis_id_int,
                     user_id=thesis.user_id,
                 )
+                # ReviewService and the repository only flush: this listener owns
+                # the transaction. Without this commit the review, the thesis
+                # status change and the watchlist reactor mutations were rolled
+                # back on session close while downstream events still fired (S-01).
+                await session.commit()
                 logger.info(
                     "thesis_review_listener.review_done",
                     extra={
