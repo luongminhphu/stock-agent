@@ -13,6 +13,7 @@ import traceback as tb
 import discord
 from discord.ext import commands
 
+from src.bot.access import OwnerOnlyTree
 from src.platform.bootstrap import bootstrap, shutdown
 from src.platform.config import settings
 from src.platform.logging import get_logger
@@ -30,7 +31,10 @@ def create_bot() -> commands.Bot:
         command_prefix="/",
         intents=intents,
         help_command=None,
+        tree_cls=OwnerOnlyTree,
     )
+    if not settings.owner_user_id:
+        logger.warning("bot.access.owner_not_configured", hint="Set OWNER_USER_ID")
 
     @bot.event
     async def on_ready() -> None:

@@ -48,7 +48,9 @@ class ConvictionTimelineCog(BaseCog, name="conviction"):
         logger.info("conviction.command.called", ticker=ticker_upper, limit=limit)
 
         try:
-            result, thesis_id = await self._fetch_timeline(ticker_upper, limit)
+            result, thesis_id = await self._fetch_timeline(
+                ticker_upper, limit, user_id=self.user_id(interaction)
+            )
         except Exception:
             logger.exception("conviction.command.error", ticker=ticker_upper)
             await interaction.followup.send(
@@ -65,7 +67,7 @@ class ConvictionTimelineCog(BaseCog, name="conviction"):
         await interaction.followup.send(embed=embed)
 
     async def _fetch_timeline(
-        self, ticker: str, limit: int
+        self, ticker: str, limit: int, *, user_id: str
     ) -> tuple[ConvictionTimelineResponse | None, int | None]:
         """Query ThesisTimelineService via BaseCog.db_session().
 
@@ -77,7 +79,9 @@ class ConvictionTimelineCog(BaseCog, name="conviction"):
         from src.thesis import ThesisRepository
 
         async with self.db_session() as session:
-            thesis = await ThesisRepository(session).latest_active_by_ticker(ticker)
+            thesis = await ThesisRepository(session).latest_active_by_ticker(
+                ticker, user_id=user_id
+            )
 
             if thesis is None:
                 logger.info("conviction.no_active_thesis", ticker=ticker)
