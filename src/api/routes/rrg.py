@@ -30,7 +30,8 @@ from src.api.deps import (
 from src.market.ohlcv_service import OHLCVService
 from src.market.rrg_service import RRGService
 from src.readmodel.cache import DashboardTTLCache
-from src.thesis import ThesisRepository, ThesisStatus
+from src.thesis import ThesisStatus
+from src.thesis.repository import ThesisRepository
 
 router = APIRouter(prefix="/rrg", tags=["rrg"])
 
