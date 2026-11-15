@@ -237,6 +237,19 @@ nên **điểm không đổi**.
 **Đề xuất:** vì dashboard cũ sẽ gỡ dần, chỉ nên sửa nhanh F-01, F-02, F-03, F-04 và `--muted`
 (một PR nhỏ, công S). Mọi việc khác dồn sang `/app`.
 
+**Đã sửa (PR sửa nhanh dashboard cũ):** F-01, F-02, F-03, F-04 và `--muted`, kèm hai việc nhỏ:
+`role` cho toast và style cho nút `disabled`.
+
+- Sau khi sửa, màu giá và chữ phụ đạt ≥ 4.5:1 trên `n10` / `n20` / `n30` ở cả hai theme. Thấp
+  nhất: giảm (tối) 4.68 trên `n30`.
+- Còn mở:
+  - màu biểu đồ hard-code `#22c55e` (`render-price-chart.js`, `rrg-chart.js`);
+  - 12 animation `infinite` chưa có reduced-motion;
+  - nút 28–32 px;
+  - chữ < 12 px.
+  
+  Các mục này để lại cho `/app` thay thế.
+
 ## 4. Bản mẫu C và `/app`
 
 ### 4.1 Số đo (Playwright)

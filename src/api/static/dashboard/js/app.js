@@ -332,10 +332,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     btn.disabled = true;
     btn.textContent = 'Đang áp dụng…';
     try {
+      // Route: POST /thesis/{id}/ai-review/apply (api/routes/thesis.py apply_ai_review_bulk),
+      // body = ApplyAiReviewRequest.
       await sendJson(
-        `${thesisApiBase()}/${state.aiApplyThesisId}/recommendations/apply`,
+        `${thesisApiBase()}/${state.aiApplyThesisId}/ai-review/apply`,
         'POST',
-        { recommendation_ids: state.aiSelectedRecIds },
+        { applied_recommendation_ids: state.aiSelectedRecIds },
       );
       closeModal('aiApplyModal');
       const { showToast } = await import('./utils/dom.js?v=1');

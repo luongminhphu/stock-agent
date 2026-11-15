@@ -24,7 +24,7 @@
          Đổi IBM Plex Mono (có Vietnamese, tabular nums). -->
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Display:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" />
     <!-- CSS bundle: link thẳng bundle (1 request, bỏ @import hop) — Wave 5d -->
-    <link rel="stylesheet" href="/static/dashboard/dashboard.bundle.css?v=61" />
+    <link rel="stylesheet" href="/static/dashboard/dashboard.bundle.css?v=62" />
   </head>
   <body>
     <a class="skip-link" href="#main-content">Bỏ qua điều hướng</a>
@@ -893,8 +893,27 @@
       </div>
     </dialog>
 
+    <!-- Áp dụng gợi ý AI review: body do thesis-service.openApplyAiReviewModal() điền,
+         nút xác nhận do app.js gửi tới POST /api/v1/thesis/{id}/ai-review/apply -->
+    <dialog id="aiApplyModal" aria-labelledby="aiApplyModalTitle">
+      <div class="modal-inner">
+        <div class="modal-header">
+          <div class="modal-header-meta">
+            <p class="modal-eyebrow">AI diễn giải</p>
+            <h2 id="aiApplyModalTitle">Áp dụng gợi ý AI</h2>
+          </div>
+          <button class="modal-close" data-close="aiApplyModal" aria-label="Đóng">&#x2715;</button>
+        </div>
+        <div class="modal-body" id="aiApplyModalBody"></div>
+        <div class="modal-footer">
+          <button type="button" class="ghost-btn" data-close="aiApplyModal">Hủy</button>
+          <button type="button" id="aiApplyConfirmBtn" class="primary-btn" disabled>Áp dụng</button>
+        </div>
+      </div>
+    </dialog>
+
     <!-- quick-trade.js đã được chuyển thành ES module tại modules/portfolio/quick-trade.js -->
     <!-- và được import trực tiếp bởi portfolio-loader.js + portfolio-renderer.js          -->
-    <script type="module" src="/static/dashboard/js/app.js?v=47" data-cfasync="false"></script>
+    <script type="module" src="/static/dashboard/js/app.js?v=48" data-cfasync="false"></script>
   </body>
 </html>

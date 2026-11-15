@@ -35,7 +35,7 @@
 
   /* ── Text ── */
   --text: var(--hsc-text-primary);
-  --muted: rgba(var(--ink-rgb), 0.52);
+  --muted: rgba(var(--ink-rgb), var(--muted-a, 0.52)); /* --muted-a per theme in hsc-tokens.css (AA) */
   --faint: rgba(var(--ink-rgb), 0.32);
 
   /* ── Borders ── */

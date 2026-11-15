@@ -31,8 +31,8 @@ function wireDeleteThesis(id) {
     const fresh = btn.cloneNode(true);
     btn.parentNode.replaceChild(fresh, btn);
     fresh.addEventListener('click', async () => {
-      const { thesisApiBase, sendJson } = await import('../../api/client.js');
-      const { showToast, closeModal }   = await import('../../utils/dom.js');
+      const { thesisApiBase, sendJson } = await import('../../api/client.js?v=1');
+      const { showToast, closeModal }   = await import('../../utils/dom.js?v=1');
       try {
         await sendJson(`${thesisApiBase()}/${id}`, 'DELETE');
         closeModal('deleteModal');
@@ -44,7 +44,7 @@ function wireDeleteThesis(id) {
       }
     });
   }
-  import('../../utils/dom.js').then(({ openModal }) => openModal('deleteModal'));
+  import('../../utils/dom.js?v=1').then(({ openModal }) => openModal('deleteModal'));
 }
 
 function normalizeAccuracyRes(res) {
