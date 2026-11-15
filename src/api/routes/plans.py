@@ -27,6 +27,7 @@ from src.api.deps import (
     get_db,
     get_quote_service,
 )
+from src.api.errors import hide_exc
 from src.market.baserate import FEATURE_LABELS
 from src.market.ohlcv_service import _today_ict
 from src.market.price_rules import snap_to_tick
@@ -123,13 +124,15 @@ async def suggest(
             entry = (await quote_svc.get_quote(t)).settled_price
         except Exception as exc:  # noqa: BLE001
             raise HTTPException(
-                status_code=status.HTTP_502_BAD_GATEWAY, detail=f"Không lấy được giá {t}: {exc}"
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail=hide_exc(exc, f"Không lấy được giá {t}"),
             ) from exc
     try:
         rep = await baserate_svc.analyze(t)
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY, detail=f"Không lấy được tiền lệ {t}: {exc}"
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=hide_exc(exc, f"Không lấy được tiền lệ {t}"),
         ) from exc
     o = rep.outcomes.get(120)
     exchange = getattr(registry.get(t).exchange, "value", "")  # type: ignore[union-attr]
@@ -272,6 +275,6 @@ async def explain(
         out = await PlanExplainer(ai_client).explain(plan, baserate)
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY, detail=f"AI chưa giải thích được: {exc}"
+            status_code=status.HTTP_502_BAD_GATEWAY, detail=hide_exc(exc, "AI chưa giải thích được")
         ) from exc
     return out.model_dump()
