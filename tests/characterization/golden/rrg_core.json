@@ -1,0 +1,123 @@
+{
+ "11": [
+  [
+   {
+    "rs_momentum": 96.954,
+    "rs_ratio": 92.192
+   },
+   {
+    "rs_momentum": 99.0,
+    "rs_ratio": 97.189
+   },
+   {
+    "rs_momentum": 101.921,
+    "rs_ratio": 101.475
+   },
+   {
+    "rs_momentum": 103.747,
+    "rs_ratio": 104.614
+   },
+   {
+    "rs_momentum": 103.851,
+    "rs_ratio": 102.674
+   },
+   {
+    "rs_momentum": 101.509,
+    "rs_ratio": 98.468
+   },
+   {
+    "rs_momentum": 99.534,
+    "rs_ratio": 96.406
+   },
+   {
+    "rs_momentum": 99.382,
+    "rs_ratio": 98.381
+   }
+  ],
+  98.381,
+  99.382
+ ],
+ "23": [
+  [
+   {
+    "rs_momentum": 98.26,
+    "rs_ratio": 96.399
+   },
+   {
+    "rs_momentum": 99.078,
+    "rs_ratio": 97.534
+   },
+   {
+    "rs_momentum": 99.502,
+    "rs_ratio": 97.069
+   },
+   {
+    "rs_momentum": 99.641,
+    "rs_ratio": 97.609
+   },
+   {
+    "rs_momentum": 99.19,
+    "rs_ratio": 94.744
+   },
+   {
+    "rs_momentum": 98.353,
+    "rs_ratio": 94.125
+   },
+   {
+    "rs_momentum": 98.665,
+    "rs_ratio": 94.737
+   },
+   {
+    "rs_momentum": 99.272,
+    "rs_ratio": 95.829
+   }
+  ],
+  95.829,
+  99.272
+ ],
+ "47": [
+  [
+   {
+    "rs_momentum": 96.475,
+    "rs_ratio": 90.663
+   },
+   {
+    "rs_momentum": 97.573,
+    "rs_ratio": 93.285
+   },
+   {
+    "rs_momentum": 99.445,
+    "rs_ratio": 96.109
+   },
+   {
+    "rs_momentum": 101.565,
+    "rs_ratio": 99.252
+   },
+   {
+    "rs_momentum": 102.227,
+    "rs_ratio": 98.801
+   },
+   {
+    "rs_momentum": 102.286,
+    "rs_ratio": 100.484
+   },
+   {
+    "rs_momentum": 102.795,
+    "rs_ratio": 102.054
+   },
+   {
+    "rs_momentum": 102.717,
+    "rs_ratio": 102.162
+   }
+  ],
+  102.162,
+  102.717
+ ],
+ "quadrants": [
+  "leading",
+  "weakening",
+  "lagging",
+  "improving",
+  "leading"
+ ]
+}

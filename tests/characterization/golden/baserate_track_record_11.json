@@ -1,0 +1,70 @@
+{
+ "base_avg_return": -0.0015,
+ "base_win_rate": 0.3947,
+ "calibration": [
+  {
+   "count": 10,
+   "label": "< 40%",
+   "predicted": 0.3174,
+   "realized": 0.1
+  },
+  {
+   "count": 7,
+   "label": "40%–50%",
+   "predicted": 0.4562,
+   "realized": 0.1429
+  },
+  {
+   "count": 7,
+   "label": "50%–60%",
+   "predicted": 0.5553,
+   "realized": 0.5714
+  },
+  {
+   "count": 9,
+   "label": "60%–70%",
+   "predicted": 0.6498,
+   "realized": 0.6667
+  }
+ ],
+ "checked": 38,
+ "horizon": 120,
+ "notes": [
+  "Kiểm mỗi 40 phiên; kết quả 120 phiên của các lần kiểm liền nhau chồng lên nhau nên số lần độc lập ít hơn số lần kiểm."
+ ],
+ "period_from": "2018-09-26",
+ "period_to": "2024-05-29",
+ "signals": {
+  "KHONG_DU_TIEN_LE": {
+   "avg_return": 0.0638,
+   "count": 5,
+   "hit_rate": null,
+   "median_return": 0.029,
+   "suggestion": "KHONG_DU_TIEN_LE"
+  },
+  "NGHIENG_MUA": {
+   "avg_return": 0.1131,
+   "count": 9,
+   "hit_rate": 0.6667,
+   "median_return": 0.0727,
+   "suggestion": "NGHIENG_MUA"
+  },
+  "NGHIENG_TRANH": {
+   "avg_return": -0.1086,
+   "count": 10,
+   "hit_rate": 0.9,
+   "median_return": -0.0956,
+   "suggestion": "NGHIENG_TRANH"
+  },
+  "TRUNG_TINH": {
+   "avg_return": -0.0221,
+   "count": 14,
+   "hit_rate": null,
+   "median_return": -0.0891,
+   "suggestion": "TRUNG_TINH"
+  }
+ },
+ "step": 40,
+ "ticker": "T11",
+ "verdict": "dang_tin"
+}

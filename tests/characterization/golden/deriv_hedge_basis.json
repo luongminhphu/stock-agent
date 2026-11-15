@@ -1,0 +1,54 @@
+{
+ "basis": {
+  "by_days_to_expiry": {
+   "0-3": -7.57,
+   "11-20": -6.68,
+   "4-10": -3.76,
+   ">20": -5.43
+  },
+  "current": -2.3,
+  "median": -6.18,
+  "p10": -11.05,
+  "p90": -1.68,
+  "percentile_of_current": 83.3,
+  "samples": 144
+ },
+ "beta": -0.04584137981323699,
+ "beta_short": null,
+ "hedge": {
+  "basis_cost": 0,
+  "basis_points": -2.3,
+  "beta_exposure": 83119400,
+  "contract_code": "VN30F2612",
+  "contracts_to_short": 0,
+  "futures_price": 1349.8,
+  "hedge_ratio": 0.75,
+  "hedged_value": 0,
+  "holdings": [
+   {
+    "beta": -0.046,
+    "market_value": 124600000.0,
+    "ticker": "FPT",
+    "weight": 0.5626044159479839
+   },
+   {
+    "beta": 0.82,
+    "market_value": 44550000.0,
+    "ticker": "VCB",
+    "weight": 0.20115591276470854
+   },
+   {
+    "beta": null,
+    "market_value": 52320000.0,
+    "ticker": "MWG",
+    "weight": 0.23623967128730752
+   }
+  ],
+  "margin_required": 0,
+  "missing_beta": [
+   "MWG"
+  ],
+  "portfolio_beta": 0.375,
+  "portfolio_value": 221470000
+ }
+}

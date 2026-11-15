@@ -1,0 +1,110 @@
+[
+ {
+  "op": "buy",
+  "pos": {
+   "avg_cost": 25363.25,
+   "closed": false,
+   "qty": 100,
+   "realized_pnl": 0.0,
+   "ticker": "HPG"
+  },
+  "trade": {
+   "fee": null,
+   "price": 25300,
+   "qty": 100,
+   "realized_pnl": null,
+   "tax": null,
+   "type": "buy"
+  }
+ },
+ {
+  "op": "buy",
+  "pos": {
+   "avg_cost": 25971.910714285714,
+   "closed": false,
+   "qty": 350,
+   "realized_pnl": 0.0,
+   "ticker": "HPG"
+  },
+  "trade": {
+   "fee": null,
+   "price": 26150,
+   "qty": 250,
+   "realized_pnl": null,
+   "tax": null,
+   "type": "buy"
+  }
+ },
+ {
+  "op": "buy",
+  "pos": {
+   "avg_cost": 25406.959,
+   "closed": false,
+   "qty": 750,
+   "realized_pnl": 0.0,
+   "ticker": "HPG"
+  },
+  "trade": {
+   "fee": null,
+   "price": 24850.5,
+   "qty": 400,
+   "realized_pnl": null,
+   "tax": null,
+   "type": "buy"
+  }
+ },
+ {
+  "op": "sell_part",
+  "pos": {
+   "avg_cost": 25406.959,
+   "closed": false,
+   "qty": 450,
+   "realized_pnl": 569142.3000000003,
+   "ticker": "HPG"
+  },
+  "trade": {
+   "fee": null,
+   "price": 27400,
+   "qty": 300,
+   "realized_pnl": 569142.3000000003,
+   "tax": null,
+   "type": "sell"
+  }
+ },
+ {
+  "op": "buy_again",
+  "pos": {
+   "avg_cost": 25472.763099999996,
+   "closed": false,
+   "qty": 500,
+   "realized_pnl": 569142.3000000003,
+   "ticker": "HPG"
+  },
+  "trade": {
+   "fee": null,
+   "price": 26000,
+   "qty": 50,
+   "realized_pnl": null,
+   "tax": null,
+   "type": "buy"
+  }
+ },
+ {
+  "op": "sell_all",
+  "pos": {
+   "avg_cost": 25472.763099999996,
+   "closed": true,
+   "qty": 0.0,
+   "realized_pnl": -234151.7499999979,
+   "ticker": "HPG"
+  },
+  "trade": {
+   "fee": null,
+   "price": 23950,
+   "qty": 500,
+   "realized_pnl": -803294.0499999982,
+   "tax": null,
+   "type": "sell"
+  }
+ }
+]
