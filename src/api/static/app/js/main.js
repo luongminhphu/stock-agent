@@ -1,6 +1,8 @@
 // main.js — app bootstrap: theme, router, shortcuts, search.
 import { createRouter } from './core/router.js';
 import { installShortcuts } from './core/keys.js';
+import { mountMarketStrip } from './components/market-strip.js';
+import { mountSearchBox } from './components/search-box.js';
 
 const placeholder = (title) => () => import('./screens/placeholder.js').then((m) => m.screen(title));
 
@@ -61,19 +63,9 @@ const router = createRouter({
 });
 router.start();
 
-// Search: a ticker (1–10 letters/digits) opens #/ma/:ticker; anything else gets a native
-// validation message next to the field instead of silently doing nothing.
+// Search box: ARIA combobox over GET /api/v2/symbols; picking a ticker opens #/ma/:ticker.
 const search = document.getElementById('search');
-search.addEventListener('input', () => search.setCustomValidity(''));
-search.addEventListener('keydown', (e) => {
-  if (e.key !== 'Enter' || e.isComposing) return;
-  const t = search.value.trim().toUpperCase();
-  if (/^[A-Z0-9]{1,10}$/.test(t)) {
-    router.navigate(`/ma/${t}`);
-    search.value = '';
-  } else {
-    search.setCustomValidity('Nhập mã cổ phiếu, ví dụ FPT.');
-    search.reportValidity();
-  }
-});
+mountSearchBox({ input: search, list: document.getElementById('search-list'), onPick: (t) => router.navigate(`/ma/${t}`) });
 installShortcuts({ navigate: (p) => router.navigate(p), searchInput: search });
+
+mountMarketStrip(document.getElementById('strip'));

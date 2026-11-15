@@ -24,10 +24,16 @@ function ensureRegions() {
   document.body.append(stack, polite, assertive);
 }
 
-function announce(region, message) {
+function speak(region, message) {
   region.textContent = '';
   // Next frame, so repeating the same message is still announced.
   requestAnimationFrame(() => { region.textContent = message; });
+}
+
+/** Polite screen-reader message with no visible toast (e.g. "5 kết quả"). One region per page. */
+export function announce(message) {
+  ensureRegions();
+  speak(polite, message);
 }
 
 function dismiss(t, returnTo) {
@@ -64,7 +70,7 @@ export function toast(message, { error = false, ms = 4000 } = {}) {
     setTimeout(() => dismiss(t, returnTo), ms);
   }
   stack.append(t);
-  announce(error ? assertive : polite, message);
+  speak(error ? assertive : polite, message);
 }
 
 /** Modal (or side drawer) on top of the page. Native dialog handles focus, Esc, inert. */

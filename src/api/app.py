@@ -52,6 +52,7 @@ from src.api.routes.readmodel import router as readmodel_router
 from src.api.routes.rrg import router as rrg_router
 from src.api.routes.thesis import router as thesis_router
 from src.api.routes.today_loop import router as today_loop_router
+from src.api.routes.v2_shell import router as v2_shell_router
 from src.api.routes.watchlist import router as watchlist_router
 from src.api.security_headers import (
     build_csp,
@@ -248,6 +249,9 @@ def create_app() -> FastAPI:
         pretrade_router, prefix="/api/v1", dependencies=protected
     )  # P1b — kiểm tra AI trước lệnh
     app.include_router(derivatives_router, prefix="/api/v1", dependencies=protected)  # HĐTL VN30
+
+    # /api/v2 — screen-level reads for the new UI (/app); envelope + error contract in dto/v2.
+    app.include_router(v2_shell_router, prefix="/api/v2", dependencies=protected)
 
     app.add_exception_handler(Exception, unhandled_exception_handler)
 

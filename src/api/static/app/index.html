@@ -7,7 +7,7 @@
 <script>try{document.querySelector('meta[name="color-scheme"]').content=localStorage.getItem("color-scheme")||"light dark"}catch(e){}</script>
 <title>stock-agent</title>
 <link rel="preload" href="/app/fonts/be-vietnam-pro-vietnamese-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/app/app.bundle.css?v=2">
+<link rel="stylesheet" href="/app/app.bundle.css?v=3">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" hidden>
@@ -29,8 +29,14 @@
     <nav class="tabs" aria-label="Điều hướng chính" data-nav>
       <a href="#/hom-nay">Hôm nay</a><a href="#/danh-muc">Danh mục</a><a href="#/ke-hoach">Kế hoạch</a><a href="#/thi-truong">Thị trường</a><a href="#/phai-sinh">Phái sinh</a>
     </nav>
-    <label class="search"><svg class="icon" aria-hidden="true"><use href="#i-magnifying-glass"></use></svg><span class="sr-only">Tìm mã</span>
-      <input id="search" type="search" placeholder="Tìm mã…" autocomplete="off" enterkeyhint="go"><kbd>/</kbd></label>
+    <div class="search" role="search">
+      <svg class="icon" aria-hidden="true"><use href="#i-magnifying-glass"></use></svg>
+      <label for="search" class="sr-only">Tìm mã cổ phiếu</label>
+      <input id="search" type="search" placeholder="Tìm mã…" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go"
+        role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="search-list" aria-keyshortcuts="/ Control+K Meta+K">
+      <kbd aria-hidden="true">/</kbd>
+      <ul id="search-list" class="search-list" role="listbox" aria-label="Mã gợi ý" hidden></ul>
+    </div>
     <div class="scheme" role="group" aria-label="Giao diện">
       <button type="button" data-scheme="light dark">Tự động</button><button type="button" data-scheme="light">Sáng</button><button type="button" data-scheme="dark">Tối</button>
     </div>
@@ -46,6 +52,6 @@
   <a href="#/thi-truong"><svg class="icon icon--nav" aria-hidden="true"><use href="#i-chart-line"></use></svg><span>Thị trường</span></a>
   <a href="#/phai-sinh"><svg class="icon icon--nav" aria-hidden="true"><use href="#i-arrows-left-right"></use></svg><span>Phái sinh</span></a>
 </nav>
-<script type="module" src="/app/js/main.js?v=2"></script>
+<script type="module" src="/app/js/main.js?v=3"></script>
 </body>
 </html>

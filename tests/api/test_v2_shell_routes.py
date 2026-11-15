@@ -1,0 +1,78 @@
+"""/api/v2 shell routes: envelope shape, partial on provider failure, search, auth."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import UTC, datetime
+
+from httpx import ASGITransport, AsyncClient
+from pydantic import SecretStr
+
+from src.api.deps import get_quote_service
+from src.platform.config import settings
+
+
+@dataclass
+class Q:
+    ticker: str
+    price: float
+    change: float
+    change_pct: float
+    timestamp: datetime = datetime(2026, 11, 14, 7, 5, tzinfo=UTC)
+
+
+class OkQuotes:
+    async def get_bulk_quotes(self, tickers: list[str]) -> list[Q]:
+        return [Q("VNINDEX", 1284.56, 6.1, 0.48), Q("VN30", 1352.1, -2.4, -0.18)]
+
+
+class BrokenQuotes:
+    async def get_bulk_quotes(self, tickers: list[str]) -> list[Q]:
+        raise RuntimeError("provider said: secret-token-123")
+
+
+async def test_market_strip_envelope(app, client) -> None:  # type: ignore[no-untyped-def]
+    app.dependency_overrides[get_quote_service] = OkQuotes
+    r = await client.get("/api/v2/shell/market-strip")
+    assert r.status_code == 200
+    body = r.json()
+    assert set(body) == {"data", "meta"}
+    assert body["meta"]["partial"] == []
+    items = body["data"]["items"]
+    assert [i["symbol"] for i in items] == ["VNINDEX", "VN30"]
+    assert abs(items[0]["change_ratio"] - 0.0048) < 1e-9
+    assert body["data"]["as_of_time"].startswith("2026-11-14T07:05")
+
+
+async def test_market_strip_provider_failure_is_partial_not_500(app, client) -> None:  # type: ignore[no-untyped-def]
+    app.dependency_overrides[get_quote_service] = BrokenQuotes
+    r = await client.get("/api/v2/shell/market-strip")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["meta"]["partial"] == ["quotes"]
+    assert body["data"] == {"items": [], "as_of_time": None}
+    assert "secret-token" not in r.text
+
+
+async def test_symbol_search(bootstrapped_client) -> None:  # type: ignore[no-untyped-def]
+    r = await bootstrapped_client.get("/api/v2/symbols", params={"q": "FPT", "limit": 3})
+    assert r.status_code == 200
+    data = r.json()["data"]
+    assert data["query"] == "FPT"
+    assert data["items"][0]["ticker"] == "FPT"
+    assert len(data["items"]) <= 3
+
+
+async def test_symbol_search_validates_input(client) -> None:  # type: ignore[no-untyped-def]
+    assert (await client.get("/api/v2/symbols", params={"q": ""})).status_code == 422
+    assert (await client.get("/api/v2/symbols", params={"q": "F", "limit": 500})).status_code == 422
+
+
+async def test_v2_requires_credentials_when_exposed(app, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    monkeypatch.setattr(settings, "dashboard_api_key", SecretStr("k-" + "x" * 30))
+    monkeypatch.setattr(settings, "environment", "production")
+    transport = ASGITransport(app=app, client=("203.0.113.7", 5555))
+    async with AsyncClient(transport=transport, base_url="http://test") as remote:
+        for path in ("/api/v2/shell/market-strip", "/api/v2/symbols?q=FPT"):
+            r = await remote.get(path)
+            assert r.status_code == 401, path

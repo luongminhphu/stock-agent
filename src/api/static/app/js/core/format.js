@@ -9,6 +9,13 @@ export function fmtPrice(v) {
   return nf0.format(Math.round(Number(v))).replace(/-/g, MINUS);
 }
 
+/** Plain number with fixed decimals, vi-VN grouping: (1284.564, 2) → "1.284,56". */
+export function fmtNumber(v, digits = 2) {
+  if (v === null || v === undefined || Number.isNaN(Number(v))) return '—';
+  return new Intl.NumberFormat('vi-VN', { minimumFractionDigits: digits, maximumFractionDigits: digits })
+    .format(Number(v)).replace(/-/g, MINUS);
+}
+
 /** Ratio → percent with sign: 0.0533 → "+5,33%" (digits=2). Ratios come as fractions. */
 export function fmtPct(ratio, { digits = 1, sign = true } = {}) {
   if (ratio === null || ratio === undefined || Number.isNaN(Number(ratio))) return '—';
