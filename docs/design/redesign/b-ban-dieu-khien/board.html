@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<script>try{document.querySelector('meta[name="color-scheme"]').content=localStorage.getItem("color-scheme")??"dark"}catch(e){}</script>
+<title>Danh mục — Hướng B · Bàn điều khiển</title>
+<link rel="preload" href="../_shared/fonts/ibm-plex-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="shell">
+  <nav class="rail" aria-label="Điều hướng chính">
+    <span class="logo" aria-hidden="true">SA</span>
+    <a href="brief.html" title="Hôm nay (g h)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Hôm nay</a>
+    <a href="board.html" aria-current="page" title="Danh mục (g d)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Danh mục</a>
+    <a href="#" title="Kế hoạch (g k)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16H6zM9 9h6M9 13h6"/></svg>Kế hoạch</a>
+    <a href="#" title="Thị trường (g t)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18l5-6 4 3 7-9"/></svg>Thị trường</a>
+    <a href="#" title="Phái sinh (g p)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h12l-3-3M20 16H8l3 3"/></svg>Phái sinh</a>
+  </nav>
+  <header class="bar">
+    <label class="cmd"><span aria-hidden="true">⌕</span><span class="sr-only">Lệnh hoặc mã</span><input type="search" placeholder="Mã, lệnh, kế hoạch…"><kbd>⌘K</kbd></label>
+    <div class="ticker-tape num" aria-label="Chỉ số">
+      <span><b>VNINDEX</b>1.284,56 <span class="chg up">+0,48%</span></span>
+      <span><b>VN30</b>1.352,10 <span class="chg down">−0,18%</span></span>
+      <span><b>HNX</b>231,40 <span class="chg ref">0,00%</span></span>
+      <span><b>F1M</b>1.349,8 <span class="muted">basis −2,3</span></span>
+    </div>
+    <span class="session"><i aria-hidden="true"></i>Phiên chiều · 14:05</span>
+    <div class="scheme" role="group" aria-label="Giao diện"><button type="button" data-scheme="light dark">Hệ thống</button><button type="button" data-scheme="light">Sáng</button><button type="button" data-scheme="dark">Tối</button></div>
+  </header>
+
+  <main class="workspace" id="main">
+    <div class="split">
+      <section class="panel" aria-labelledby="h-board">
+        <header><h2 id="h-board">Danh mục &amp; theo dõi</h2><span class="meta">7 mã · tiền lệ tới 14/11</span>
+          <div class="tools"><button class="btn" type="button">+ Theo dõi <kbd>w</kbd></button><button class="btn btn--primary" type="button">Ghi giao dịch <kbd>t</kbd></button></div></header>
+        <div class="summary">
+          <span>Giá trị<b class="num">269.840.000</b></span>
+          <span>Lãi/lỗ chưa chốt<b class="up">+1.371.000 · +0,51%</b></span>
+          <span>XS lãi 120 phiên (theo tỉ trọng)<b>62%</b></span>
+          <span>Cần xem lại<b class="flag">1 · HPG</b></span>
+        </div>
+        <div class="scroll" tabindex="0" role="region" aria-labelledby="h-board">
+        <table class="board">
+          <thead><tr>
+            <th scope="col">Mã</th><th scope="col" class="r">Giá</th><th scope="col" class="r">+/−</th><th scope="col" class="r c-hide">Lãi/lỗ</th><th scope="col" class="r c-hide">Tỉ trọng</th>
+            <th scope="col" class="r c-hide">XS lãi 60/120</th><th scope="col" class="r c-hide">Nền</th><th scope="col">Khoảng 120 phiên</th><th scope="col">Bằng chứng</th><th scope="col">Gợi ý</th><th scope="col" class="c-hide">Kế hoạch</th>
+          </tr></thead>
+          <tbody>
+            <tr class="sep"><td colspan="11">Đang nắm · 4</td></tr>
+            <tr aria-selected="true"><th scope="row" class="c-tk"><a href="ticker.html">FPT</a></th><td class="r num c-px">124.600</td><td class="r num c-chg chg up">+0,89%</td><td class="r num c-hide up">+5,33%</td><td class="r num c-hide">46%</td><td class="r num c-hide">58 / <b>64%</b></td><td class="r num c-hide muted">58%</td>
+              <td class="c-whisk"><div class="whisk" style="--p10:-11;--p90:24;--med:7.8" role="img" aria-label="10%: −11%, trung vị +7,8%, 90%: +24%"><i class="axis"></i><i class="w"></i><i class="m"></i></div></td>
+              <td class="c-conf"><span class="conf" data-level="3"><span class="seg" aria-hidden="true"><i></i><i></i><i></i><i></i></span><b>14</b><span>vừa</span></span></td><td class="c-lean"><span class="lean lean--neutral">Trung tính</span></td><td class="c-hide"><span class="light light--ok">Đúng</span></td></tr>
+            <tr><th scope="row" class="c-tk"><a href="ticker.html">VCB</a></th><td class="r num c-px">89.100</td><td class="r num c-chg chg down">−0,45%</td><td class="r num c-hide down">−3,39%</td><td class="r num c-hide">17%</td><td class="r num c-hide">66 / <b>71%</b></td><td class="r num c-hide muted">62%</td>
+              <td class="c-whisk"><div class="whisk" style="--p10:-6;--p90:17;--med:6.1" role="img" aria-label="10%: −6%, trung vị +6,1%, 90%: +17%"><i class="axis"></i><i class="w"></i><i class="m"></i></div></td>
+              <td class="c-conf"><span class="conf" data-level="4"><span class="seg" aria-hidden="true"><i></i><i></i><i></i><i></i></span><b>23</b><span>cao</span></span></td><td class="c-lean"><span class="lean lean--buy">Nghiêng giữ</span></td><td class="c-hide"><span class="light light--ok">Đúng</span></td></tr>
+            <tr><th scope="row" class="c-tk"><a href="ticker.html">HPG</a></th><td class="r num c-px">25.150</td><td class="r num c-chg chg down">−2,14%</td><td class="r num c-hide down">−8,77% <span class="flag" title="Sâu hơn mức sụt thường gặp −7%">⚠</span></td><td class="r num c-hide">19%</td><td class="r num c-hide">48 / <b>45%</b></td><td class="r num c-hide muted">55%</td>
+              <td class="c-whisk"><div class="whisk" style="--p10:-19;--p90:15;--med:-2.3" role="img" aria-label="10%: −19%, trung vị −2,3%, 90%: +15%"><i class="axis"></i><i class="w"></i><i class="m"></i></div></td>
+              <td class="c-conf"><span class="conf" data-level="2"><span class="seg" aria-hidden="true"><i></i><i></i><i></i><i></i></span><b>8</b><span>thấp</span></span></td><td class="c-lean"><span class="lean lean--avoid">Nghiêng tránh</span></td><td class="c-hide"><span class="light light--warn">Xem lại</span></td></tr>
+            <tr><th scope="row" class="c-tk"><a href="ticker.html">MWG</a></th><td class="r num c-px">65.400</td><td class="r num c-chg chg ceil">+6,86% trần</td><td class="r num c-hide up">+6,95%</td><td class="r num c-hide">19%</td><td class="r num c-hide muted">—</td><td class="r num c-hide muted">—</td>
+              <td class="c-whisk muted">chưa đủ</td>
+              <td class="c-conf"><span class="conf" data-level="1"><span class="seg" aria-hidden="true"><i></i><i></i><i></i><i></i></span><b>3</b><span>không đủ</span></span></td><td class="c-lean"><span class="lean lean--none">—</span></td><td class="c-hide"><span class="light light--none">Chưa có</span></td></tr>
+            <tr class="sep"><td colspan="11">Theo dõi · 3</td></tr>
+            <tr><th scope="row" class="c-tk"><a href="ticker.html">VNM</a></th><td class="r num c-px">61.800</td><td class="r num c-chg chg ref">0,00%</td><td class="r c-hide muted">—</td><td class="r c-hide muted">—</td><td class="r num c-hide">63 / <b>68%</b></td><td class="r num c-hide muted">57%</td>
+              <td class="c-whisk"><div class="whisk" style="--p10:-8;--p90:19;--med:5.2" role="img" aria-label="10%: −8%, trung vị +5,2%, 90%: +19%"><i class="axis"></i><i class="w"></i><i class="m"></i></div></td>
+              <td class="c-conf"><span class="conf" data-level="4"><span class="seg" aria-hidden="true"><i></i><i></i><i></i><i></i></span><b>26</b><span>cao</span></span></td><td class="c-lean"><span class="lean lean--buy">Nghiêng mua</span></td><td class="c-hide muted">—</td></tr>
+            <tr><th scope="row" class="c-tk"><a href="ticker.html">SSI</a></th><td class="r num c-px">31.250</td><td class="r num c-chg chg floor">−6,99% sàn</td><td class="r c-hide muted">—</td><td class="r c-hide muted">—</td><td class="r num c-hide">50 / <b>52%</b></td><td class="r num c-hide muted">54%</td>
+              <td class="c-whisk"><div class="whisk" style="--p10:-17;--p90:21;--med:0.9" role="img" aria-label="10%: −17%, trung vị +0,9%, 90%: +21%"><i class="axis"></i><i class="w"></i><i class="m"></i></div></td>
+              <td class="c-conf"><span class="conf" data-level="3"><span class="seg" aria-hidden="true"><i></i><i></i><i></i><i></i></span><b>17</b><span>vừa</span></span></td><td class="c-lean"><span class="lean lean--neutral">Trung tính</span></td><td class="c-hide muted">—</td></tr>
+            <tr><th scope="row" class="c-tk"><a href="ticker.html">TCB</a></th><td class="r num c-px">23.400</td><td class="r num c-chg chg up">+1,08%</td><td class="r c-hide muted">—</td><td class="r c-hide muted">—</td><td class="r num c-hide">57 / <b>60%</b></td><td class="r num c-hide muted">59%</td>
+              <td class="c-whisk"><div class="whisk" style="--p10:-12;--p90:18;--med:3.4" role="img" aria-label="10%: −12%, trung vị +3,4%, 90%: +18%"><i class="axis"></i><i class="w"></i><i class="m"></i></div></td>
+              <td class="c-conf"><span class="conf" data-level="3"><span class="seg" aria-hidden="true"><i></i><i></i><i></i><i></i></span><b>11</b><span>vừa</span></span></td><td class="c-lean"><span class="lean lean--neutral">Trung tính</span></td><td class="c-hide muted">—</td></tr>
+          </tbody>
+        </table>
+        </div>
+        <div class="hint"><span><kbd>j</kbd>/<kbd>k</kbd> chọn mã</span><span><kbd>Enter</kbd> mở chi tiết</span><span><kbd>p</kbd> kế hoạch</span><span><kbd>d</kbd> ghi quyết định</span><span>Thống kê tiền lệ, không phải dự báo.</span></div>
+      </section>
+
+      <aside class="panel detail" aria-labelledby="h-detail">
+        <header><h2 id="h-detail" class="sr-only">Chi tiết FPT</h2><div class="hd"><h2 aria-hidden="true">FPT</h2><span class="px num">124.600</span><span class="num chg up">+1.100 (+0,89%)</span></div>
+          <div class="tools"><a class="btn" href="ticker.html">Mở <kbd>↵</kbd></a></div></header>
+        <div class="sect">
+          <h3>TIỀN LỆ NÓI GÌ</h3>
+          <p class="said"><b>9/14 đợt</b> tương tự có lãi sau 120 phiên (64%), nhỉnh hơn nền của FPT (58%).</p>
+          <figure data-chart="episodes" data-values="-14,-11,-6,-3,-1,2,5,7,8,9,13,17,24,31" data-h="92" data-label="14 đợt: 9 lãi, 5 lỗ"><div class="chart-plot"></div></figure>
+          <dl class="stats num" style="margin-top:var(--s4)"><div><dt>Trung vị</dt><dd class="up">+7,8%</dd></div><div><dt>Sụt thường gặp</dt><dd class="down">−9%</dd></div><div><dt>Chạm mục tiêu trước</dt><dd>10/14</dd></div></dl>
+        </div>
+        <div class="sect">
+          <h3>KẾ HOẠCH · <span class="light light--ok">ĐÚNG KẾ HOẠCH</span></h3>
+          <dl class="kv num"><dt>Mức sai</dt><dd>108.000 <span class="muted">−8,7%</span></dd><dt>Mục tiêu</dt><dd>138.000 <span class="muted">+16,7%</span></dd><dt>Xem lại</dt><dd>20/11</dd><dt>Điều tôi tin</dt><dd>2/2 vẫn đúng</dd></dl>
+        </div>
+        <div class="sect">
+          <h3>GIÁ 120 PHIÊN</h3>
+          <figure data-chart="price" data-seed="11" data-last="124600" data-vol="0.03" data-h="150" data-levels='[{"v":108000,"label":"Mức sai","tone":"down"},{"v":138000,"label":"Mục tiêu","tone":"up"}]' data-label="Giá FPT 120 phiên"><div class="chart-plot"></div></figure>
+        </div>
+      </aside>
+    </div>
+  </main>
+</div>
+<nav class="tabbar" aria-label="Điều hướng chính"><a href="brief.html">Hôm nay</a><a href="board.html" aria-current="page">Danh mục</a><a href="#">Kế hoạch</a><a href="#">Thị trường</a><a href="#">Phái sinh</a></nav>
+<script src="../_shared/proto.js"></script>
+</body>
+</html>

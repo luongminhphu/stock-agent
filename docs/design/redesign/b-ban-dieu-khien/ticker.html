@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<script>try{document.querySelector('meta[name="color-scheme"]').content=localStorage.getItem("color-scheme")??"dark"}catch(e){}</script>
+<title>FPT — Hướng B · Bàn điều khiển</title>
+<link rel="preload" href="../_shared/fonts/ibm-plex-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="shell">
+  <nav class="rail" aria-label="Điều hướng chính">
+    <span class="logo" aria-hidden="true">SA</span>
+    <a href="brief.html" title="Hôm nay (g h)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Hôm nay</a>
+    <a href="board.html" aria-current="page" title="Danh mục (g d)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Danh mục</a>
+    <a href="#" title="Kế hoạch (g k)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16H6zM9 9h6M9 13h6"/></svg>Kế hoạch</a>
+    <a href="#" title="Thị trường (g t)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18l5-6 4 3 7-9"/></svg>Thị trường</a>
+    <a href="#" title="Phái sinh (g p)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h12l-3-3M20 16H8l3 3"/></svg>Phái sinh</a>
+  </nav>
+  <header class="bar">
+    <label class="cmd"><span aria-hidden="true">⌕</span><span class="sr-only">Lệnh hoặc mã</span><input type="search" placeholder="Mã, lệnh, kế hoạch…"><kbd>⌘K</kbd></label>
+    <div class="ticker-tape num" aria-label="Chỉ số">
+      <span><b>VNINDEX</b>1.284,56 <span class="chg up">+0,48%</span></span>
+      <span><b>VN30</b>1.352,10 <span class="chg down">−0,18%</span></span>
+      <span><b>HNX</b>231,40 <span class="chg ref">0,00%</span></span>
+      <span><b>F1M</b>1.349,8 <span class="muted">basis −2,3</span></span>
+    </div>
+    <span class="session"><i aria-hidden="true"></i>Phiên chiều · 14:05</span>
+    <div class="scheme" role="group" aria-label="Giao diện"><button type="button" data-scheme="light dark">Hệ thống</button><button type="button" data-scheme="light">Sáng</button><button type="button" data-scheme="dark">Tối</button></div>
+  </header>
+
+  <main class="workspace" id="main">
+  <div class="tk">
+    <section class="panel wide" aria-labelledby="h-tk">
+      <header><a class="btn" href="board.html">← Danh mục</a><div class="detail" style="display:contents"><div class="hd"><h1 id="h-tk" class="num" style="font-size:26px">FPT</h1><span class="px num" style="font:500 20px var(--font-num)">124.600</span><span class="num chg up">+1.100 (+0,89%)</span><span class="muted" style="font-size:12px">CTCP FPT · HOSE · Công nghệ</span></div></div>
+        <div class="tools"><button class="btn" type="button">Ghi quyết định <kbd>d</kbd></button><button class="btn btn--primary" type="button">Mua / bán <kbd>t</kbd></button></div></header>
+      <dl class="stats num" style="border:0;border-radius:0">
+        <div><dt>Tham chiếu</dt><dd class="ref">123.500</dd></div><div><dt>Trần</dt><dd class="ceil">132.100</dd></div><div><dt>Sàn</dt><dd class="floor">114.900</dd></div>
+        <div><dt>Đang nắm</dt><dd>1.000 cp</dd></div><div><dt>Giá vốn</dt><dd>118.295</dd></div><div><dt>Lãi/lỗ</dt><dd class="up">+5,33%</dd></div><div><dt>Tỉ trọng</dt><dd>46%</dd></div>
+      </dl>
+    </section>
+    <section class="panel" aria-labelledby="h-px">
+      <header><h2 id="h-px">Giá 120 phiên</h2><span class="meta">mức sai · giá vốn · mục tiêu</span><div class="tools" role="group" aria-label="Khung thời gian"><button class="btn" type="button">60</button><button class="btn" type="button" aria-pressed="true">120</button><button class="btn" type="button">250</button></div></header>
+      <div class="body"><figure data-chart="price" data-seed="11" data-last="124600" data-vol="0.03" data-h="280" data-levels='[{"v":108000,"label":"Mức sai","tone":"down"},{"v":118295,"label":"Giá vốn","tone":"text-muted"},{"v":138000,"label":"Mục tiêu","tone":"up"}]' data-label="Giá FPT 120 phiên"><div class="chart-plot"></div></figure></div>
+    </section>
+    <section class="panel detail" aria-labelledby="h-prec">
+      <header><h2 id="h-prec">Tiền lệ · 120 phiên</h2><span class="conf" data-level="3"><span class="seg" aria-hidden="true"><i></i><i></i><i></i><i></i></span><b>14</b><span>đợt · độ tin vừa</span></span></header>
+      <div class="sect" style="border:0"><p class="said"><b>9/14 đợt</b> có lãi (64%) so với nền của FPT 58%. Chênh +6 điểm — nhỏ, nằm trong mức dao động thường thấy với 14 đợt.</p>
+        <figure data-chart="episodes" data-values="-14,-11,-6,-3,-1,2,5,7,8,9,13,17,24,31" data-h="100" data-label="14 đợt: 9 lãi, 5 lỗ"><div class="chart-plot"></div><figcaption>● lãi · ◇ lỗ · mỗi dấu một đợt độc lập 2012–2025</figcaption></figure></div>
+      <div class="sect"><dl class="stats num"><div><dt>XS lãi 60</dt><dd>58%</dd></div><div><dt>XS lãi 120</dt><dd>64%</dd></div><div><dt>Trung vị</dt><dd class="up">+7,8%</dd></div><div><dt>10% / 90%</dt><dd>−11 / +24</dd></div><div><dt>Sụt thường gặp</dt><dd class="down">−9%</dd></div><div><dt>Chạm MT trước</dt><dd>10/14</dd></div></dl></div>
+      <div class="sect"><h3>SO KHỚP THEO</h3><dl class="kv"><dt>Xu hướng</dt><dd>Giá trên MA50 và MA200</dd><dt>Biên 52 tuần</dt><dd>Vùng cao</dd><dt>Lợi nhuận</dt><dd>EPS tăng &gt; 20%</dd><dt>Thị trường</dt><dd>Giằng co</dd><dt class="muted">Đã nới</dt><dd class="muted">Định giá, khối lượng</dd></dl></div>
+    </section>
+    <section class="panel" aria-labelledby="h-plan">
+      <header><h2 id="h-plan">Kế hoạch</h2><span class="light light--ok">Đúng kế hoạch</span><span class="meta">tự kiểm 15:30 hằng phiên</span><div class="tools"><button class="btn" type="button">Giải thích (AI)</button><button class="btn" type="button">Sửa <kbd>p</kbd></button></div></header>
+      <div class="body"><dl class="kv num"><dt>Vì sao mua</dt><dd><span class="light light--ok">Vẫn đúng</span> EPS tăng &gt; 20% · <span class="light light--ok">Vẫn đúng</span> Giá trên MA50 và MA200</dd><dt>Mức sai</dt><dd>108.000 <span class="muted">(−8,7% · tiền lệ gợi ý −9%)</span></dd><dt>Mục tiêu</dt><dd>138.000 <span class="muted">(+16,7%)</span></dd><dt>Xem lại</dt><dd>Thứ Năm 20/11/2026</dd></dl></div>
+    </section>
+    <section class="panel" aria-labelledby="h-log">
+      <header><h2 id="h-log">Nhật ký quyết định</h2></header>
+      <table><thead><tr><th scope="col">Ngày</th><th scope="col">Hành động</th><th scope="col">Lý do</th><th scope="col" class="r">XS lúc đó</th></tr></thead>
+        <tbody><tr><td class="num">12/09</td><td>Mua 1.000 @118.000</td><td style="white-space:normal">KQKD Q2 tăng mạnh, vượt MA200</td><td class="r num">61% · 12</td></tr><tr><td class="num">21/10</td><td>Giữ</td><td style="white-space:normal">Review: 2/2 điều tin vẫn đúng</td><td class="r num">63% · 13</td></tr></tbody></table>
+    </section>
+  </div>
+</main>
+</div>
+<nav class="tabbar" aria-label="Điều hướng chính"><a href="brief.html">Hôm nay</a><a href="board.html" aria-current="page">Danh mục</a><a href="#">Kế hoạch</a><a href="#">Thị trường</a><a href="#">Phái sinh</a></nav>
+<script src="../_shared/proto.js"></script>
+</body>
+</html>

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<script>try{document.querySelector('meta[name="color-scheme"]').content=localStorage.getItem("color-scheme")??"light dark"}catch(e){}</script>
+<title>Hôm nay — Hướng C · Bằng chứng trước</title>
+<link rel="preload" href="../_shared/fonts/be-vietnam-pro-vietnamese-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <span class="brand"><i aria-hidden="true"></i>stock-agent</span>
+    <nav class="tabs" aria-label="Điều hướng chính"><a href="brief.html" aria-current="page">Hôm nay</a><a href="board.html">Danh mục</a><a href="#">Kế hoạch</a><a href="#">Thị trường</a><a href="#">Phái sinh</a></nav>
+    <label class="search"><span aria-hidden="true">⌕</span><span class="sr-only">Tìm mã</span><input type="search" placeholder="Tìm mã…"><kbd>/</kbd></label>
+    <div class="scheme" role="group" aria-label="Giao diện"><button type="button" data-scheme="light dark">Tự động</button><button type="button" data-scheme="light">Sáng</button><button type="button" data-scheme="dark">Tối</button></div>
+  </div>
+  <div class="strip num" aria-label="Chỉ số"><span><b>VN-Index</b>1.278,44 đóng cửa 14/11</span><span><b>VN30</b>1.354,50</span><span><b>VN30F1M</b>1.352,0 · basis −2,5</span><span class="asof">Trước phiên · brief lúc 08:45</span></div>
+</header>
+<main id="main">
+  <nav class="flow" aria-label="Nhịp trong ngày"><a href="#" aria-current="step">Sáng</a><span aria-hidden="true">→</span><a href="#">Trong phiên</a><span aria-hidden="true">→</span><a href="#">Cuối phiên</a></nav>
+  <div class="bento">
+    <section class="card span-8" aria-labelledby="h-g">
+      <div class="in" style="padding-top:20px">
+        <h1 id="h-g" class="greet">Thứ Bảy 15/11 — 3 việc nên xem, không việc nào gấp.</h1>
+        <p class="story" style="margin-top:12px">VN-Index đóng tuần ở 1.278 (+0,9%), thanh khoản trung bình 18.400 tỷ, khối ngoại bán ròng 1.120 tỷ. Thị trường ở trạng thái <b>giằng co</b>. Danh mục +0,5% so với giá vốn; tiền lệ theo tỉ trọng: khoảng 6 trên 10 đợt có lãi sau 120 phiên — gần mức nền.</p>
+        <p class="ai">từ số liệu đã tính, không dự báo · <a href="#">xem số liệu</a></p>
+      </div>
+    </section>
+    <section class="card span-4" aria-labelledby="h-l">
+      <header><h2 id="h-l">Đèn kế hoạch</h2><span class="meta">tự kiểm 14/11 15:30</span></header>
+      <div class="in"><dl class="kv"><dt><span class="chip chip--ok">Đúng</span></dt><dd>FPT, VCB</dd><dt><span class="chip chip--warn">Cần xem lại</span></dt><dd>HPG</dd><dt><span class="chip chip--none">Chưa có</span></dt><dd>MWG</dd></dl></div>
+    </section>
+    <section class="card span-7" aria-labelledby="h-a">
+      <header><h2 id="h-a">Cảnh báo</h2><span class="meta">2</span></header>
+      <div class="in"><ul class="todo">
+        <li><strong>HPG lỗ −8,8%, sâu hơn mức sụt thường gặp (−7%)</strong><p>Chỉ 8 đợt tiền lệ: 3 đợt từng sụt sâu hơn rồi hồi. Giá 25.150, cách mức sai 24.500 khoảng 2,6%.</p><a class="btn" href="ticker.html">Xem HPG</a></li>
+        <li><strong>VCB không hưởng quyền cổ tức thứ Ba 18/11</strong><p>1.000 đ/cp. Tham chiếu điều chỉnh giảm tương ứng — không phải tín hiệu.</p><a class="btn" href="ticker.html">Xem VCB</a></li>
+      </ul></div>
+    </section>
+    <section class="card span-5" aria-labelledby="h-p">
+      <header><h2 id="h-p">Kế hoạch tuần này</h2></header>
+      <div class="in"><ul class="todo">
+        <li><strong>Xem lại HPG</strong><p>1/2 điều bạn tin vẫn đúng.</p><a class="btn btn--primary" href="#">Mở</a></li>
+        <li><strong>FPT tới hạn 20/11</strong><p>Đèn xanh.</p><a class="btn" href="#">Mở</a></li>
+        <li><strong>Lập kế hoạch MWG</strong><p>19% danh mục, chưa có kế hoạch.</p><a class="btn" href="#">Lập</a></li>
+      </ul></div>
+    </section>
+    <section class="card span-12" aria-labelledby="h-w">
+      <header><h2 id="h-w">Theo dõi đáng chú ý</h2><span class="meta">lệch rõ so với nền của chính mã</span></header>
+      <div class="in" style="display:flex;gap:24px;align-items:center;flex-wrap:wrap"><a href="ticker.html" style="font-weight:700;font-size:20px;color:var(--text);text-decoration:none">VNM</a>
+        <span class="tally" role="img" aria-label="18 trên 26 đợt có lãi"><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="l"></i><i class="l"></i><i class="l"></i><i class="l"></i><i class="l"></i><i class="l"></i><i class="l"></i><i class="l"></i></span>
+        <span class="freq num">18/26<small>đợt có lãi · nền mã 57% · tin cao</small></span><span class="chip chip--buy">Nghiêng mua</span><span class="muted" style="font-size:12px">Thống kê, không phải khuyến nghị.</span></div>
+    </section>
+  </div>
+</main>
+<nav class="bottom" aria-label="Điều hướng chính"><a href="brief.html" aria-current="page">Hôm nay</a><a href="board.html">Danh mục</a><a href="#">Kế hoạch</a><a href="#">Thị trường</a><a href="#">Phái sinh</a></nav>
+<script src="../_shared/proto.js"></script>
+</body>
+</html>
