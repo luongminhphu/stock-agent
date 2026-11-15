@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<script>try{document.querySelector('meta[name="color-scheme"]').content=localStorage.getItem("color-scheme")??"light dark"}catch(e){}</script>
+<title>Danh mục — Hướng A · Sổ cái tĩnh</title>
+<link rel="preload" href="../_shared/fonts/inter-vietnamese-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="shell">
+  <header class="topbar">
+    <div class="brand">stock-agent <small>sổ quyết định</small></div>
+    <label class="search"><span aria-hidden="true">⌕</span><span class="sr-only">Tìm mã</span>
+      <input type="search" placeholder="Tìm mã, kế hoạch, quyết định…"><kbd>/</kbd></label>
+    <div class="scheme" role="group" aria-label="Giao diện">
+      <button type="button" data-scheme="light dark">Hệ thống</button>
+      <button type="button" data-scheme="light">Sáng</button>
+      <button type="button" data-scheme="dark">Tối</button>
+    </div>
+  </header>
+  <div class="tape num" aria-label="Chỉ số thị trường">
+    <span class="q"><b>VN-Index</b>1.284,56 <span class="chg up">+6,12 (+0,48%)</span></span>
+    <span class="q"><b>VN30</b>1.352,10 <span class="chg down">−2,40 (−0,18%)</span></span>
+    <span class="q"><b>HNX</b>231,40 <span class="chg ref">0,00 (0,00%)</span></span>
+    <span class="q"><b>VN30F1M</b>1.349,8 <span class="note">basis −2,3</span></span>
+    <span class="asof">Phiên chiều · số liệu lúc 14:05</span>
+  </div>
+  <nav class="nav" aria-label="Điều hướng chính">
+    <ol>
+      <li><a href="brief.html">Hôm nay <span class="k">G H</span></a></li>
+      <li><a href="board.html" aria-current="page">Danh mục <span class="k">G D</span></a></li>
+      <li><a href="#">Kế hoạch &amp; nhật ký</a></li>
+      <li><a href="#">Thị trường</a></li>
+      <li><a href="#">Phái sinh</a></li>
+    </ol>
+    <div class="group">Kiểm chứng</div>
+    <ol><li><a href="#">Độ chính xác</a></li><li><a href="#">Giả lập VN30F</a></li></ol>
+  </nav>
+
+  <main id="main">
+    <div class="page-head">
+      <div>
+        <h1>Danh mục &amp; theo dõi</h1>
+        <p>Mỗi mã được đối chiếu với các lần <em>chính mã đó</em> từng ở trạng thái tương tự. Đây là thống kê tiền lệ, không phải dự báo.</p>
+      </div>
+      <div class="actions"><button class="btn" type="button">+ Theo dõi mã</button><button class="btn btn--primary" type="button">Ghi giao dịch</button></div>
+    </div>
+
+    <dl class="kpis">
+      <div class="kpi"><dt>Giá trị danh mục</dt><dd class="num">269.840.000 <small>4 mã đang nắm · 3 theo dõi</small></dd></div>
+      <div class="kpi"><dt>Lãi/lỗ chưa chốt</dt><dd class="num up">+1.371.000 <small>+0,51% so với giá vốn</small></dd></div>
+      <div class="kpi"><dt>Xác suất lãi 120 phiên (theo tỉ trọng)</dt><dd class="num">62% <small>3/4 mã đủ tiền lệ · độ tin vừa</small></dd></div>
+      <div class="kpi"><dt>Cần xem lại</dt><dd class="num">1 mã <small>HPG lỗ sâu hơn mức sụt thường gặp</small></dd></div>
+    </dl>
+
+    <section class="block" aria-labelledby="t-board">
+      <header><h2 id="t-board">Từng mã</h2><span class="meta">Tiền lệ tính đến phiên 14/11/2026 · nhấn một dòng để xem chi tiết</span></header>
+      <div class="table-wrap" tabindex="0" role="region" aria-labelledby="t-board">
+      <table class="board">
+        <thead><tr>
+          <th scope="col">Mã</th><th scope="col" class="r">Giá</th><th scope="col" class="r">Lãi/lỗ</th><th scope="col" class="r">Tỉ trọng</th>
+          <th scope="col" class="r">Xác suất lãi<br>60 / 120 phiên</th><th scope="col">Khoảng kết quả 120 phiên<br><span class="note">10%–90% · vạch = trung vị</span></th>
+          <th scope="col">Bằng chứng</th><th scope="col">Gợi ý thống kê</th><th scope="col">Kế hoạch</th>
+        </tr></thead>
+        <tbody>
+          <tr class="group"><th colspan="9" scope="rowgroup">Đang nắm</th></tr>
+          <tr>
+            <th scope="row"><a href="ticker.html">FPT</a><span class="sub">1.000 cp · vốn 118.295</span></th>
+            <td class="r num" data-label="Giá">124.600<br><span class="chg up">+0,89%</span></td>
+            <td class="r num up" data-label="Lãi/lỗ">+5,33%</td>
+            <td class="r num hide-sm" data-label="Tỉ trọng">46%</td>
+            <td class="r num" data-label="Xác suất lãi">58% / <b>64%</b><br><span class="note">nền mã 58%</span></td>
+            <td class="wide" data-label="Khoảng kết quả 120 phiên"><div class="range" style="--p10:-11;--p90:24;--med:7.8"><i class="zero"></i><i class="band"></i><i class="med"></i></div><span class="note num">−11% … +24% · trung vị +7,8%</span></td>
+            <td data-label="Bằng chứng"><span class="evidence"><b>14 đợt</b><span>độ tin vừa</span></span></td>
+            <td data-label="Gợi ý"><span class="lean lean--neutral">Trung tính</span></td>
+            <td data-label="Kế hoạch"><span class="light light--ok">Đúng kế hoạch</span></td>
+          </tr>
+          <tr>
+            <th scope="row"><a href="ticker.html">VCB</a><span class="sub">500 cp · vốn 92.230</span></th>
+            <td class="r num" data-label="Giá">89.100<br><span class="chg down">−0,45%</span></td>
+            <td class="r num down" data-label="Lãi/lỗ">−3,39%</td>
+            <td class="r num hide-sm" data-label="Tỉ trọng">17%</td>
+            <td class="r num" data-label="Xác suất lãi">66% / <b>71%</b><br><span class="note">nền mã 62%</span></td>
+            <td class="wide" data-label="Khoảng kết quả 120 phiên"><div class="range" style="--p10:-6;--p90:17;--med:6.1"><i class="zero"></i><i class="band"></i><i class="med"></i></div><span class="note num">−6% … +17% · trung vị +6,1%</span></td>
+            <td data-label="Bằng chứng"><span class="evidence"><b>23 đợt</b><span>độ tin cao</span></span></td>
+            <td data-label="Gợi ý"><span class="lean lean--buy">Nghiêng giữ/mua</span></td>
+            <td data-label="Kế hoạch"><span class="light light--ok">Đúng kế hoạch</span></td>
+          </tr>
+          <tr>
+            <th scope="row"><a href="ticker.html">HPG</a><span class="sub">2.000 cp · vốn 27.569</span></th>
+            <td class="r num" data-label="Giá">25.150<br><span class="chg down">−2,14%</span></td>
+            <td class="r num down" data-label="Lãi/lỗ">−8,77%<br><span class="flag">sâu hơn mức sụt thường gặp −7%</span></td>
+            <td class="r num hide-sm" data-label="Tỉ trọng">19%</td>
+            <td class="r num" data-label="Xác suất lãi">48% / <b>45%</b><br><span class="note">nền mã 55%</span></td>
+            <td class="wide" data-label="Khoảng kết quả 120 phiên"><div class="range" style="--p10:-19;--p90:15;--med:-2.3"><i class="zero"></i><i class="band"></i><i class="med"></i></div><span class="note num">−19% … +15% · trung vị −2,3%</span></td>
+            <td data-label="Bằng chứng"><span class="evidence evidence--thin"><b>8 đợt</b><span>độ tin thấp</span></span></td>
+            <td data-label="Gợi ý"><span class="lean lean--avoid">Nghiêng tránh</span></td>
+            <td data-label="Kế hoạch"><span class="light light--warn">Cần xem lại</span></td>
+          </tr>
+          <tr>
+            <th scope="row"><a href="ticker.html">MWG</a><span class="sub">800 cp · vốn 61.153</span></th>
+            <td class="r num" data-label="Giá">65.400<br><span class="chg ceil">+6,86% trần</span></td>
+            <td class="r num up" data-label="Lãi/lỗ">+6,95%</td>
+            <td class="r num hide-sm" data-label="Tỉ trọng">19%</td>
+            <td class="r num" data-label="Xác suất lãi">—<br><span class="note">chưa đủ tiền lệ</span></td>
+            <td class="wide note" data-label="Khoảng kết quả 120 phiên">Chỉ có 3 đợt tương tự — quá ít để nói gì về khả năng lãi/lỗ.</td>
+            <td data-label="Bằng chứng"><span class="evidence evidence--thin"><b>3 đợt</b><span>không đủ</span></span></td>
+            <td data-label="Gợi ý"><span class="lean lean--none">Không kết luận</span></td>
+            <td data-label="Kế hoạch"><span class="light light--none">Chưa có kế hoạch</span></td>
+          </tr>
+          <tr class="group"><th colspan="9" scope="rowgroup">Theo dõi</th></tr>
+          <tr>
+            <th scope="row"><a href="ticker.html">VNM</a><span class="sub">theo dõi từ 02/10</span></th>
+            <td class="r num" data-label="Giá">61.800<br><span class="chg ref">0,00%</span></td>
+            <td class="r num hide-sm" data-label="Lãi/lỗ">—</td><td class="r num hide-sm" data-label="Tỉ trọng">—</td>
+            <td class="r num" data-label="Xác suất lãi">63% / <b>68%</b><br><span class="note">nền mã 57%</span></td>
+            <td class="wide" data-label="Khoảng kết quả 120 phiên"><div class="range" style="--p10:-8;--p90:19;--med:5.2"><i class="zero"></i><i class="band"></i><i class="med"></i></div><span class="note num">−8% … +19% · trung vị +5,2%</span></td>
+            <td data-label="Bằng chứng"><span class="evidence"><b>26 đợt</b><span>độ tin cao</span></span></td>
+            <td data-label="Gợi ý"><span class="lean lean--buy">Nghiêng mua</span></td>
+            <td class="empty-sm" data-label="Kế hoạch"><span class="note">—</span></td>
+          </tr>
+          <tr>
+            <th scope="row"><a href="ticker.html">SSI</a><span class="sub">theo dõi từ 18/09</span></th>
+            <td class="r num" data-label="Giá">31.250<br><span class="chg floor">−6,99% sàn</span></td>
+            <td class="r num hide-sm" data-label="Lãi/lỗ">—</td><td class="r num hide-sm" data-label="Tỉ trọng">—</td>
+            <td class="r num" data-label="Xác suất lãi">50% / <b>52%</b><br><span class="note">nền mã 54%</span></td>
+            <td class="wide" data-label="Khoảng kết quả 120 phiên"><div class="range" style="--p10:-17;--p90:21;--med:0.9"><i class="zero"></i><i class="band"></i><i class="med"></i></div><span class="note num">−17% … +21% · trung vị +0,9%</span></td>
+            <td data-label="Bằng chứng"><span class="evidence"><b>17 đợt</b><span>độ tin vừa</span></span></td>
+            <td data-label="Gợi ý"><span class="lean lean--neutral">Trung tính</span></td>
+            <td class="empty-sm" data-label="Kế hoạch"><span class="note">—</span></td>
+          </tr>
+          <tr>
+            <th scope="row"><a href="ticker.html">TCB</a><span class="sub">theo dõi từ 05/11</span></th>
+            <td class="r num" data-label="Giá">23.400<br><span class="chg up">+1,08%</span></td>
+            <td class="r num hide-sm" data-label="Lãi/lỗ">—</td><td class="r num hide-sm" data-label="Tỉ trọng">—</td>
+            <td class="r num" data-label="Xác suất lãi">57% / <b>60%</b><br><span class="note">nền mã 59%</span></td>
+            <td class="wide" data-label="Khoảng kết quả 120 phiên"><div class="range" style="--p10:-12;--p90:18;--med:3.4"><i class="zero"></i><i class="band"></i><i class="med"></i></div><span class="note num">−12% … +18% · trung vị +3,4%</span></td>
+            <td data-label="Bằng chứng"><span class="evidence"><b>11 đợt</b><span>độ tin vừa</span></span></td>
+            <td data-label="Gợi ý"><span class="lean lean--neutral">Trung tính</span></td>
+            <td class="empty-sm" data-label="Kế hoạch"><span class="note">—</span></td>
+          </tr>
+        </tbody>
+      </table>
+      </div>
+      <p class="note" style="margin-top:var(--s3)">“Nghiêng mua/tránh” chỉ xuất hiện khi xác suất lãi của mã lệch rõ so với mức nền của chính mã và có ít nhất 5 đợt độc lập. Không phải khuyến nghị đầu tư.</p>
+    </section>
+  </main>
+</div>
+<nav class="bottom-nav" aria-label="Điều hướng chính">
+  <a href="brief.html">Hôm nay</a><a href="board.html" aria-current="page">Danh mục</a><a href="#">Kế hoạch</a><a href="#">Thị trường</a><a href="#">Phái sinh</a>
+</nav>
+<script src="../_shared/proto.js"></script>
+</body>
+</html>

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<script>try{document.querySelector('meta[name="color-scheme"]').content=localStorage.getItem("color-scheme")??"dark"}catch(e){}</script>
+<title>Hôm nay — Hướng B · Bàn điều khiển</title>
+<link rel="preload" href="../_shared/fonts/ibm-plex-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="shell">
+  <nav class="rail" aria-label="Điều hướng chính">
+    <span class="logo" aria-hidden="true">SA</span>
+    <a href="brief.html" aria-current="page" title="Hôm nay (g h)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Hôm nay</a>
+    <a href="board.html" title="Danh mục (g d)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Danh mục</a>
+    <a href="#" title="Kế hoạch (g k)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16H6zM9 9h6M9 13h6"/></svg>Kế hoạch</a>
+    <a href="#" title="Thị trường (g t)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18l5-6 4 3 7-9"/></svg>Thị trường</a>
+    <a href="#" title="Phái sinh (g p)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h12l-3-3M20 16H8l3 3"/></svg>Phái sinh</a>
+  </nav>
+  <header class="bar">
+    <label class="cmd"><span aria-hidden="true">⌕</span><span class="sr-only">Lệnh hoặc mã</span><input type="search" placeholder="Mã, lệnh, kế hoạch…"><kbd>⌘K</kbd></label>
+    <div class="ticker-tape num" aria-label="Chỉ số">
+      <span><b>VNINDEX</b>1.284,56 <span class="chg up">+0,48%</span></span>
+      <span><b>VN30</b>1.352,10 <span class="chg down">−0,18%</span></span>
+      <span><b>HNX</b>231,40 <span class="chg ref">0,00%</span></span>
+      <span><b>F1M</b>1.349,8 <span class="muted">basis −2,3</span></span>
+    </div>
+    <span class="session"><i aria-hidden="true"></i>Phiên chiều · 14:05</span>
+    <div class="scheme" role="group" aria-label="Giao diện"><button type="button" data-scheme="light dark">Hệ thống</button><button type="button" data-scheme="light">Sáng</button><button type="button" data-scheme="dark">Tối</button></div>
+  </header>
+
+  <main class="workspace" id="main">
+  <div class="brief">
+    <section class="panel" aria-labelledby="h-pre">
+      <header><h2 id="h-pre">Trước phiên · 15/11</h2><span class="meta">brief 08:45</span></header>
+      <div class="body">
+        <dl class="stats num"><div><dt>VNINDEX tuần</dt><dd class="up">+0,9%</dd></div><div><dt>Thanh khoản TB</dt><dd>18,4k tỷ</dd></div><div><dt>Khối ngoại</dt><dd class="down">−1.120 tỷ</dd></div><div><dt>Trạng thái TT</dt><dd style="font-family:var(--font-ui)">Giằng co</dd></div></dl>
+        <p class="said" style="margin-top:12px">Danh mục +0,5% so với giá vốn. 3/4 mã đủ tiền lệ, xác suất lãi 120 phiên theo tỉ trọng 62% — gần mức nền. Không có mã nào ở trạng thái lệch mạnh.</p>
+        <p class="ai">AI diễn giải từ số liệu đã tính · không dự báo · <a href="#">số liệu gốc</a></p>
+      </div>
+      <header style="border-top:1px solid var(--rule)"><h2>Cảnh báo</h2><span class="meta">2</span></header>
+      <ul class="checklist">
+        <li><input type="checkbox" aria-label="Đã xem cảnh báo HPG"><div><strong>HPG −8,8%: sâu hơn mức sụt thường gặp −7%</strong><p>8 đợt · độ tin thấp · cách mức sai 24.500 khoảng 2,6%</p></div><a class="btn" href="ticker.html">Mở</a></li>
+        <li><input type="checkbox" aria-label="Đã xem cảnh báo VCB"><div><strong>VCB GDKHQ cổ tức thứ Ba 18/11</strong><p>1.000 đ/cp · tham chiếu điều chỉnh, không phải tín hiệu giảm</p></div><a class="btn" href="ticker.html">Mở</a></li>
+      </ul>
+    </section>
+    <section class="panel" aria-labelledby="h-plan">
+      <header><h2 id="h-plan">Kế hoạch cần chạm</h2><span class="meta">3</span></header>
+      <ul class="checklist">
+        <li><input type="checkbox" aria-label="Xong: xem lại HPG"><div><strong>Xem lại kế hoạch HPG</strong><p><span class="light light--warn">Xem lại</span> từ 13/11 · sát mức chấp nhận sai</p></div><a class="btn" href="#">Kế hoạch</a></li>
+        <li><input type="checkbox" aria-label="Xong: FPT"><div><strong>FPT tới hạn xem lại thứ Năm 20/11</strong><p><span class="light light--ok">Đúng</span> 2/2 điều tin vẫn đúng</p></div><a class="btn" href="#">Kế hoạch</a></li>
+        <li><input type="checkbox" aria-label="Xong: MWG"><div><strong>MWG chưa có kế hoạch</strong><p>19% danh mục · tiền lệ chưa đủ</p></div><a class="btn" href="#">Lập</a></li>
+      </ul>
+      <header style="border-top:1px solid var(--rule)"><h2>Lịch</h2></header>
+      <table><tbody><tr><td class="num">18/11</td><td>VCB</td><td>GDKHQ cổ tức</td></tr><tr><td class="num">20/11</td><td>FPT</td><td>Xem lại kế hoạch</td></tr><tr><td class="num">20/11</td><td>VN30F</td><td>Đáo hạn F1M</td></tr></tbody></table>
+    </section>
+    <section class="panel" aria-labelledby="h-eod">
+      <header><h2 id="h-eod">Cuối phiên · 14/11</h2><span class="meta">tự kiểm 15:30</span></header>
+      <div class="body"><dl class="stats num"><div><dt>Đèn kế hoạch</dt><dd><span class="light light--ok">2</span> <span class="light light--warn">1</span> <span class="light light--none">1</span></dd></div><div><dt>Quyết định ghi</dt><dd>0</dd></div></dl></div>
+      <header style="border-top:1px solid var(--rule)"><h2>Bài học gần đây</h2></header>
+      <div class="body"><p class="said" style="font-size:13px">Ba lần bán sớm gần nhất đều trước khi chạm mục tiêu; 2/3 sau đó vượt mục tiêu trong 30 phiên.</p><p class="ai">Rút từ nhật ký quyết định · <a href="#">xem replay</a></p></div>
+    </section>
+  </div>
+</main>
+</div>
+<nav class="tabbar" aria-label="Điều hướng chính"><a href="brief.html" aria-current="page">Hôm nay</a><a href="board.html">Danh mục</a><a href="#">Kế hoạch</a><a href="#">Thị trường</a><a href="#">Phái sinh</a></nav>
+<script src="../_shared/proto.js"></script>
+</body>
+</html>

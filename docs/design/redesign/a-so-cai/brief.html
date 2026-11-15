@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<script>try{document.querySelector('meta[name="color-scheme"]').content=localStorage.getItem("color-scheme")??"light dark"}catch(e){}</script>
+<title>Hôm nay — Hướng A · Sổ cái tĩnh</title>
+<link rel="preload" href="../_shared/fonts/inter-vietnamese-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="shell">
+  <header class="topbar">
+    <div class="brand">stock-agent <small>sổ quyết định</small></div>
+    <label class="search"><span aria-hidden="true">⌕</span><span class="sr-only">Tìm mã</span>
+      <input type="search" placeholder="Tìm mã, kế hoạch, quyết định…"><kbd>/</kbd></label>
+    <div class="scheme" role="group" aria-label="Giao diện">
+      <button type="button" data-scheme="light dark">Hệ thống</button><button type="button" data-scheme="light">Sáng</button><button type="button" data-scheme="dark">Tối</button>
+    </div>
+  </header>
+  <div class="tape num" aria-label="Chỉ số thị trường">
+    <span class="q"><b>VN-Index</b>1.278,44 <span class="note">đóng cửa 14/11</span></span>
+    <span class="q"><b>VN30</b>1.354,50</span>
+    <span class="q"><b>VN30F1M</b>1.352,0 <span class="note">basis −2,5</span></span>
+    <span class="asof">Trước phiên · brief tạo lúc 08:45</span>
+  </div>
+  <nav class="nav" aria-label="Điều hướng chính">
+    <ol>
+      <li><a href="brief.html" aria-current="page">Hôm nay</a></li>
+      <li><a href="board.html">Danh mục</a></li>
+      <li><a href="#">Kế hoạch &amp; nhật ký</a></li>
+      <li><a href="#">Thị trường</a></li>
+      <li><a href="#">Phái sinh</a></li>
+    </ol>
+  </nav>
+
+  <main id="main">
+    <nav class="phase" aria-label="Nhịp trong ngày">
+      <a href="#" aria-current="step">Sáng · brief</a><a href="#">Trong phiên</a><a href="#">Cuối phiên · tổng kết</a>
+    </nav>
+    <div class="page-head"><div><h1>Thứ Bảy, 15/11/2026</h1><p>Ba việc đáng xem trước phiên thứ Hai. Không có gì cần làm ngay.</p></div></div>
+
+    <div class="brief">
+      <div>
+        <section aria-labelledby="h-lede">
+          <h2 id="h-lede" class="sr-only">Tóm tắt</h2>
+          <p class="lede">VN-Index đóng tuần ở 1.278 (+0,9% trong tuần), thanh khoản trung bình 18.400 tỷ, khối ngoại bán ròng 1.120 tỷ trong tuần. Thị trường đang ở trạng thái <em>giằng co</em> theo định nghĩa của hệ thống.</p>
+          <p class="lede">Danh mục +0,5% so với giá vốn. Ba trong bốn mã có đủ tiền lệ; xác suất lãi 120 phiên theo tỉ trọng là 62%, gần mức nền.</p>
+          <p class="ai-note">Diễn giải từ số liệu đã tính, không dự báo giá. <a href="#">Xem số liệu gốc</a></p>
+        </section>
+
+        <section class="block" aria-labelledby="h-alerts">
+          <header><h2 id="h-alerts">Cảnh báo</h2><span class="meta">2</span></header>
+          <ol class="items">
+            <li><h3>HPG lỗ −8,8%, sâu hơn mức sụt thường gặp (−7%)</h3>
+              <p>Chỉ 8 đợt tiền lệ, độ tin thấp: 3/8 đợt từng sụt sâu hơn rồi hồi phục. Giá 25.150, cách mức chấp nhận sai 24.500 khoảng 2,6%.</p>
+              <a class="btn act" href="ticker.html">Xem HPG</a></li>
+            <li><h3>VCB giao dịch không hưởng quyền cổ tức thứ Ba 18/11</h3>
+              <p>Cổ tức tiền mặt 1.000 đ/cp. Giá tham chiếu sẽ điều chỉnh giảm tương ứng — không phải tín hiệu giảm.</p>
+              <a class="btn act" href="ticker.html">Xem VCB</a></li>
+          </ol>
+        </section>
+
+        <section class="block" aria-labelledby="h-plan">
+          <header><h2 id="h-plan">Kế hoạch tuần này</h2></header>
+          <ol class="items">
+            <li><h3>Xem lại kế hoạch HPG</h3><p>Đèn vàng từ 13/11: “sát mức chấp nhận sai”. Một trong hai điều bạn tin (EPS tăng) vẫn đúng.</p><a class="btn act" href="#">Mở kế hoạch</a></li>
+            <li><h3>FPT tới hạn xem lại vào thứ Năm 20/11</h3><p>Đèn xanh. Hai điều bạn tin vẫn đúng.</p><a class="btn act" href="#">Mở kế hoạch</a></li>
+            <li><h3>MWG chưa có kế hoạch nắm giữ</h3><p>Đang nắm 800 cp (19% danh mục). Tiền lệ chưa đủ — kế hoạch giúp bạn biết khi nào sai.</p><a class="btn act" href="#">Lập kế hoạch</a></li>
+          </ol>
+        </section>
+      </div>
+
+      <aside class="margin" aria-label="Số liệu bên lề">
+        <h2>Danh mục</h2>
+        <dl class="num">
+          <dt>Giá trị</dt><dd>269,8 tr</dd>
+          <dt>Lãi/lỗ chưa chốt</dt><dd class="up">+0,51%</dd>
+          <dt>Xác suất lãi 120 phiên</dt><dd>62%</dd>
+          <dt>Đèn kế hoạch</dt><dd><span class="light light--ok">2</span> <span class="light light--warn">1</span> <span class="light light--none">1</span></dd>
+        </dl>
+        <h2>Lịch sự kiện</h2>
+        <dl>
+          <dt>18/11 · VCB</dt><dd>GDKHQ cổ tức</dd>
+          <dt>20/11 · FPT</dt><dd>Xem lại kế hoạch</dd>
+          <dt>20/11 · VN30F</dt><dd>Đáo hạn F1M</dd>
+        </dl>
+        <h2>Theo dõi</h2>
+        <p class="note">VNM nghiêng mua (26 đợt, độ tin cao, 68% so với nền 57%). Thống kê, không phải khuyến nghị.</p>
+      </aside>
+    </div>
+  </main>
+</div>
+<nav class="bottom-nav" aria-label="Điều hướng chính">
+  <a href="brief.html" aria-current="page">Hôm nay</a><a href="board.html">Danh mục</a><a href="#">Kế hoạch</a><a href="#">Thị trường</a><a href="#">Phái sinh</a>
+</nav>
+<script src="../_shared/proto.js"></script>
+</body>
+</html>

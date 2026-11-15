@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<script>try{document.querySelector('meta[name="color-scheme"]').content=localStorage.getItem("color-scheme")??"light dark"}catch(e){}</script>
+<title>FPT — Hướng C · Bằng chứng trước</title>
+<link rel="preload" href="../_shared/fonts/be-vietnam-pro-vietnamese-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <span class="brand"><i aria-hidden="true"></i>stock-agent</span>
+    <nav class="tabs" aria-label="Điều hướng chính"><a href="brief.html">Hôm nay</a><a href="board.html" aria-current="page">Danh mục</a><a href="#">Kế hoạch</a><a href="#">Thị trường</a><a href="#">Phái sinh</a></nav>
+    <label class="search"><span aria-hidden="true">⌕</span><span class="sr-only">Tìm mã</span><input type="search" placeholder="Tìm mã…"><kbd>/</kbd></label>
+    <div class="scheme" role="group" aria-label="Giao diện"><button type="button" data-scheme="light dark">Tự động</button><button type="button" data-scheme="light">Sáng</button><button type="button" data-scheme="dark">Tối</button></div>
+  </div>
+  <div class="strip num" aria-label="Chỉ số"><span><b>VN-Index</b>1.284,56 <span class="chg up">+0,48%</span></span><span><b>VN30</b>1.352,10 <span class="chg down">−0,18%</span></span><span><b>HNX</b>231,40 <span class="chg ref">0,00%</span></span><span><b>VN30F1M</b>1.349,8 · basis −2,3</span><span class="asof">Phiên chiều · số liệu lúc 14:05</span></div>
+</header>
+<main id="main">
+  <p style="margin-bottom:12px"><a href="board.html">← Danh mục</a></p>
+  <div class="tk-top">
+    <div><span class="eyebrow">CTCP FPT · HOSE · Công nghệ · đang nắm 1.000 cp, vốn 118.295</span><h1>FPT</h1></div>
+    <div style="text-align:right"><div class="px">124.600 <span class="chg up" style="font-size:15px">+1.100 (+0,89%)</span></div>
+      <div class="muted num" style="font-size:12px">TC <span class="ref">123.500</span> · Trần <span class="ceil">132.100</span> · Sàn <span class="floor">114.900</span></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px"><button class="btn" type="button">Ghi quyết định</button><button class="btn btn--primary" type="button">Mua / bán</button></div></div>
+  </div>
+  <div class="tk-grid">
+    <section class="card span-7" aria-labelledby="h-ans">
+      <header><h2 id="h-ans">Tiền lệ nói gì?</h2><span class="meta">120 phiên · so khớp 4 đặc trưng</span></header>
+      <div class="in">
+        <p class="answer">Trong <b>14 lần</b> FPT ở trạng thái giống bây giờ, <b class="up">9 lần</b> có lãi và <b class="down">5 lần</b> lỗ sau 120 phiên.</p>
+        <div style="margin:16px 0"><span class="tally tally--lg" role="img" aria-label="9 trên 14 đợt có lãi"><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="l"></i><i class="l"></i><i class="l"></i><i class="l"></i><i class="l"></i></span></div>
+        <p class="muted" style="font-size:13px">Mức nền của chính FPT: 58% — tức khoảng 8/14. Chênh khoảng 1 đợt, chưa đủ để coi là tín hiệu mạnh.</p>
+        <figure data-chart="episodes" data-values="-14,-11,-6,-3,-1,2,5,7,8,9,13,17,24,31" data-h="110" style="margin-top:16px" data-label="Kết quả từng đợt"><div class="chart-plot"></div><figcaption>Kết quả từng đợt: phần lớn rơi vào −11% … +24%; trung vị +7,8%.</figcaption></figure>
+      </div>
+    </section>
+    <section class="card span-5" aria-labelledby="h-plan">
+      <header><h2 id="h-plan">Kế hoạch của tôi</h2><span class="chip chip--ok">Đúng kế hoạch</span></header>
+      <div class="in">
+        <div class="eyebrow" style="margin-bottom:8px">Vì sao mua — hệ thống tự kiểm</div>
+        <ul class="beliefs"><li>EPS tăng &gt; 20% so với cùng kỳ <span class="chip chip--ok">vẫn đúng</span></li><li>Giá trên MA50 và MA200 <span class="chip chip--ok">vẫn đúng</span></li></ul>
+        <dl class="kv" style="margin-top:16px"><dt>Sai ở đâu thì bán</dt><dd>108.000 <span class="muted">−8,7%</span></dd><dt>Mục tiêu</dt><dd>138.000 <span class="muted">+16,7%</span></dd><dt>Tiền lệ: chạm mục tiêu trước</dt><dd>10/14 đợt</dd><dt>Mức sụt thường gặp</dt><dd class="down">−9%</dd><dt>Xem lại</dt><dd>20/11/2026</dd></dl>
+        <p style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="button">Sửa kế hoạch</button><button class="btn" type="button">Giải thích bằng AI</button></p>
+      </div>
+    </section>
+    <section class="card span-8" aria-labelledby="h-px">
+      <header><h2 id="h-px">Giá 120 phiên</h2><span class="meta">đường nét đứt = mức trong kế hoạch</span></header>
+      <div class="in"><figure data-chart="price" data-seed="11" data-last="124600" data-vol="0.03" data-h="240" data-levels='[{"v":108000,"label":"Mức sai","tone":"down"},{"v":118295,"label":"Giá vốn","tone":"text-muted"},{"v":138000,"label":"Mục tiêu","tone":"up"}]' data-label="Giá FPT 120 phiên"><div class="chart-plot"></div></figure></div>
+    </section>
+    <section class="card span-4" aria-labelledby="h-st">
+      <header><h2 id="h-st">Trạng thái đang so khớp</h2></header>
+      <div class="in"><ul class="beliefs"><li>Giá trên MA50 và MA200</li><li>Vùng cao biên độ 52 tuần</li><li>EPS tăng &gt; 20%</li><li>VN-Index giằng co</li></ul>
+      <p class="muted" style="font-size:12px;margin-top:12px">Đã nới: định giá (P/E cao), khối lượng — để đủ số đợt.</p></div>
+    </section>
+    <section class="card span-12" aria-labelledby="h-log">
+      <header><h2 id="h-log">Nhật ký với FPT</h2><span class="meta"><a href="#">Tất cả</a></span></header>
+      <div class="in"><ul class="todo"><li><strong>12/09 · Mua 1.000 cp @118.000</strong><p>“KQKD Q2 tăng mạnh, vừa vượt MA200.” Lúc đó: 8/12 đợt có lãi.</p></li><li><strong>21/10 · Giữ sau review</strong><p>Hai điều tôi tin vẫn đúng.</p></li></ul></div>
+    </section>
+  </div>
+</main>
+<nav class="bottom" aria-label="Điều hướng chính"><a href="brief.html">Hôm nay</a><a href="board.html" aria-current="page">Danh mục</a><a href="#">Kế hoạch</a><a href="#">Thị trường</a><a href="#">Phái sinh</a></nav>
+<script src="../_shared/proto.js"></script>
+</body>
+</html>
