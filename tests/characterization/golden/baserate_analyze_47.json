@@ -1,0 +1,185 @@
+{
+ "analogs": [
+  {
+   "entry_close": 16280.0,
+   "entry_date": "2015-12-24",
+   "max_drawdown": {
+    "120": -0.1296,
+    "60": -0.1296
+   },
+   "returns": {
+    "120": 0.0276,
+    "60": 0.1505
+   }
+  },
+  {
+   "entry_close": 15870.0,
+   "entry_date": "2016-08-03",
+   "max_drawdown": {
+    "120": -0.3674,
+    "60": -0.3674
+   },
+   "returns": {
+    "120": -0.317,
+    "60": -0.3623
+   }
+  },
+  {
+   "entry_close": 10840.0,
+   "entry_date": "2017-01-18",
+   "max_drawdown": {
+    "120": -0.2592,
+    "60": -0.1956
+   },
+   "returns": {
+    "120": -0.2389,
+    "60": -0.1541
+   }
+  },
+  {
+   "entry_close": 8360.0,
+   "entry_date": "2017-07-13",
+   "max_drawdown": {
+    "120": -0.1495,
+    "60": -0.1495
+   },
+   "returns": {
+    "120": -0.0191,
+    "60": -0.0048
+   }
+  },
+  {
+   "entry_close": 5320.0,
+   "entry_date": "2018-12-06",
+   "max_drawdown": {
+    "120": -0.0508,
+    "60": -0.0508
+   },
+   "returns": {
+    "120": 0.1109,
+    "60": 0.0733
+   }
+  },
+  {
+   "entry_close": 5620.0,
+   "entry_date": "2019-10-11",
+   "max_drawdown": {
+    "120": -0.3754,
+    "60": -0.2206
+   },
+   "returns": {
+    "120": -0.3238,
+    "60": -0.2171
+   }
+  },
+  {
+   "entry_close": 4230.0,
+   "entry_date": "2020-07-16",
+   "max_drawdown": {
+    "120": -0.208,
+    "60": -0.1229
+   },
+   "returns": {
+    "120": -0.2033,
+    "60": -0.0165
+   }
+  },
+  {
+   "entry_close": 3370.0,
+   "entry_date": "2020-12-31",
+   "max_drawdown": {
+    "120": -0.2641,
+    "60": -0.2107
+   },
+   "returns": {
+    "120": -0.2463,
+    "60": -0.1721
+   }
+  },
+  {
+   "entry_close": 4050.0,
+   "entry_date": "2024-02-15",
+   "max_drawdown": {
+    "120": -0.1037,
+    "60": -0.1037
+   },
+   "returns": {
+    "120": 0.0049,
+    "60": -0.0988
+   }
+  }
+ ],
+ "as_of": "2024-12-20",
+ "confidence": "thap",
+ "dropped": [
+  "volume",
+  "momentum_3m",
+  "earnings",
+  "valuation"
+ ],
+ "history_from": "2015-01-05",
+ "last_close": 2720.0,
+ "matched_on": [
+  "trend",
+  "range_52w",
+  "market"
+ ],
+ "matching_days": 328,
+ "notes": [
+  "Không đủ tiền lệ khớp toàn bộ trạng thái — đã bỏ điều kiện: volume, momentum_3m, earnings, valuation"
+ ],
+ "outcomes": {
+  "120": {
+   "avg_max_drawdown": -0.1644,
+   "base_median_return": -0.0866,
+   "base_win_rate": 0.3338,
+   "edge": 0.0664,
+   "episodes": 9,
+   "horizon": 120,
+   "median_return": -0.0317,
+   "p10_return": -0.2955,
+   "p90_return": 0.147,
+   "prob_high": 0.5572,
+   "prob_low": 0.2432,
+   "raw_win_rate": 0.4129,
+   "win_prob": 0.4002
+  },
+  "60": {
+   "avg_max_drawdown": -0.1232,
+   "base_median_return": -0.0427,
+   "base_win_rate": 0.3604,
+   "edge": 0.0931,
+   "episodes": 12,
+   "horizon": 60,
+   "median_return": -0.0018,
+   "p10_return": -0.2472,
+   "p90_return": 0.1397,
+   "prob_high": 0.5998,
+   "prob_low": 0.3071,
+   "raw_win_rate": 0.4839,
+   "win_prob": 0.4535
+  }
+ },
+ "path": {
+  "episodes": 9,
+  "horizon": 120,
+  "median_days_to_stop": 49.0,
+  "median_days_to_target": 83.0,
+  "neither": 0.2222,
+  "stop_first": 0.5556,
+  "stop_pct": 0.1973,
+  "target_first": 0.2222,
+  "target_pct": 0.147
+ },
+ "state": {
+  "earnings": "declining",
+  "market": "bear",
+  "momentum_3m": "down",
+  "range_52w": "low",
+  "trend": "below_both",
+  "valuation": "cheap",
+  "volume": "normal"
+ },
+ "suggestion": "TRUNG_TINH",
+ "ticker": "T47"
+}

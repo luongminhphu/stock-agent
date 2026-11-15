@@ -1,0 +1,81 @@
+[
+ {
+  "op": "buys",
+  "pos": {
+   "avg_cost": 119104.71153846153,
+   "closed": false,
+   "qty": 1300,
+   "realized_pnl": 0.0,
+   "ticker": "FPT"
+  }
+ },
+ {
+  "op": "correct",
+  "pos": {
+   "avg_cost": 118669.23076923077,
+   "closed": false,
+   "qty": 1300,
+   "realized_pnl": 0.0,
+   "ticker": "FPT"
+  },
+  "trade": {
+   "fee": null,
+   "price": 120900,
+   "qty": 300,
+   "realized_pnl": null,
+   "tax": null,
+   "type": "buy"
+  }
+ },
+ {
+  "op": "split_15pct",
+  "pos": {
+   "avg_cost": 103190.63545150502,
+   "closed": false,
+   "qty": 1495.0,
+   "realized_pnl": 0.0,
+   "ticker": "FPT"
+  },
+  "trade": {
+   "fee": null,
+   "price": 0.0,
+   "qty": 195.0,
+   "realized_pnl": null,
+   "tax": null,
+   "type": "adjust"
+  }
+ },
+ {
+  "op": "cash_dividend",
+  "per_share": 2000,
+  "total": 2990000.0
+ },
+ {
+  "op": "edit_cost",
+  "pos": {
+   "avg_cost": 100123.45,
+   "closed": false,
+   "qty": 1495.0,
+   "realized_pnl": 0.0,
+   "ticker": "FPT"
+  }
+ },
+ {
+  "op": "sell_after_edit",
+  "pos": {
+   "avg_cost": 100123.45,
+   "closed": false,
+   "qty": 1000.0,
+   "realized_pnl": 15155588.250000002,
+   "ticker": "FPT"
+  },
+  "trade": {
+   "fee": null,
+   "price": 131200,
+   "qty": 495,
+   "realized_pnl": 15155588.250000002,
+   "tax": null,
+   "type": "sell"
+  }
+ }
+]

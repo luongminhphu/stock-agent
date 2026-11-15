@@ -1,0 +1,252 @@
+{
+ "bad_state": {
+  "beliefs": [
+   {
+    "check_key": "loi_nhuan_tang",
+    "result": "sai",
+    "text": "EPS tăng mạnh"
+   },
+   {
+    "check_key": "xu_huong_len",
+    "result": "sai",
+    "text": "Giá trên MA50/MA200"
+   }
+  ],
+  "beliefs_checked": 2,
+  "beliefs_ok": 0,
+  "days_left": 6,
+  "light": "do",
+  "pnl_pct": 5.59,
+  "reasons": [
+   "2/2 điều tôi tin đã không còn đúng.",
+   "Còn 6 ngày tới hạn xem lại."
+  ],
+  "summary": "0/2 điều tôi tin còn đúng · P&L +5,6% · cách Stop-loss 15,4% · còn 6 ngày tới hạn xem lại",
+  "to_stop_pct": 15.37,
+  "to_target_pct": 10.75
+ },
+ "baseline_review_soon": {
+  "beliefs": [
+   {
+    "check_key": "loi_nhuan_tang",
+    "result": "dung",
+    "text": "EPS tăng mạnh"
+   },
+   {
+    "check_key": "xu_huong_len",
+    "result": "dung",
+    "text": "Giá trên MA50/MA200"
+   }
+  ],
+  "beliefs_checked": 2,
+  "beliefs_ok": 2,
+  "days_left": 6,
+  "light": "vang",
+  "pnl_pct": 5.59,
+  "reasons": [
+   "Còn 6 ngày tới hạn xem lại."
+  ],
+  "summary": "2/2 điều tôi tin còn đúng · P&L +5,6% · cách Stop-loss 15,4% · còn 6 ngày tới hạn xem lại",
+  "to_stop_pct": 15.37,
+  "to_target_pct": 10.75
+ },
+ "beliefs_mixed": {
+  "beliefs": [
+   {
+    "check_key": "loi_nhuan_tang",
+    "result": "dung",
+    "text": "EPS tăng mạnh"
+   },
+   {
+    "check_key": "xu_huong_len",
+    "result": "dung",
+    "text": "Giá trên MA50/MA200"
+   },
+   {
+    "check_key": null,
+    "result": "dung",
+    "text": "Tự ghi — đúng"
+   },
+   {
+    "check_key": null,
+    "result": "sai",
+    "text": "Tự ghi — sai"
+   },
+   {
+    "check_key": "gia_re",
+    "result": "sai",
+    "text": "Giá rẻ"
+   },
+   {
+    "check_key": "unknown_key",
+    "result": "tu_kiem",
+    "text": "Không rõ khoá"
+   }
+  ],
+  "beliefs_checked": 5,
+  "beliefs_ok": 3,
+  "days_left": 6,
+  "light": "vang",
+  "pnl_pct": 5.59,
+  "reasons": [
+   "Không còn đúng: Tự ghi — sai; Giá rẻ.",
+   "Còn 6 ngày tới hạn xem lại."
+  ],
+  "summary": "3/5 điều tôi tin còn đúng · P&L +5,6% · cách Stop-loss 15,4% · còn 6 ngày tới hạn xem lại",
+  "to_stop_pct": 15.37,
+  "to_target_pct": 10.75
+ },
+ "closed": {
+  "beliefs": [
+   {
+    "check_key": "loi_nhuan_tang",
+    "result": "dung",
+    "text": "EPS tăng mạnh"
+   },
+   {
+    "check_key": "xu_huong_len",
+    "result": "dung",
+    "text": "Giá trên MA50/MA200"
+   }
+  ],
+  "beliefs_checked": 2,
+  "beliefs_ok": 2,
+  "days_left": 6,
+  "light": "xam",
+  "pnl_pct": 5.59,
+  "reasons": [
+   "Kế hoạch đã đóng."
+  ],
+  "summary": "2/2 điều tôi tin còn đúng · P&L +5,6% · cách Stop-loss 15,4% · còn 6 ngày tới hạn xem lại",
+  "to_stop_pct": 15.37,
+  "to_target_pct": 10.75
+ },
+ "hit_stop": {
+  "beliefs": [
+   {
+    "check_key": "loi_nhuan_tang",
+    "result": "dung",
+    "text": "EPS tăng mạnh"
+   },
+   {
+    "check_key": "xu_huong_len",
+    "result": "dung",
+    "text": "Giá trên MA50/MA200"
+   }
+  ],
+  "beliefs_checked": 2,
+  "beliefs_ok": 2,
+  "days_left": 6,
+  "light": "do",
+  "pnl_pct": -8.9,
+  "reasons": [
+   "Giá 107.500 đã chạm Stop-loss 108.000.",
+   "Còn 6 ngày tới hạn xem lại."
+  ],
+  "summary": "2/2 điều tôi tin còn đúng · P&L -8,9% · còn 6 ngày tới hạn xem lại",
+  "to_stop_pct": -0.46,
+  "to_target_pct": 28.37
+ },
+ "hit_target": {
+  "beliefs": [
+   {
+    "check_key": "loi_nhuan_tang",
+    "result": "dung",
+    "text": "EPS tăng mạnh"
+   },
+   {
+    "check_key": "xu_huong_len",
+    "result": "dung",
+    "text": "Giá trên MA50/MA200"
+   }
+  ],
+  "beliefs_checked": 2,
+  "beliefs_ok": 2,
+  "days_left": 6,
+  "light": "vang",
+  "pnl_pct": 17.8,
+  "reasons": [
+   "Giá đã tới Target 138.000 — chốt lời hay nâng Target?",
+   "Còn 6 ngày tới hạn xem lại."
+  ],
+  "summary": "2/2 điều tôi tin còn đúng · P&L +17,8% · cách Stop-loss 28,7% · còn 6 ngày tới hạn xem lại",
+  "to_stop_pct": 28.7,
+  "to_target_pct": -0.72
+ },
+ "near_stop": {
+  "beliefs": [
+   {
+    "check_key": "loi_nhuan_tang",
+    "result": "dung",
+    "text": "EPS tăng mạnh"
+   },
+   {
+    "check_key": "xu_huong_len",
+    "result": "dung",
+    "text": "Giá trên MA50/MA200"
+   }
+  ],
+  "beliefs_checked": 2,
+  "beliefs_ok": 2,
+  "days_left": 6,
+  "light": "vang",
+  "pnl_pct": -6.78,
+  "reasons": [
+   "Giá chỉ còn cách Stop-loss 1,9%.",
+   "Còn 6 ngày tới hạn xem lại."
+  ],
+  "summary": "2/2 điều tôi tin còn đúng · P&L -6,8% · cách Stop-loss 1,9% · còn 6 ngày tới hạn xem lại",
+  "to_stop_pct": 1.85,
+  "to_target_pct": 25.45
+ },
+ "no_price": {
+  "beliefs": [
+   {
+    "check_key": "loi_nhuan_tang",
+    "result": "dung",
+    "text": "EPS tăng mạnh"
+   },
+   {
+    "check_key": "xu_huong_len",
+    "result": "dung",
+    "text": "Giá trên MA50/MA200"
+   }
+  ],
+  "beliefs_checked": 2,
+  "beliefs_ok": 2,
+  "days_left": 6,
+  "light": "vang",
+  "pnl_pct": null,
+  "reasons": [
+   "Còn 6 ngày tới hạn xem lại."
+  ],
+  "summary": "2/2 điều tôi tin còn đúng · còn 6 ngày tới hạn xem lại",
+  "to_stop_pct": null,
+  "to_target_pct": null
+ },
+ "overdue": {
+  "beliefs": [
+   {
+    "check_key": "loi_nhuan_tang",
+    "result": "dung",
+    "text": "EPS tăng mạnh"
+   },
+   {
+    "check_key": "xu_huong_len",
+    "result": "dung",
+    "text": "Giá trên MA50/MA200"
+   }
+  ],
+  "beliefs_checked": 2,
+  "beliefs_ok": 2,
+  "days_left": -13,
+  "light": "vang",
+  "pnl_pct": 5.59,
+  "reasons": [
+   "Đã tới hạn xem lại kế hoạch."
+  ],
+  "summary": "2/2 điều tôi tin còn đúng · P&L +5,6% · cách Stop-loss 15,4%",
+  "to_stop_pct": 15.37,
+  "to_target_pct": 10.75
+ }
+}

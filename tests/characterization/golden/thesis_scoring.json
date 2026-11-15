@@ -1,0 +1,206 @@
+[
+ {
+  "breakdown": {
+   "assumption_health": 0.0,
+   "catalyst_progress": 0.0,
+   "review_confidence": 5.0,
+   "risk_reward": 10.0
+  },
+  "i": 0,
+  "tier": [
+   "Critical",
+   "🔴"
+  ],
+  "total": 15.0
+ },
+ {
+  "breakdown": {
+   "assumption_health": 0.0,
+   "catalyst_progress": 30.0,
+   "review_confidence": 6.0,
+   "risk_reward": 19.33
+  },
+  "i": 1,
+  "tier": [
+   "Moderate",
+   "🟡"
+  ],
+  "total": 55.33
+ },
+ {
+  "breakdown": {
+   "assumption_health": 20.0,
+   "catalyst_progress": 0.0,
+   "review_confidence": 7.0,
+   "risk_reward": 18.8
+  },
+  "i": 2,
+  "tier": [
+   "Weak",
+   "🟠"
+  ],
+  "total": 45.8
+ },
+ {
+  "breakdown": {
+   "assumption_health": 0.0,
+   "catalyst_progress": 0.0,
+   "review_confidence": 8.0,
+   "risk_reward": 18.27
+  },
+  "i": 3,
+  "tier": [
+   "Critical",
+   "🔴"
+  ],
+  "total": 26.27
+ },
+ {
+  "breakdown": {
+   "assumption_health": 0.0,
+   "catalyst_progress": 30.0,
+   "review_confidence": 9.0,
+   "risk_reward": 10.0
+  },
+  "i": 4,
+  "tier": [
+   "Weak",
+   "🟠"
+  ],
+  "total": 49.0
+ },
+ {
+  "breakdown": {
+   "assumption_health": 0.0,
+   "catalyst_progress": 0.0,
+   "review_confidence": 5.0,
+   "risk_reward": 10.0
+  },
+  "i": 5,
+  "tier": [
+   "Critical",
+   "🔴"
+  ],
+  "total": 15.0
+ },
+ {
+  "breakdown": {
+   "assumption_health": 0.0,
+   "catalyst_progress": 0.0,
+   "review_confidence": 6.0,
+   "risk_reward": 16.93
+  },
+  "i": 6,
+  "tier": [
+   "Critical",
+   "🔴"
+  ],
+  "total": 22.93
+ },
+ {
+  "breakdown": {
+   "assumption_health": 0.0,
+   "catalyst_progress": 30.0,
+   "review_confidence": 7.0,
+   "risk_reward": 16.53
+  },
+  "i": 7,
+  "tier": [
+   "Moderate",
+   "🟡"
+  ],
+  "total": 53.53
+ },
+ {
+  "breakdown": {
+   "assumption_health": 0.0,
+   "catalyst_progress": 0.0,
+   "review_confidence": 8.0,
+   "risk_reward": 10.0
+  },
+  "i": 8,
+  "tier": [
+   "Critical",
+   "🔴"
+  ],
+  "total": 18.0
+ },
+ {
+  "breakdown": {
+   "assumption_health": 40.0,
+   "catalyst_progress": 0.0,
+   "review_confidence": 9.0,
+   "risk_reward": 15.87
+  },
+  "i": 9,
+  "tier": [
+   "Moderate",
+   "🟡"
+  ],
+  "total": 64.87
+ },
+ {
+  "breakdown": {
+   "assumption_health": 0.0,
+   "catalyst_progress": 30.0,
+   "review_confidence": 5.0,
+   "risk_reward": 10.0
+  },
+  "i": 10,
+  "tier": [
+   "Weak",
+   "🟠"
+  ],
+  "total": 45.0
+ },
+ {
+  "breakdown": {
+   "assumption_health": 0.0,
+   "catalyst_progress": 0.0,
+   "review_confidence": 6.0,
+   "risk_reward": 15.27
+  },
+  "i": 11,
+  "tier": [
+   "Critical",
+   "🔴"
+  ],
+  "total": 21.27
+ },
+ {
+  "tiers": [
+   [
+    "Critical",
+    "🔴"
+   ],
+   [
+    "Critical",
+    "🔴"
+   ],
+   [
+    "Critical",
+    "🔴"
+   ],
+   [
+    "Weak",
+    "🟠"
+   ],
+   [
+    "Weak",
+    "🟠"
+   ],
+   [
+    "Healthy",
+    "🟢"
+   ],
+   [
+    "Healthy",
+    "🟢"
+   ],
+   [
+    "Strong",
+    "💎"
+   ]
+  ]
+ }
+]

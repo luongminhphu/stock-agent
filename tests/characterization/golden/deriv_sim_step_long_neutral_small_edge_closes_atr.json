@@ -1,0 +1,18 @@
+{
+ "actions": [
+  {
+   "code": "VN30F2611",
+   "kind": "close",
+   "price": 1350.0,
+   "qty": 1,
+   "reason": "signal",
+   "side": "LONG",
+   "stop_price": null,
+   "target_price": null
+  }
+ ],
+ "block_reentry": false,
+ "held_by_buffer": false,
+ "mark": null,
+ "skipped": null
+}

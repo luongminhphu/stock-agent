@@ -1,0 +1,137 @@
+{
+ "analogs": [
+  {
+   "entry_close": 11220.0,
+   "entry_date": "2017-04-25",
+   "max_drawdown": {
+    "120": -0.0401,
+    "60": -0.0401
+   },
+   "returns": {
+    "120": 0.3351,
+    "60": 0.0339
+   }
+  },
+  {
+   "entry_close": 14520.0,
+   "entry_date": "2018-12-26",
+   "max_drawdown": {
+    "120": -0.1949,
+    "60": -0.009
+   },
+   "returns": {
+    "120": -0.1894,
+    "60": 0.0744
+   }
+  },
+  {
+   "entry_close": 8530.0,
+   "entry_date": "2020-10-21",
+   "max_drawdown": {
+    "120": -0.0762,
+    "60": -0.0762
+   },
+   "returns": {
+    "120": 0.3388,
+    "60": -0.007
+   }
+  },
+  {
+   "entry_close": 11040.0,
+   "entry_date": "2021-11-23",
+   "max_drawdown": {
+    "120": -0.1458,
+    "60": -0.1458
+   },
+   "returns": {
+    "120": -0.0625,
+    "60": -0.0725
+   }
+  },
+  {
+   "entry_close": 14310.0,
+   "entry_date": "2023-12-07",
+   "max_drawdown": {
+    "120": -0.0881,
+    "60": -0.0881
+   },
+   "returns": {
+    "120": 0.2837,
+    "60": -0.0587
+   }
+  }
+ ],
+ "as_of": "2024-12-20",
+ "confidence": "thap",
+ "dropped": [
+  "volume",
+  "momentum_3m",
+  "earnings",
+  "valuation"
+ ],
+ "history_from": "2015-01-05",
+ "last_close": 16390.0,
+ "matched_on": [
+  "trend",
+  "range_52w",
+  "market"
+ ],
+ "matching_days": 112,
+ "notes": [
+  "Không đủ tiền lệ khớp toàn bộ trạng thái — đã bỏ điều kiện: volume, momentum_3m, earnings, valuation"
+ ],
+ "outcomes": {
+  "120": {
+   "avg_max_drawdown": -0.2055,
+   "base_median_return": 0.0243,
+   "base_win_rate": 0.5348,
+   "edge": -0.0613,
+   "episodes": 5,
+   "horizon": 120,
+   "median_return": -0.0816,
+   "p10_return": -0.4047,
+   "p90_return": 0.343,
+   "prob_high": 0.6582,
+   "prob_low": 0.2888,
+   "raw_win_rate": 0.44,
+   "win_prob": 0.4735
+  },
+  "60": {
+   "avg_max_drawdown": -0.1359,
+   "base_median_return": 0.0049,
+   "base_win_rate": 0.502,
+   "edge": -0.0395,
+   "episodes": 7,
+   "horizon": 60,
+   "median_return": -0.0049,
+   "p10_return": -0.3245,
+   "p90_return": 0.3148,
+   "prob_high": 0.6332,
+   "prob_low": 0.2917,
+   "raw_win_rate": 0.47,
+   "win_prob": 0.4624
+  }
+ },
+ "path": {
+  "episodes": 5,
+  "horizon": 120,
+  "median_days_to_stop": 29.0,
+  "median_days_to_target": 78.0,
+  "neither": 0.0,
+  "stop_first": 0.4,
+  "stop_pct": 0.08,
+  "target_first": 0.6,
+  "target_pct": 0.15
+ },
+ "state": {
+  "earnings": "growing",
+  "market": "bear",
+  "momentum_3m": "down",
+  "range_52w": "mid",
+  "trend": "below_both",
+  "valuation": "expensive",
+  "volume": "normal"
+ },
+ "suggestion": "TRUNG_TINH",
+ "ticker": "T23"
+}
