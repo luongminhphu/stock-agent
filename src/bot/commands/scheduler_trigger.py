@@ -20,6 +20,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
+from src.bot.access import is_owner
 from src.bot.commands.base import BaseCog
 from src.bot.discord_helper import COLORS, EmbedBuilder
 from src.platform.logging import get_logger
@@ -31,8 +32,7 @@ _OWNER_ONLY_MSG = "Lệnh này chỉ dành cho bot owner."
 
 async def _check_owner(cog: BaseCog, interaction: discord.Interaction) -> bool:
     """Return True if caller is bot owner, else send error and return False."""
-    app_info = await cog.bot.application_info()
-    if interaction.user.id != app_info.owner.id:
+    if not is_owner(interaction.user.id):
         await cog.send_error(
             interaction,
             title="Không có quyền",

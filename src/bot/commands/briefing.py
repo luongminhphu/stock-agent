@@ -15,6 +15,7 @@ import discord
 from discord import app_commands
 
 from src.ai.schemas import BriefOutput, MarketSentiment
+from src.bot.access import OwnerOnlyView
 from src.bot.commands.base import BaseCog
 from src.briefing.formatter import build_brief_pages
 from src.briefing.service import BriefingService
@@ -47,7 +48,7 @@ _OUTCOME_LABEL = {
 }
 
 
-class BriefFeedbackView(discord.ui.View):
+class BriefFeedbackView(OwnerOnlyView):
     """Discord View attached to a brief embed for capturing user outcome.
 
     Three buttons: acted / watching / skipped.

@@ -150,10 +150,11 @@ class ThesisRepository:
                 seen.setdefault(ticker, None)
         return list(seen)
 
-    async def latest_active_by_ticker(self, ticker: str) -> Thesis | None:
-        """Thesis ACTIVE mới nhất của ticker (không eager-load quan hệ)."""
+    async def latest_active_by_ticker(self, ticker: str, *, user_id: str) -> Thesis | None:
+        """Thesis ACTIVE mới nhất của ticker thuộc ``user_id`` (không eager-load quan hệ)."""
         stmt = (
             select(Thesis)
+            .where(Thesis.user_id == user_id)
             .where(Thesis.ticker == ticker.upper())
             .where(Thesis.status == ThesisStatus.ACTIVE)
             .order_by(Thesis.created_at.desc(), Thesis.id.desc())

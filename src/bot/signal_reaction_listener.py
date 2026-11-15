@@ -54,6 +54,7 @@ import discord
 from discord.ext import commands
 
 from src.ai.memory.memory_service import MemoryService
+from src.bot.access import is_owner
 from src.platform.logging import get_logger
 
 logger = get_logger(__name__)
@@ -134,6 +135,9 @@ class SignalReactionListener:
     async def _handle(self, event: discord.RawReactionActionEvent) -> None:
         """Core handler — filter, map, forward to MemoryService + AlertService + DecisionService."""
         if event.user_id == self._bot.user.id:  # type: ignore[union-attr]
+            return
+        if not is_owner(event.user_id):
+            # Reactions create decision logs / mute alerts: owner only (SEC-12).
             return
 
         emoji_str = str(event.emoji)

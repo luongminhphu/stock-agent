@@ -40,6 +40,8 @@ async def test_latest_active_by_ticker() -> None:
     await _seed()
     async with AsyncSessionLocal() as s:
         repo = ThesisRepository(s)
-        latest = await repo.latest_active_by_ticker("hpg")
+        latest = await repo.latest_active_by_ticker("hpg", user_id="u1")
         assert latest is not None and latest.title == "b"
-        assert await repo.latest_active_by_ticker("SSI") is None
+        assert await repo.latest_active_by_ticker("SSI", user_id="u1") is None
+        # another user's thesis is never returned (A-13)
+        assert await repo.latest_active_by_ticker("FPT", user_id="u1") is None
