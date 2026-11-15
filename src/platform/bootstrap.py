@@ -287,11 +287,12 @@ async def bootstrap() -> None:
 
     # ── Wave E: PostMortemService + MemoryInjectionListener ─────────────────
     if container.post_mortem_service is None:
+        from src.ai.agents.post_mortem import PostMortemAgent
         from src.platform.db import AsyncSessionLocal
         from src.thesis.post_mortem_service import PostMortemService
 
         container.post_mortem_service = PostMortemService(
-            ai_client=container.ai_client,  # type: ignore[arg-type]
+            agent=PostMortemAgent(container.ai_client),  # type: ignore[arg-type]
             session_factory=AsyncSessionLocal,
         )
         container.post_mortem_service.register()
