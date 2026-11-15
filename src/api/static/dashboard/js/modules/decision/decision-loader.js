@@ -27,6 +27,7 @@
  *     — thesisId is null when no thesis is linked; listeners should guard.
  */
 
+import { esc } from '../../utils/format.js?v=1';
 import { getJson, sendJson, thesisApiBase } from '../../api/client.js?v=1';
 import {
   renderDecisionsTable,
@@ -147,7 +148,7 @@ export async function loadDecisions() {
     });
     updateDecisionKpis(items);
   } catch (err) {
-    wrap.innerHTML = `<p class="error-text">Lỗi tải decisions: ${err.message}</p>`;
+    wrap.innerHTML = `<p class="error-text">Lỗi tải quyết định: ${esc(err.message)}</p>`;
   }
 }
 
@@ -165,7 +166,7 @@ export async function loadLessons(force = false) {
     renderLessonsCards(wrap, Array.isArray(data) ? data : []);
     lessonsLoaded = true;
   } catch (err) {
-    wrap.innerHTML = `<p class="error-text">Lỗi tải lessons: ${err.message}</p>`;
+    wrap.innerHTML = `<p class="error-text">Lỗi tải bài học: ${esc(err.message)}</p>`;
   }
 }
 
@@ -332,7 +333,7 @@ export async function replayDecision(decisionId, replayWrap, btnEl) {
     const thesisId = result.thesis_id ? Number(result.thesis_id) : null;
     dispatchDecisionChanged(thesisId);
   } catch (err) {
-    if (replayWrap) replayWrap.innerHTML = `<p class="error-text">Lỗi replay: ${err.message}</p>`;
+    if (replayWrap) replayWrap.innerHTML = `<p class="error-text">Lỗi replay: ${esc(err.message)}</p>`;
   } finally {
     if (btnEl) { btnEl.disabled = false; btnEl.textContent = 'AI Replay'; }
   }
@@ -356,7 +357,7 @@ async function populateThesisSelect() {
     }
     sel.innerHTML = '<option value="">— Không gắn thesis —</option>' +
       list.map(t =>
-        `<option value="${t.id}">[${t.ticker}] ${t.title ?? t.ticker}</option>`
+        `<option value="${esc(t.id)}">[${esc(t.ticker)}] ${esc(t.title ?? t.ticker)}</option>`
       ).join('');
     return list;
   } catch {

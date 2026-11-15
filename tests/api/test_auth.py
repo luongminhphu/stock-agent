@@ -87,3 +87,11 @@ async def test_path_user_id_must_be_owner(client):
     )
     assert mine.status_code == 200
     assert (await client.get("/api/v1/today-loop/someone-else")).status_code == 403
+
+
+async def test_security_headers_present(client):
+    r = await client.get("/health")
+    csp = r.headers["content-security-policy"]
+    assert "default-src 'self'" in csp and "frame-ancestors 'none'" in csp
+    assert "'sha256-" in csp  # inline theme bootstrap whitelisted by hash
+    assert r.headers["x-content-type-options"] == "nosniff"

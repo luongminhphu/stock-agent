@@ -23,6 +23,7 @@
  *                                       called after breakdown:review-done event
  */
 
+import { esc } from '../../utils/format.js?v=1';
 import { thesisApiBase } from '../../api/client.js?v=1';
 import { openBreakdownPanel } from './breakdown-panel.js?v=1';
 
@@ -53,7 +54,7 @@ function buildHeatmapRow(thesis) {
     return `<div class="hm-cell hm-cell--clickable ${cellClass(ratio)}" title="${tip}" aria-label="${tip}" data-dim="${d.key}" data-thesis-id="${thesis.id}"></div>`;
   }).join('');
 
-  return `<div class="health-heatmap" data-thesis-id="${thesis.id}" aria-label="Health breakdown for ${thesis.ticker}">${cells}</div>`;
+  return `<div class="health-heatmap" data-thesis-id="${esc(thesis.id)}" aria-label="Điểm sức khoẻ của ${esc(thesis.ticker)}">${cells}</div>`;
 }
 
 /**
