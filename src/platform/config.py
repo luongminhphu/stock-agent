@@ -6,6 +6,7 @@ Single source of truth for all settings. All segments import from here.
 
 from __future__ import annotations
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -28,6 +29,13 @@ class Settings(BaseSettings):
 
     # Owner User ID
     owner_user_id: str = ""
+
+    # Dashboard API access (single-user). Browser logs in once with this key and
+    # receives an HttpOnly cookie; scripts send it as the X-API-Key header.
+    # Empty = only loopback clients (127.0.0.1/::1) and ENVIRONMENT=test are allowed.
+    dashboard_api_key: SecretStr = SecretStr("")
+    # Bind address for `python -m src.api` (container entrypoint passes its own --host).
+    api_host: str = "127.0.0.1"
 
     # Perplexity AI
     perplexity_api_key: str = ""
