@@ -756,3 +756,35 @@ docs/design/redesign/{a-so-cai,b-ban-dieu-khien,c-bang-chung}/{style.css,board.h
 docs/design/redesign/_before/*.png         (giao diện hiện tại)
 docs/design/redesign/_shots/*.png          (bản mẫu desktop + 390 px)
 ```
+
+---
+
+## Trạng thái (cập nhật sau Giai đoạn 2)
+
+**Đã duyệt:** hướng C; Q1–Q8 theo đề xuất. Q4 (Decimal) hoãn.
+
+| Hạng mục | Trạng thái |
+|---|---|
+| 0.5 — S-01 (review không commit) | ✅ Đã sửa. Thêm `publish_after_commit` cho `ThesisClosed`. |
+| 0.5 — SEC-01/02/03/05 | ✅ `DASHBOARD_API_KEY` + cookie HttpOnly. `{user_id}` phải là owner. Mặc định bind 127.0.0.1. |
+| 0.5 — SEC-11/12/13, A-13 | ✅ Chỉ owner được dùng lệnh, nút và reaction. |
+| 0.5 — SEC-06/17 | ✅ `esc()` ở 20+ chỗ. CSP + header bảo mật. |
+| 2.1 Characterization test | ✅ 38 golden: baserate, chỉ báo, P&L, phái sinh, sim, plan, board, scoring. |
+| 2.2 `.importlinter` | ✅ 5 contract chặt ở chế độ cảnh báo; `domain-no-ai-client` đã chuyển sang blocking. |
+| 2.3 Tầng AI chung | ✅ Retry-After, không retry khi timeout, circuit breaker, ngân sách ngày, log `ai.call`, cache tuỳ chọn, `PostMortemAgent`. |
+| 2.4 Lỗi + DTO v2 | ✅ `hide_exc` thay ở 24 chỗ. `trace_id` theo request. Che bí mật trong log. `api/dto/v2`. |
+| 2.5 Scheduler | ✅ Runner chung + `job_runs` + chạy bù cho cả 15 job; job brief đã chuyển về briefing. ⏭ Chuyển job của thesis / watchlist / portfolio / market / ai.memory sang `<segment>/jobs.py`: mỗi segment một PR ở Giai đoạn 3. |
+| Event bus | ✅ `docs/architecture/events.md`. ⏭ Outbox, A-02 (UserAction trước commit), sự kiện không ai nghe. |
+| 2.6 Nền móng frontend | ✅ MASTER.md, `/app` (token, core, components, charts, trang `#/_thanh-phan`), test JS, job CI frontend. |
+| 2.7 `CLAUDE.md` | ✅ |
+
+**Giai đoạn 3 bắt đầu bằng:**
+
+1. Khung app: quote strip thật, tìm kiếm.
+2. `GET /api/v2/screens/board` (readmodel) và màn Danh mục.
+
+**Còn mở:**
+
+- Characterization test chạy trên Postgres: conftest hiện chỉ cho phép SQLite. Cần một job CI
+  riêng.
+- PurgeCSS chưa được cài trong môi trường này: bundle của `/app` đang ở dạng `--no-purge`.
