@@ -27,6 +27,13 @@ class Settings(BaseSettings):
     discord_guild_id: str = ""  # Set để sync slash commands tức thì (guild-specific)
     # Bỏ trống = global sync (~1 giờ)
 
+    # AI guardrails (shared AIClient). 0 = unlimited. Counted per ICT day, per process.
+    ai_daily_budget_calls: int = 0
+    ai_daily_budget_tokens: int = 0
+    # Circuit breaker: after N consecutive upstream failures, fail fast for cooldown seconds.
+    ai_circuit_failures: int = 5
+    ai_circuit_cooldown_s: float = 60.0
+
     # Owner User ID
     owner_user_id: str = ""
 
