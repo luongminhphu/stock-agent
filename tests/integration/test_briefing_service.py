@@ -70,7 +70,8 @@ async def test_morning_brief_with_watchlist(session):
     assert result.output.sentiment == MarketSentiment.MIXED
     assert result.output.headline != ""
     assert len(result.output.key_movers) == 2
-    assert result.tickers == ["HPG", "VCB"]
+    # watchlist order: most recently added first (VCB was added after HPG)
+    assert result.tickers == ["VCB", "HPG"]
     assert result.text != ""
 
 

@@ -41,7 +41,14 @@ class WatchlistRepository:
             select(WatchlistItem)
             .where(WatchlistItem.user_id == user_id)
             .options(selectinload(WatchlistItem.alerts))
-            .order_by(WatchlistItem.priority.asc(), WatchlistItem.added_at.desc())
+            # id breaks ties within the same added_at (1-second resolution on
+            # SQLite, bulk inserts on Postgres) so the order is deterministic:
+            # priority first, then the most recently added.
+            .order_by(
+                WatchlistItem.priority.asc(),
+                WatchlistItem.added_at.desc(),
+                WatchlistItem.id.desc(),
+            )
         )
         result = await self._session.execute(stmt)
         return list(result.scalars().all())
