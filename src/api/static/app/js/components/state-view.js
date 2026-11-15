@@ -3,7 +3,7 @@ import { html, render } from '../core/escape.js';
 
 export function renderState(el, state, { empty = 'Chưa có dữ liệu.', emptyAction = null, onRetry = null, rows = 4 } = {}) {
   if (state.status === 'loading' || state.status === 'idle') {
-    render(el, html`<div class="skeleton" aria-busy="true" aria-label="Đang tải">${Array.from({ length: rows }, () => html`<i></i>`)}</div>`);
+    render(el, html`<div class="skeleton" role="status"><span class="sr-only">Đang tải…</span>${Array.from({ length: rows }, () => html`<i aria-hidden="true"></i>`)}</div>`);
     return true;
   }
   if (state.status === 'empty') {

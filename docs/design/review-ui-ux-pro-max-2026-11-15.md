@@ -422,4 +422,9 @@ MASTER.md đã cập nhật theo 3 quyết định trên và các mục 1–12 c
    - **PR 1, design-system:** cập nhật MASTER.md, một segment.
    - **PR 2, frontend `/app`:** sửa 5 lỗi ở §4.3: `.range`, `tally`, chữ 10.8 px, ô nhập 16 px,
      đổi theme trên điện thoại. Thêm `scroll-padding` và token `--graphic`. Tăng `?v=`.
+     **Đã làm** cùng nhánh này.
+     - Đo lại bằng Playwright ở 1440/390 px, sáng/tối: không cuộn ngang; chữ nhỏ nhất 12 px; không
+       có chữ nào dưới 4.5:1; không có vùng bấm nào dưới 40 px.
+     - Đồ hoạ đạt 3.84 (sáng) / 3.49 (tối).
+     - Tally 0/3 không còn ô “lỗ”.
    - **PR 3, dashboard cũ (tuỳ chọn):** F-01…F-04 + `--muted`.

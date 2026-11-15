@@ -2,37 +2,56 @@
 import { html } from '../core/escape.js';
 import { confidenceLabel, fmtPct } from '../core/format.js';
 
+/** Below this many episodes there is no conclusion (MASTER §1.2, mirrors confidenceLabel). */
+export const MIN_EPISODES = 5;
 const MAX_CELLS = 30;
 
-/** One cell per precedent episode: filled = profit, outlined = loss. */
+/**
+ * Pure layout of a tally: which cells to draw and how many episodes one cell stands for.
+ * w = profit, l = loss, n = too few episodes to say anything (neutral, no win/loss colouring).
+ */
+export function tallyCells(wins, n) {
+  if (!n) return { cells: [], per: 1, insufficient: true };
+  if (n < MIN_EPISODES) return { cells: Array(n).fill('n'), per: 1, insufficient: true };
+  const per = n > MAX_CELLS ? Math.ceil(n / MAX_CELLS) : 1;
+  const total = Math.ceil(n / per);
+  const w = Math.min(total, Math.round(wins / per));
+  return { cells: Array.from({ length: total }, (_, i) => (i < w ? 'w' : 'l')), per, insufficient: false };
+}
+
+/** One cell per precedent episode: filled = profit, outlined = loss; grouped above 30 episodes. */
 export function tally(wins, n, { large = false } = {}) {
-  if (!n) return html`<span class="tally" role="img" aria-label="Chưa có đợt tiền lệ"></span>`;
-  const shown = Math.min(n, MAX_CELLS);
-  const w = Math.round((wins / n) * shown);
-  const cells = Array.from({ length: shown }, (_, i) => (i < w ? 'w' : 'l'));
-  return html`<span class="tally${large ? ' tally--lg' : ''}" role="img"
-    aria-label="${wins} trên ${n} đợt có lãi">${cells.map((c) => html`<i class="${c}"></i>`)}</span>`;
+  const { cells, per, insufficient } = tallyCells(wins, n);
+  const cls = `tally${large ? ' tally--lg' : ''}`;
+  if (!n) return html`<span class="${cls}" role="img" aria-label="Chưa có đợt tiền lệ"></span>`;
+  const label = insufficient ? `${n} đợt — chưa đủ để kết luận` : `${wins} trên ${n} đợt có lãi`;
+  const marks = html`<span class="${cls}" role="img" aria-label="${label}">${cells.map((c) => html`<i class="${c}"></i>`)}</span>`;
+  return per > 1 ? html`${marks}<small class="tally-note" aria-hidden="true">1 ô ≈ ${per} đợt</small>` : marks;
 }
 
 export function freq(wins, n) {
+  if (!n) return html`<span class="freq num">0 đợt<small>chưa có tiền lệ</small></span>`;
+  if (n < MIN_EPISODES) return html`<span class="freq num">${n} đợt<small>quá ít để kết luận</small></span>`;
   return html`<span class="freq num">${wins}/${n}<small>đợt có lãi · tin ${confidenceLabel(n)}</small></span>`;
 }
 
+// Statistical leans are shown neutrally — shape + text only, never buy/sell colours (MASTER §1.3).
+// Full class names are written out so PurgeCSS finds them without a safelist entry.
 const LEAN = {
-  NGHIENG_MUA: ['buy', 'Nghiêng mua'],
-  NGHIENG_TRANH: ['avoid', 'Nghiêng tránh'],
-  TRUNG_TINH: ['none', 'Trung tính'],
-  KHONG_DU_TIEN_LE: ['none', 'Không kết luận'],
+  NGHIENG_MUA: ['chip--lean-buy', 'Nghiêng mua'],
+  NGHIENG_TRANH: ['chip--lean-avoid', 'Nghiêng tránh'],
+  TRUNG_TINH: ['chip--lean-neutral', 'Trung tính'],
+  KHONG_DU_TIEN_LE: ['chip--lean-none', 'Không kết luận'],
 };
 export function leanChip(suggestion) {
-  const [cls, label] = LEAN[suggestion] ?? ['none', 'Không kết luận'];
-  return html`<span class="chip chip--${cls}">${label}</span>`;
+  const [cls, label] = LEAN[suggestion] ?? LEAN.KHONG_DU_TIEN_LE;
+  return html`<span class="chip ${cls}">${label}</span>`;
 }
 
-const LIGHT = { xanh: ['ok', 'Đúng kế hoạch'], vang: ['warn', 'Cần xem lại'], do: ['bad', 'Kế hoạch sai'] };
+const LIGHT = { xanh: ['chip--ok', 'Đúng kế hoạch'], vang: ['chip--warn', 'Cần xem lại'], do: ['chip--bad', 'Kế hoạch sai'] };
 export function planChip(light) {
-  const [cls, label] = LIGHT[light] ?? ['none', 'Chưa có kế hoạch'];
-  return html`<span class="chip chip--${cls}">${label}</span>`;
+  const [cls, label] = LIGHT[light] ?? ['chip--none', 'Chưa có kế hoạch'];
+  return html`<span class="chip ${cls}">${label}</span>`;
 }
 
 /** Outcome range 10%–90% with median tick; values are ratios (0.24 = +24%). */
@@ -44,6 +63,7 @@ export function rangeBar({ p10, p90, median }) {
       <i class="zero"></i><i class="band"></i><i class="med"></i></div>`;
 }
 
+/** KPI tile. A probability value must come with its natural frequency in `sub` (MASTER §1.1). */
 export function kpi({ label, value, sub = '' }) {
   return html`<div class="card kpi"><div class="eyebrow">${label}</div><div class="big num">${value}</div>${sub ? html`<div class="sub">${sub}</div>` : ''}</div>`;
 }
