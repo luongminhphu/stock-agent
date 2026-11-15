@@ -23,7 +23,7 @@ import datetime as dt
 import functools
 import time
 import uuid
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Coroutine
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -217,12 +217,16 @@ def _failure_count(monitor: Any | None, name: str) -> int:
         return 0
 
 
-def guarded(
-    spec: JobSpec,
-) -> Callable[[Callable[..., Awaitable[Any]]], Callable[..., Awaitable[Any]]]:
-    """Decorator for bound task methods (``self`` must expose ``_monitor``)."""
+AsyncFn = Callable[..., Coroutine[Any, Any, Any]]
 
-    def deco(fn: Callable[..., Awaitable[Any]]) -> Callable[..., Awaitable[Any]]:
+
+def guarded(spec: JobSpec) -> Callable[[AsyncFn], AsyncFn]:
+    """Decorator for bound task methods (``self`` must expose ``_monitor``).
+
+    Returns a coroutine function so it stacks under ``discord.ext.tasks.loop``.
+    """
+
+    def deco(fn: AsyncFn) -> AsyncFn:
         @functools.wraps(fn)
         async def wrapper(self: Any, *args: Any, **kwargs: Any) -> Any:
             return await run_job(
