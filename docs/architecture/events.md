@@ -1,0 +1,102 @@
+# Event bus — ai phát, ai nghe
+
+Trạng thái ngày 15/11/2026, sau Giai đoạn 2. Nguồn rà soát chi tiết:
+`docs/audit/2026-11-15/scheduler-events.md` §2.
+
+## Cơ chế
+
+**Bus:** `src/platform/event_bus.py`
+
+- Mỗi process có một `asyncio.Queue` và **một worker**. Handler của cùng một event chạy **tuần
+  tự**, theo thứ tự đăng ký.
+- **Cô lập lỗi:** mỗi handler được bọc `try/except`. Một subscriber lỗi không làm hỏng
+  subscriber khác, và worker vẫn tiếp tục chạy. Lỗi được đưa vào `dead_letters` (bộ nhớ).
+- **Giao nhận:** tối đa một lần, nằm trong bộ nhớ. Sự kiện còn trong hàng đợi sẽ mất khi
+  process tắt.
+  - Side effect quan trọng (Discord, AI tốn tiền) sẽ chuyển sang bảng `outbox`, xem
+    *Việc còn lại*.
+- **Hai process, hai bus:** process `api` và `bot` không chia sẻ sự kiện với nhau. Sự kiện phát
+  trong API thì chỉ subscriber của API nhận được.
+
+**Phát sau commit** — `publish_after_commit(session, event)`:
+
+- Đưa event vào hàng đợi ở hook `after_commit` của SQLAlchemy; nếu rollback thì bỏ event.
+- Dùng cho mọi event mô tả thay đổi đã ghi qua `session`.
+- Không dùng `await bus.publish(...)` trước `commit()`.
+
+## Bảng sự kiện
+
+Cột “Thời điểm phát”: ✅ sau commit · ⚠️ trước commit (còn rủi ro dual-write) · — không gắn với
+transaction.
+
+| Event | Phát | Thời điểm phát | Nghe | Side effect |
+|---|---|---|---|---|
+| `BriefingRequestedEvent` | lệnh thủ công / API | — | `briefing.BriefingListener._handle` | AI brief, commit, gửi Discord, phát `BriefingReady`. **Job lịch** gọi thẳng `briefing.jobs.run_scheduled_brief`, không qua event. |
+| `BriefingReadyEvent` | `briefing/briefing_listener.py` | ✅ | `readmodel.CacheSubscriber` | Xoá cache brief (chỉ trong process bot) |
+| `ProactiveWatchRequestedEvent` | job `proactive_watch.*` | — | `watchlist.ProactiveWatchListener` | Quét, cập nhật alert, commit, phát `AlertFired` ×N |
+| `ProactiveWatchAlertFiredEvent` | `watchlist/proactive_watch_listener.py` | ✅ | `bot.ProactiveWatchSubscriber` | Gom trong 2 giây rồi gửi Discord |
+| `SignalDetectedEvent` | `watchlist/scan_service.py` | ⚠️ | *(không có)* | Bị bỏ, kèm WARNING |
+| `WatchlistScanCompletedEvent` | `watchlist/scan_service.py` | ⚠️ | `readmodel.CacheSubscriber` | Xoá cache |
+| `PortfolioSnapshotRequestedEvent` | job `portfolio_snapshot.morning` | — | `portfolio.SnapshotListener` | Tính P&L, có thể phát `PositionRisk` |
+| `PortfolioSnapshotReadyEvent` | `portfolio/snapshot_listener.py` | — | *(không có)* | Bị bỏ — job 08:15 không còn tác dụng |
+| `PositionRiskBreachedEvent` | `portfolio/pnl_service.py` (dedup 6 giờ) | — | `bot.PositionRiskSubscriber` | Gửi Discord (chỉ khi phát trong process bot) |
+| `ThesisClosedEvent` | `thesis/service.py` (`close`, `invalidate`); `watchlist/review_outcome_reactor.py` | ✅ `publish_after_commit` | `thesis.PostMortemService` | AI post-mortem qua `ai.agents.PostMortemAgent`, phát `PostMortemReady` |
+| `ThesisPostMortemReadyEvent` | `thesis/post_mortem_service.py` | — | `ai.MemoryInjectionListener`; `bot.PostMortemSubscriber` | Ghi memory; gửi embed Discord (chỉ khi phát trong bot) |
+| `ThesisReviewRequestedEvent` | `thesis/decision_service.py` | ✅ | `thesis.ThesisReviewListener` | AI review. **Đã commit (S-01)**, sau đó mới phát `ThesisInvalidated`. |
+| `ThesisInvalidatedEvent` | `thesis/thesis_review_listener.py` (dedup 60 phút) | ✅ | `bot.InvalidationSubscriber` | Gửi Discord |
+| `UserActionEvent` | `portfolio/trade_usecase.py`; `bot/signal_reaction_listener.py` (chỉ owner) | ⚠️ (A-02) | `core.UserActionListener` | Đóng thesis, đổi ưu tiên watchlist, ghi memory |
+| `PretradeAdviceReconciledEvent` | `core/user_action_listener.py` | ✅ | `ai.memory.FeedbackLedger` | Ghi `UserBehaviorLog` |
+| `BriefFeedbackRecordedEvent` | `briefing/service.py` | ⚠️ | `ai.memory.FeedbackLedger` | Ghi `UserBehaviorLog` |
+
+## Sơ đồ
+
+```mermaid
+flowchart LR
+  subgraph BOT[process bot]
+    J3[job briefing.*] -->|gọi trực tiếp| BL[briefing.BriefingListener.run]
+    BL -->|AI + DB + Discord| D[(Discord)]
+    BL -->|BriefingReady ✅| CS[readmodel.CacheSubscriber]
+    J7[job proactive_watch.*] -->|ProactiveWatchRequested| PWL[watchlist.ProactiveWatchListener]
+    PWL -->|AlertFired ✅| PWS[bot.ProactiveWatchSubscriber] --> D
+    J6[job watchlist.scan] --> SS[watchlist.ScanService]
+    SS -->|SignalDetected ⚠️| X1((không ai nghe))
+    SS -->|ScanCompleted ⚠️| CS
+    DS[thesis.DecisionService] -->|ThesisReviewRequested ✅| TRL[thesis.ThesisReviewListener]
+    TRL -->|commit rồi ThesisInvalidated ✅| IS[bot.InvalidationSubscriber] --> D
+    TRL -.->|reactor: ThesisClosed ✅| PM
+    TS[thesis.ThesisService.close/invalidate] -->|ThesisClosed ✅| PM[thesis.PostMortemService → ai.PostMortemAgent]
+    PM -->|PostMortemReady| MIL[ai.MemoryInjectionListener]
+    PM -->|PostMortemReady| PMS[bot.PostMortemSubscriber] --> D
+    TU[portfolio.TradeUseCase / reaction owner] -->|UserAction ⚠️| UAL[core.UserActionListener]
+    UAL -->|PretradeAdviceReconciled ✅| FL[ai.memory.FeedbackLedger]
+  end
+  subgraph API[process api — bus riêng]
+    TS2[ThesisService.close qua API] -->|ThesisClosed ✅| PM2[PostMortemService]
+    PM2 -.->|không có subscriber bot| X3((embed Discord bị mất))
+  end
+```
+
+## Quy tắc khi thêm event
+
+1. Event mô tả thay đổi đã ghi DB → `publish_after_commit(session, ...)`.
+2. Handler phải idempotent: có thể chạy lại mà không gửi trùng hay ghi trùng.
+3. Handler gọi AI hoặc gửi Discord phải có timeout và tự bắt lỗi.
+4. Event không có subscriber là lỗi wiring: hoặc xoá event, hoặc thêm subscriber.
+5. Ghi vào bảng ở trên trong cùng PR.
+
+## Việc còn lại (Giai đoạn 3, mỗi mục một PR backend)
+
+- **A-02 / S-04:**
+  - `UserActionEvent` và `BriefFeedbackRecordedEvent` chuyển sang `publish_after_commit`.
+  - Bỏ `create_task` không giữ tham chiếu.
+- **Scan events:**
+  - Phát sau commit.
+  - Bỏ `session.rollback()` giữa transaction ở `scan_service.py:598`.
+- **Outbox** (`outbox(kind, dedup_key UNIQUE, payload, sent_at, attempts)`):
+  - Side effect gửi Discord và AI post-mortem ghi trong cùng transaction.
+  - Worker trong bot gửi bằng `FOR UPDATE SKIP LOCKED`.
+  - Giải quyết việc API và bot dùng hai bus khác nhau, và việc mất sự kiện khi deploy.
+- **Event không ai nghe:** xoá `SignalDetectedEvent`, hoặc thêm subscriber (gửi alert). Xoá job
+  `portfolio_snapshot.morning`, hoặc thêm consumer cho `PortfolioSnapshotReadyEvent`.
+- **Dedup:** chỉ ghi dedup sau khi giao thành công. `dead_letters` có giới hạn và đưa vào
+  `/ready`.
