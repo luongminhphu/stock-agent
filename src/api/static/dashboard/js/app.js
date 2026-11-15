@@ -468,3 +468,9 @@ function initThemeToggle() {
 
   sync();
 }
+
+// CSP forbids inline handlers: elements marked data-stop-propagation keep clicks
+// from toggling their parent <details>/<summary> (was onclick="event.stopPropagation()").
+document.querySelectorAll('[data-stop-propagation]').forEach((node) => {
+  node.addEventListener('click', (e) => e.stopPropagation());
+});

@@ -3,6 +3,7 @@
  * Owner: modules/thesis (market segment)
  */
 
+import { esc } from '../../utils/format.js?v=1';
 import { getJson } from '../../api/client.js?v=1';
 import { fmt }     from '../../utils/format.js?v=1';
 
@@ -120,7 +121,7 @@ export async function loadPriceMiniChart(thesis, slot) {
       <div class="price-mini-chart-canvas-wrap">
         <canvas
           id="priceMiniCanvas-${thesis.id}"
-          aria-label="Biểu đồ giá ${thesis.ticker} 30 ngày"
+          aria-label="Biểu đồ giá ${esc(thesis.ticker)} 30 ngày"
           style="width:100%;height:120px;"
         ></canvas>
       </div>

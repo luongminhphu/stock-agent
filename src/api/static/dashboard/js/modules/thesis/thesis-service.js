@@ -290,7 +290,7 @@ export async function loadThesisDetail(thesisId) {
     });
 
   } catch (err) {
-    wrap.innerHTML = `<div class="error-banner">Lỗi tải chi tiết: ${err.message}</div>${emptyDetailHTML()}`;
+    wrap.innerHTML = `<div class="error-banner">Lỗi tải chi tiết: ${esc(err.message)}</div>${emptyDetailHTML()}`;
   }
 }
 

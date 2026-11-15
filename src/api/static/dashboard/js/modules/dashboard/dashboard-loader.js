@@ -3,6 +3,7 @@
  * Owner: modules/dashboard
  */
 
+import { esc } from '../../utils/format.js?v=1';
 import { el }               from '../../utils/dom.js?v=1';
 import { apiBase, briefingApiBase, getJson } from '../../api/client.js?v=1';
 import { state }            from '../../state/dashboard-state.js?v=1';
@@ -144,9 +145,9 @@ export function renderAlertsStrip(alerts) {
         ? new Date(a.triggered_at).toLocaleString('vi-VN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
         : null;
       return `
-        <div class="alert-chip ${priorityCls[p] ?? 'alert-chip--medium'}" title="${a.ticker} \u00b7 ${a.label ?? a.condition_type ?? ''} \u00b7 ${at ?? ''}">
-          <span class="alert-chip__ticker"><span class="alert-chip__dot" aria-hidden="true"></span>${a.ticker ?? '—'}</span>
-          <span class="alert-chip__label">${a.label ?? a.condition_type ?? ''}</span>
+        <div class="alert-chip ${priorityCls[p] ?? 'alert-chip--medium'}" title="${esc(a.ticker)} \u00b7 ${esc(a.label ?? a.condition_type ?? '')} \u00b7 ${esc(at ?? '')}">
+          <span class="alert-chip__ticker"><span class="alert-chip__dot" aria-hidden="true"></span>${esc(a.ticker ?? '—')}</span>
+          <span class="alert-chip__label">${esc(a.label ?? a.condition_type ?? '')}</span>
           ${price ? `<span class="alert-chip__price">@ ${price}</span>` : ''}
         </div>`;
     }).join('')}
@@ -240,7 +241,7 @@ function _buildSignalCard(g) {
   return `
     <div class="signal-card">
       <div class="signal-card-top">
-        <span class="signal-card-ticker">${g.ticker}</span>
+        <span class="signal-card-ticker">${esc(g.ticker)}</span>
         ${countBadge}
         <span class="signal-card-time muted">${lastSeen}</span>
       </div>
@@ -307,8 +308,8 @@ export function renderActionSurface(stats, catalysts) {
       ${items.map(item => `
         <div class="as-item ${item.cls}">
           <span class="as-icon">${item.icon}</span>
-          <span class="as-text">${item.text}</span>
-          <button class="as-cta" data-scroll-to="${item.target}" type="button">${item.label} \u2192</button>
+          <span class="as-text">${esc(item.text)}</span>
+          <button class="as-cta" data-scroll-to="${esc(item.target)}" type="button">${esc(item.label)} \u2192</button>
         </div>`).join('')}
     </div>`;
 

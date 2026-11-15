@@ -11,6 +11,7 @@
  *     trước khi injectTradeButtons() chạy bên trong renderer
  */
 
+import { esc } from '../../utils/format.js?v=1';
 import { el }                          from '../../utils/dom.js?v=1';
 import { readmodelApiBase, getJson }   from '../../api/client.js?v=1';
 import { renderPortfolio }             from './portfolio-renderer.js?v=2';
@@ -95,7 +96,7 @@ export async function loadPortfolio(userId, opts = {}) {
     if (silent) {
       console.warn('[portfolio] silent refresh failed:', err.message);
     } else {
-      section.innerHTML = `<p class="section-error">Lỗi tải danh mục: ${err.message}</p>`;
+      section.innerHTML = `<p class="section-error">Lỗi tải danh mục: ${esc(err.message)}</p>`;
     }
   } finally {
     section.classList.remove('loading');
