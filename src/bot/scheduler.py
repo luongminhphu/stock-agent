@@ -76,6 +76,7 @@ from src.platform.config import settings
 from src.platform.db import AsyncSessionLocal
 from src.platform.logging import get_logger
 from src.platform.scheduler_monitor import SchedulerMonitor, get_monitor
+from src.platform.scheduling import JobSpec, catch_up, guarded, set_trading_calendar
 
 # NOTE: src.platform.bootstrap imports are intentionally lazy (inline inside each
 # method that uses them) to break the circular import:
@@ -85,6 +86,52 @@ from src.platform.scheduler_monitor import SchedulerMonitor, get_monitor
 # All other domain-service imports in this file follow the same lazy pattern.
 
 logger = get_logger(__name__)
+
+
+# ---------------------------------------------------------------------------
+# Job specs — calendar gate, once-per-day ledger, catch-up window (platform.scheduling)
+# ---------------------------------------------------------------------------
+
+
+def _t(h: int, m: int) -> datetime.time:
+    return datetime.time(h, m)
+
+
+JOB_INVESTOR_PROFILE = JobSpec(
+    "investor_profile.snapshot", slot_ict=_t(8, 20), catchup_until_ict=_t(10, 0)
+)
+JOB_BRIEF_MORNING = JobSpec("briefing.morning", slot_ict=_t(8, 30), catchup_until_ict=_t(10, 0))
+JOB_BRIEF_EOD = JobSpec("briefing.eod", slot_ict=_t(15, 0), catchup_until_ict=_t(18, 0))
+JOB_WATCHLIST_SCAN = JobSpec("watchlist.scan", once_per_day=False)
+JOB_THESIS_MAINTENANCE = JobSpec(
+    "thesis.maintenance", slot_ict=_t(8, 30), catchup_until_ict=_t(11, 0)
+)
+JOB_REMINDER_DAILY = JobSpec("reminder.daily", slot_ict=_t(8, 0), catchup_until_ict=_t(11, 0))
+JOB_REMINDER_WEEKLY = JobSpec(
+    "reminder.weekly", calendar="monday", slot_ict=_t(8, 0), catchup_until_ict=_t(11, 0)
+)
+JOB_OUTCOME_FILL = JobSpec("decision.outcome_fill", slot_ict=_t(15, 5), catchup_until_ict=_t(18, 0))
+JOB_DECISION_REPLAY = JobSpec("decision.replay", slot_ict=_t(15, 15), catchup_until_ict=_t(20, 0))
+JOB_MEMORY_CONSOLIDATE = JobSpec(
+    "memory.consolidate", calendar="sunday", slot_ict=_t(9, 0), catchup_until_ict=_t(20, 0)
+)
+JOB_PROACTIVE_MORNING = JobSpec("proactive_watch.morning")
+JOB_PROACTIVE_MIDDAY = JobSpec("proactive_watch.midday")
+JOB_PROACTIVE_PRE_ATC = JobSpec("proactive_watch.pre_atc")
+JOB_PORTFOLIO_SNAPSHOT = JobSpec("portfolio_snapshot.morning")
+JOB_EOD_PORTFOLIO_SNAPSHOT = JobSpec("portfolio.eod_snapshot", once_per_day=False)
+JOB_EOD_CLOSE_CAPTURE = JobSpec("market.eod_close_capture", once_per_day=False)
+JOB_PLAN_CHECK = JobSpec("plan.check", once_per_day=False)
+JOB_DERIV_SIM = JobSpec("deriv.sim", calendar="always", once_per_day=False)
+
+
+def _install_trading_calendar() -> None:
+    from src.market.trading_calendar import VNTradingCalendar  # noqa: PLC0415
+
+    set_trading_calendar(VNTradingCalendar.is_trading_day)
+
+
+_install_trading_calendar()
 
 # ---------------------------------------------------------------------------
 # Shared market-hours bounds (UTC)
@@ -151,6 +198,7 @@ class InvestorProfileScheduler:
         logger.info("scheduler.investor_profile.stopped")
 
     @tasks.loop(time=_INVESTOR_PROFILE_TIME)
+    @guarded(JOB_INVESTOR_PROFILE)
     async def _snapshot_task(self) -> None:
         now_utc = datetime.datetime.now(tz=datetime.UTC)
         if now_utc.weekday() >= 5:
@@ -192,6 +240,7 @@ class InvestorProfileScheduler:
     @_snapshot_task.before_loop
     async def _before_snapshot(self) -> None:
         await self._client.wait_until_ready()
+        await catch_up(JOB_INVESTOR_PROFILE, self._snapshot_task)
 
 
 # ---------------------------------------------------------------------------
@@ -227,6 +276,7 @@ class BriefingScheduler:
         logger.info("scheduler.briefing.stopped")
 
     @tasks.loop(time=_MORNING_TIME)
+    @guarded(JOB_BRIEF_MORNING)
     async def _morning_task(self) -> None:
         if datetime.datetime.now(tz=datetime.UTC).weekday() >= 5:
             return
@@ -235,8 +285,10 @@ class BriefingScheduler:
     @_morning_task.before_loop
     async def _before_morning(self) -> None:
         await self._client.wait_until_ready()
+        await catch_up(JOB_BRIEF_MORNING, self._morning_task)
 
     @tasks.loop(time=_EOD_TIME)
+    @guarded(JOB_BRIEF_EOD)
     async def _eod_task(self) -> None:
         if datetime.datetime.now(tz=datetime.UTC).weekday() >= 5:
             return
@@ -245,41 +297,17 @@ class BriefingScheduler:
     @_eod_task.before_loop
     async def _before_eod(self) -> None:
         await self._client.wait_until_ready()
+        await catch_up(JOB_BRIEF_EOD, self._eod_task)
 
     async def _emit_brief(self, phase: str) -> None:
-        """Emit BriefingRequestedEvent — bot's only responsibility for briefing.
+        """Run the brief use-case (briefing segment); failures propagate to the job runner."""
+        from src.briefing.jobs import run_scheduled_brief
 
-        BriefingListener (briefing segment) handles the rest:
-        BriefingService call, embed build, Discord delivery, BriefingReadyEvent emit.
-        """
-        from src.platform.event_bus import get_event_bus
-        from src.platform.events import BriefingRequestedEvent
-
-        task_name = f"briefing.{phase}"
-        user_id = getattr(settings, "scheduler_user_id", None)
-
-        if not user_id:
-            logger.warning(
-                "scheduler.briefing.skipped",
-                phase=phase,
-                reason="scheduler_user_id not configured",
-            )
+        if not getattr(settings, "scheduler_user_id", None):
+            logger.warning("scheduler.briefing.skipped", phase=phase, reason="no scheduler_user_id")
             return
-
-        try:
-            bus = get_event_bus()
-            await bus.publish(
-                BriefingRequestedEvent(
-                    brief_type=phase,
-                    triggered_by="scheduler",
-                )
-            )
-            logger.info("scheduler.briefing.event_emitted", phase=phase)
-            await self._monitor.record_success(task_name)
-
-        except Exception as exc:
-            logger.error("scheduler.briefing.emit_error", phase=phase, error=str(exc))
-            await self._monitor.record_failure(task_name, exc)
+        await run_scheduled_brief(phase)
+        await self._monitor.record_success(f"briefing.{phase}")
 
 
 # ---------------------------------------------------------------------------
@@ -325,6 +353,7 @@ class WatchlistScanScheduler:
         logger.info("scheduler.scan.stopped")
 
     @tasks.loop(minutes=_SCAN_INTERVAL_MINUTES)
+    @guarded(JOB_WATCHLIST_SCAN)
     async def _scan_task(self) -> None:
         now_utc = datetime.datetime.now(tz=datetime.UTC)
         if not _in_market_hours(now_utc):
@@ -470,6 +499,7 @@ class ThesisMaintenanceScheduler:
         logger.info("scheduler.thesis_maintenance.stopped")
 
     @tasks.loop(time=_MAINTENANCE_TIME)
+    @guarded(JOB_THESIS_MAINTENANCE)
     async def _maintenance_task(self) -> None:
         now_utc = datetime.datetime.now(tz=datetime.UTC)
         if now_utc.weekday() >= 5:
@@ -583,6 +613,7 @@ class ThesisMaintenanceScheduler:
     @_maintenance_task.before_loop
     async def _before_maintenance(self) -> None:
         await self._client.wait_until_ready()
+        await catch_up(JOB_THESIS_MAINTENANCE, self._maintenance_task)
 
 
 # ---------------------------------------------------------------------------
@@ -629,6 +660,7 @@ class ReminderScheduler:
         logger.info("scheduler.reminder.stopped")
 
     @tasks.loop(time=_REMINDER_DAILY_TIME)
+    @guarded(JOB_REMINDER_DAILY)
     async def _daily_task(self) -> None:
         now_utc = datetime.datetime.now(tz=datetime.UTC)
         if now_utc.weekday() >= 5:
@@ -638,8 +670,10 @@ class ReminderScheduler:
     @_daily_task.before_loop
     async def _before_daily(self) -> None:
         await self._client.wait_until_ready()
+        await catch_up(JOB_REMINDER_DAILY, self._daily_task)
 
     @tasks.loop(time=_REMINDER_WEEKLY_TIME)
+    @guarded(JOB_REMINDER_WEEKLY)
     async def _weekly_task(self) -> None:
         now_utc = datetime.datetime.now(tz=datetime.UTC)
         if now_utc.weekday() != 0:  # Monday only
@@ -649,6 +683,7 @@ class ReminderScheduler:
     @_weekly_task.before_loop
     async def _before_weekly(self) -> None:
         await self._client.wait_until_ready()
+        await catch_up(JOB_REMINDER_WEEKLY, self._weekly_task)
 
     async def _run_reminders(self, frequency: str, task_name: str) -> None:
         user_id = getattr(settings, "scheduler_user_id", None)
@@ -746,6 +781,7 @@ class OutcomeFillerScheduler:
         logger.info("scheduler.outcome_filler.stopped")
 
     @tasks.loop(time=_OUTCOME_FILLER_TIME)
+    @guarded(JOB_OUTCOME_FILL)
     async def _fill_task(self) -> None:
         now_utc = datetime.datetime.now(tz=datetime.UTC)
         if now_utc.weekday() >= 5:
@@ -786,6 +822,7 @@ class OutcomeFillerScheduler:
     @_fill_task.before_loop
     async def _before_fill(self) -> None:
         await self._client.wait_until_ready()
+        await catch_up(JOB_OUTCOME_FILL, self._fill_task)
 
 
 # ---------------------------------------------------------------------------
@@ -818,6 +855,7 @@ class DecisionReplayScheduler:
         logger.info("scheduler.decision_replay.stopped")
 
     @tasks.loop(time=_REPLAY_TIME)
+    @guarded(JOB_DECISION_REPLAY)
     async def _replay_task(self) -> None:
         now_utc = datetime.datetime.now(tz=datetime.UTC)
         if now_utc.weekday() >= 5:
@@ -886,6 +924,7 @@ class DecisionReplayScheduler:
     @_replay_task.before_loop
     async def _before_replay(self) -> None:
         await self._client.wait_until_ready()
+        await catch_up(JOB_DECISION_REPLAY, self._replay_task)
 
 
 # ---------------------------------------------------------------------------
@@ -932,6 +971,7 @@ class MemoryConsolidatorScheduler:
         logger.info("scheduler.memory_consolidator.stopped")
 
     @tasks.loop(time=_MEMORY_CONSOLIDATE_TIME)
+    @guarded(JOB_MEMORY_CONSOLIDATE)
     async def _consolidate_task(self) -> None:
         now_utc = datetime.datetime.now(tz=datetime.UTC)
         if now_utc.weekday() != 6:
@@ -971,6 +1011,7 @@ class MemoryConsolidatorScheduler:
     @_consolidate_task.before_loop
     async def _before_consolidate(self) -> None:
         await self._client.wait_until_ready()
+        await catch_up(JOB_MEMORY_CONSOLIDATE, self._consolidate_task)
 
 
 # ---------------------------------------------------------------------------
@@ -1032,6 +1073,7 @@ class ProactiveWatchScheduler:
     # ── morning: 09:15 ICT ──────────────────────────────────────────────────────────────────────────────────────
 
     @tasks.loop(time=_PROACTIVE_MORNING_TIME)
+    @guarded(JOB_PROACTIVE_MORNING)
     async def _morning_task(self) -> None:
         if datetime.datetime.now(tz=datetime.UTC).weekday() >= 5:
             return
@@ -1044,6 +1086,7 @@ class ProactiveWatchScheduler:
     # ── midday: 11:15 ICT ──────────────────────────────────────────────────────────────────────────────────────
 
     @tasks.loop(time=_PROACTIVE_MIDDAY_TIME)
+    @guarded(JOB_PROACTIVE_MIDDAY)
     async def _midday_task(self) -> None:
         if datetime.datetime.now(tz=datetime.UTC).weekday() >= 5:
             return
@@ -1056,6 +1099,7 @@ class ProactiveWatchScheduler:
     # ── pre_atc: 14:15 ICT ────────────────────────────────────────────────────────────────────────────────────
 
     @tasks.loop(time=_PROACTIVE_PRE_ATC_TIME)
+    @guarded(JOB_PROACTIVE_PRE_ATC)
     async def _pre_atc_task(self) -> None:
         if datetime.datetime.now(tz=datetime.UTC).weekday() >= 5:
             return
@@ -1152,6 +1196,7 @@ class PortfolioSnapshotScheduler:
         logger.info("scheduler.portfolio_snapshot.stopped")
 
     @tasks.loop(time=_PORTFOLIO_SNAPSHOT_TIME)
+    @guarded(JOB_PORTFOLIO_SNAPSHOT)
     async def _morning_task(self) -> None:
         if datetime.datetime.now(tz=datetime.UTC).weekday() >= 5:
             return
@@ -1249,6 +1294,7 @@ class EodPortfolioSnapshotScheduler:
         logger.info("scheduler.eod_portfolio_snapshot.stopped")
 
     @tasks.loop(time=_EOD_PORTFOLIO_SNAPSHOT_TIME)
+    @guarded(JOB_EOD_PORTFOLIO_SNAPSHOT)
     async def _eod_task(self) -> None:
         now_utc = datetime.datetime.now(tz=datetime.UTC)
         if now_utc.weekday() >= 5:
@@ -1397,6 +1443,7 @@ class EodCloseCaptureScheduler:
         logger.info("scheduler.eod_close_capture.stopped")
 
     @tasks.loop(time=_EOD_CLOSE_CAPTURE_TIMES)
+    @guarded(JOB_EOD_CLOSE_CAPTURE)
     async def _task(self) -> None:
         await self._run("market.eod_close_capture")
 
@@ -1518,6 +1565,7 @@ class PlanCheckScheduler:
         self._task.cancel()
 
     @tasks.loop(time=_PLAN_CHECK_TIME)
+    @guarded(JOB_PLAN_CHECK)
     async def _task(self) -> None:
         await self._run("plan.check")
 
@@ -1612,6 +1660,7 @@ class DerivSimScheduler:
         self._task.cancel()
 
     @tasks.loop(minutes=_DERIV_SIM_INTERVAL_MINUTES)
+    @guarded(JOB_DERIV_SIM)
     async def _task(self) -> None:
         await self.run_once(datetime.datetime.now(tz=datetime.UTC))
 

@@ -412,6 +412,12 @@ def _wire_feedback_loop_monitor(bot: commands.Bot) -> None:
     get_feedback_monitor().set_alert_channel(channel)
     logger.info("bot.feedback_loop_monitor.wired", channel_id=channel_id)
 
+    # S-02: scheduled-job failure alerts used to go nowhere (never wired).
+    from src.platform.scheduler_monitor import get_monitor
+
+    get_monitor().set_alert_channel(channel)  # type: ignore[arg-type]
+    logger.info("bot.scheduler_monitor.wired", channel_id=channel_id)
+
 
 def _start_eod_close_capture_scheduler(bot: commands.Bot) -> None:
     """Start EodCloseCaptureScheduler — 14:50 + 15:05 ICT ngày giao dịch (Wave C1).
