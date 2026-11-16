@@ -13,6 +13,8 @@ This is the write-side and read-side for everything the investor *owns*.
 - **Does NOT own**: thesis logic — `thesis_id` is an optional FK reference only.
 - **Does NOT send**: Discord notifications — that is `bot` adapter concern.
 - **Does NOT import from**: `ai`, `thesis`, `watchlist`, `briefing`, `bot`, `api`, `readmodel`.
+  Enforced by the blocking import-linter contract `portfolio-independent`; thesis and
+  watchlist data are reached through the injected ports in `ports.py`.
 
 ## Dependency direction
 ```
@@ -64,6 +66,8 @@ portfolio/
   service.py           ← write-side: buy, sell, correct_trade, list_open
   pnl_service.py       ← read-side: PnL calculations
   repository.py        ← DB queries (used by service.py and pnl_service.py)
+  ports.py             ← ThesisLookup / SignalLookup Protocols; adapters live in
+                         thesis / watchlist, wired by platform.bootstrap
 ```
 
 ## Not yet implemented (Wave 4+)

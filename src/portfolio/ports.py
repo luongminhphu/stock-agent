@@ -91,3 +91,10 @@ def default_thesis_lookup() -> ThesisLookup:
     from src.platform.bootstrap import get_thesis_lookup  # noqa: PLC0415
 
     return cast(ThesisLookup, get_thesis_lookup())
+
+
+def default_signal_lookup() -> SignalLookup:
+    """The SignalLookup wired in platform.bootstrap (resolved lazily at call time)."""
+    from src.platform.bootstrap import get_signal_lookup  # noqa: PLC0415
+
+    return cast(SignalLookup, get_signal_lookup())
