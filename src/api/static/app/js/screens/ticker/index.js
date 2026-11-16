@@ -8,6 +8,7 @@ import { episodesChart } from '../../charts/episodes.js';
 import { priceChart } from '../../charts/price.js';
 import { openDecisionDialog } from './decision-dialog.js';
 import { openTradeDialog } from './trade-dialog.js';
+import { openAdjustDialog, openHistory, openLockDialog, openPositionEditDialog } from './position-manage.js';
 import { openPlanClose, openPlanCreate, openPlanEdit } from '../plans/plan-dialog.js';
 import { mainHorizon, planLevels, tickerView } from './view.js';
 
@@ -70,6 +71,17 @@ export function mount(el, { ticker }) {
       return;
     }
     const reload = () => store.load();
+    const pos = e.target.closest('[data-pos]');
+    if (pos && d?.position) {
+      const kind = pos.dataset.pos;
+      if (kind === 'history') { openHistory(pos, t); return; }
+      const open = { adjust: openAdjustDialog, edit: openPositionEditDialog, lock: openLockDialog }[kind];
+      open?.({ ticker: t, position: d.position, onSaved: async () => {
+        await store.load();
+        (body.querySelector(`[data-pos="${kind}"]`) ?? el.querySelector('.page-title'))?.focus();
+      } });
+      return;
+    }
     if (e.target.closest('[data-plan-new]')) { openPlanCreate({ ticker: t, onSaved: reload }); return; }
     if (e.target.closest('[data-plan-edit]') && d?.plan) { openPlanEdit({ plan: { ...d.plan, ticker: t }, onSaved: reload }); return; }
     if (e.target.closest('[data-plan-close]') && d?.plan) { openPlanClose({ plan: { ...d.plan, ticker: t }, onSaved: reload }); return; }

@@ -31,7 +31,12 @@ export function headerView(t, d) {
     <div class="tk-actions"><button class="btn btn--primary" type="button" data-trade="BUY">Mua</button>
       <button class="btn" type="button" data-trade="SELL"${pos?.qty > 0 ? '' : html` disabled title="Chưa nắm mã này"`}>Bán</button></div>
     ${pos ? html`<p class="tk-pos">Đang nắm <b class="num">${fmtPrice(pos.qty)}</b> cp · giá vốn <span class="num">${fmtPrice(pos.avg_cost)}</span>${
-      pos.pnl != null ? html` · <span class="chg ${pos.pnl > 0 ? 'up' : pos.pnl < 0 ? 'down' : 'ref'} num">${fmtPct(pos.pnl, { digits: 2 })}</span>` : ''}</p>` : ''}`;
+      pos.pnl != null ? html` · <span class="chg ${pos.pnl > 0 ? 'up' : pos.pnl < 0 ? 'down' : 'ref'} num">${fmtPct(pos.pnl, { digits: 2 })}</span>` : ''}</p>
+    <div class="pos-actions" role="group" aria-label="Điều chỉnh vị thế ${t}">
+      <button class="btn btn--quiet" type="button" data-pos="adjust">Cổ tức cổ phiếu / tách</button>
+      <button class="btn btn--quiet" type="button" data-pos="edit">Sửa vị thế</button>
+      <button class="btn btn--quiet" type="button" data-pos="lock">Khoá bán</button>
+      <button class="btn btn--quiet" type="button" data-pos="history">Lịch sử giao dịch</button></div>` : ''}`;
 }
 
 export function answerView(t, ev) {

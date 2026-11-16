@@ -141,6 +141,7 @@
   .advice { border: 1px solid var(--rule-strong); border-radius: var(--radius-sm); padding: var(--s3); display: grid; gap: var(--s2); font-size: var(--fs-sm); }
   .form-actions { gap: var(--s2); }
   .tk-actions { display: flex; gap: var(--s2); margin: var(--s2) 0; }
+  .pos-actions { display: flex; flex-wrap: wrap; gap: var(--s1); margin: calc(-1 * var(--s2)) 0 var(--s4); }
   .plan-actions, .plan-toolbar { display: flex; flex-wrap: wrap; gap: var(--s2); }
   .plan-toolbar { margin-bottom: var(--s3); }
   .field-row.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
