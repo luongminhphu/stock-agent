@@ -1,0 +1,77 @@
+// screens/ticker — "Chi tiết mã" (#/ma/:ticker): one store, one call to
+// GET /api/v2/screens/ticker/{ticker}; charts mount after each render.
+import { get } from '../../core/api.js';
+import { html, render } from '../../core/escape.js';
+import { createStore } from '../../core/store.js';
+import { renderState } from '../../components/state-view.js';
+import { episodesChart } from '../../charts/episodes.js';
+import { priceChart } from '../../charts/price.js';
+import { openDecisionDialog } from './decision-dialog.js';
+import { mainHorizon, planLevels, tickerView } from './view.js';
+
+export function mount(el, { ticker }) {
+  const t = String(ticker).toUpperCase();
+  render(el, html`<section class="ticker">
+    <a class="back" href="#/danh-muc">← Danh mục</a>
+    <h1 class="page-title tk-title" tabindex="-1">${t}</h1>
+    <div data-body></div></section>`);
+  document.title = `${t} · stock-agent`;
+  const body = el.querySelector('[data-body]');
+  let disposers = [];
+
+  const store = createStore((_, signal) => get(`/api/v2/screens/ticker/${encodeURIComponent(t)}`, { signal }), {
+    isEmpty: () => false,
+  });
+
+  const draw = (state) => {
+    disposers.forEach((fn) => fn());
+    disposers = [];
+    const handled = renderState(body, state, {
+      onRetry: () => store.load(),
+      rows: 8,
+    });
+    if (handled) {
+      if (state.status === 'error' && state.error?.code === 'TICKER_NOT_FOUND') {
+        render(body, html`<div class="state"><strong>Không tìm thấy mã ${t}.</strong>
+          <a class="btn" href="#/danh-muc">Về Danh mục</a></div>`);
+      }
+      return;
+    }
+    const res = state.data;
+    render(body, tickerView(t, res));
+    const d = res.data;
+    const px = body.querySelector('[data-chart="price"]');
+    if (px && d.candles.length) {
+      disposers.push(priceChart(px, {
+        bars: d.candles.map((c) => ({ date: c.date, close: c.close })),
+        levels: planLevels(d.plan),
+        label: `Giá ${t} ${d.candles.length} phiên`,
+      }));
+    }
+    const ep = body.querySelector('[data-chart="episodes"]');
+    if (ep && d.evidence?.episodes?.length) {
+      disposers.push(episodesChart(ep, {
+        returns: d.evidence.episodes.map((e) => e.ret),
+        median: mainHorizon(d.evidence)?.median ?? null,
+        label: `Kết quả từng đợt tiền lệ của ${t}`,
+      }));
+    }
+  };
+  const unsubscribe = store.subscribe(draw);
+
+  const onClick = (e) => {
+    if (!e.target.closest('[data-decide]')) return;
+    const d = store.state.data?.data;
+    openDecisionDialog({ ticker: t, planId: d?.plan?.id ?? null, price: d?.quote?.price ?? null, onSaved: () => store.load() });
+  };
+  body.addEventListener('click', onClick);
+  store.load();
+
+  return () => {
+    body.removeEventListener('click', onClick);
+    disposers.forEach((fn) => fn());
+    unsubscribe();
+    store.dispose();
+    document.title = 'stock-agent';
+  };
+}

@@ -5,6 +5,8 @@ Owner: api segment (thin adapter). Logic in readmodel.*_screen.
 Endpoints (mounted under /api/v2, owner-only):
     GET /screens/board — "Danh mục": holdings + watchlist with precedent evidence,
                          natural frequencies and stored plan lights.
+    GET /screens/ticker/{ticker} — "Chi tiết mã": quote, precedents, 120 closes, plan,
+                         position, last 10 decisions. Unknown ticker → 404 TICKER_NOT_FOUND.
 """
 
 from __future__ import annotations
@@ -12,18 +14,22 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Path
 
 from src.api.deps import (
     get_baserate_service,
     get_current_user_id,
+    get_ohlcv_service,
     get_quote_service,
     get_session_factory,
 )
-from src.api.dto.v2 import Envelope, Meta
-from src.api.dto.v2.screens import BoardScreenOut
+from src.api.dto.v2 import TICKER_PATTERN, Envelope, Meta
+from src.api.dto.v2.screens import BoardScreenOut, TickerScreenOut
+from src.api.errors import api_error
 from src.market.ohlcv_service import _today_ict
+from src.market.registry import registry
 from src.readmodel.board_screen import BoardScreenQuery
+from src.readmodel.ticker_screen import TickerScreenQuery
 
 router = APIRouter(prefix="/screens", tags=["v2-screens"])
 
@@ -42,4 +48,27 @@ async def get_board_screen(
     return Envelope(
         data=BoardScreenOut.model_validate(data),
         meta=Meta(as_of=today, generated_at=datetime.now(UTC), partial=partial),
+    )
+
+
+@router.get("/ticker/{ticker}", response_model=Envelope[TickerScreenOut])
+async def get_ticker_screen(
+    user_id: Annotated[str, Depends(get_current_user_id)],
+    ticker: Annotated[str, Path(pattern=TICKER_PATTERN)],
+    quote_svc: Any = Depends(get_quote_service),
+    baserate_svc: Any = Depends(get_baserate_service),
+    ohlcv_svc: Any = Depends(get_ohlcv_service),
+    session_factory: Any = Depends(get_session_factory),
+) -> Envelope[TickerScreenOut]:
+    info = registry.get(ticker)
+    if info is None:
+        raise api_error(404, "TICKER_NOT_FOUND", f"Không tìm thấy mã {ticker}.")
+    data, partial = await TickerScreenQuery(
+        session_factory, quote_svc, baserate_svc, ohlcv_svc
+    ).run(user_id, ticker)
+    data["name"] = info.name or None
+    data["exchange"] = str(getattr(info.exchange, "value", info.exchange) or "") or None
+    return Envelope(
+        data=TickerScreenOut.model_validate(data),
+        meta=Meta(as_of=_today_ict(), generated_at=datetime.now(UTC), partial=partial),
     )
