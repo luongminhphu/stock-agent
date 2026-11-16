@@ -118,11 +118,13 @@ export function planView(t, d) {
   if (!p) {
     return html`<div class="card"><header><h2 id="h-plan">Kế hoạch</h2></header><div class="in">
       <p class="muted">Chưa có kế hoạch cho ${t}.</p>
-      <p><a class="btn" href="/dashboard">Lập kế hoạch ở dashboard hiện tại</a></p></div></div>`;
+      <p><button class="btn btn--primary" type="button" data-plan-new>Lập kế hoạch</button></p></div></div>`;
   }
   const path = d.evidence?.path;
   return html`<div class="card"><header><h2 id="h-plan">Kế hoạch</h2>${planChip(p.light ?? 'unchecked')}
       ${p.checked_at ? html`<span class="meta">kiểm tra lúc ${fmtDate(p.checked_at)}</span>` : ''}</header><div class="in">
+    <div class="plan-actions"><button class="btn" type="button" data-plan-edit>Sửa mức giá</button>
+      <button class="btn" type="button" data-plan-close>Đóng kế hoạch</button></div>
     ${p.summary ? html`<p>${p.summary}</p>` : ''}
     ${p.reasons.length ? html`<ul class="notes">${p.reasons.map((r) => html`<li>${r}</li>`)}</ul>` : ''}
     <dl class="kv">
