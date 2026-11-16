@@ -17,7 +17,7 @@ from datetime import date
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from pydantic import BaseModel, Field
+from pydantic import Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.api.deps import (
@@ -27,6 +27,7 @@ from src.api.deps import (
     get_db,
     get_quote_service,
 )
+from src.api.dto.common import MAX_STOCK_PRICE, Ticker, TickerQuery, V1RequestModel
 from src.api.errors import hide_exc
 from src.market.baserate import FEATURE_LABELS
 from src.market.ohlcv_service import _today_ict
@@ -38,22 +39,22 @@ from src.thesis.plan_service import NewBelief, NewEvent, PlanCheckService, creat
 router = APIRouter(prefix="/plans", tags=["plans"])
 
 
-class BeliefIn(BaseModel):
+class BeliefIn(V1RequestModel):
     text: str = Field(default="", max_length=500)
     check_key: str | None = Field(default=None, max_length=32)
 
 
-class EventIn(BaseModel):
+class EventIn(V1RequestModel):
     text: str = Field(..., min_length=1, max_length=500)
     expected_date: date | None = None
 
 
-class PlanCreate(BaseModel):
-    ticker: str = Field(..., min_length=1, max_length=10)
+class PlanCreate(V1RequestModel):
+    ticker: Ticker
     title: str = Field(default="", max_length=255)
-    entry_price: float | None = Field(default=None, gt=0)
-    stop_price: float | None = Field(default=None, gt=0)
-    target_price: float | None = Field(default=None, gt=0)
+    entry_price: float | None = Field(default=None, gt=0, le=MAX_STOCK_PRICE)
+    stop_price: float | None = Field(default=None, gt=0, le=MAX_STOCK_PRICE)
+    target_price: float | None = Field(default=None, gt=0, le=MAX_STOCK_PRICE)
     review_by: date | None = None
     beliefs: list[BeliefIn] = Field(default_factory=list, max_length=10)
     events: list[EventIn] = Field(default_factory=list, max_length=10)
@@ -110,8 +111,8 @@ async def get_templates() -> list[dict[str, str]]:
 
 @router.get("/suggest")
 async def suggest(
-    ticker: str = Query(..., min_length=1, max_length=10),
-    entry: float | None = Query(default=None, gt=0),
+    ticker: TickerQuery,
+    entry: float | None = Query(default=None, gt=0, le=MAX_STOCK_PRICE),
     quote_svc: Any = Depends(get_quote_service),
     baserate_svc: Any = Depends(get_baserate_service),
 ) -> dict[str, Any]:

@@ -21,6 +21,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.api.deps import get_current_user_id, get_db, get_derivatives_service, get_quote_service
+from src.api.dto.common import MAX_DERIV_PRICE, DerivCode, DerivCodeQuery, V1RequestModel
 from src.api.dto.market import BaseRateResponse
 from src.api.errors import hide_exc
 from src.api.routes.market import baserate_response
@@ -169,11 +170,11 @@ async def get_hedge(
 
 @router.get("/position-preview", response_model=PositionPreviewResponse)
 async def preview_position(
-    code: str = Query(..., min_length=7, max_length=12),
+    code: DerivCodeQuery,
     side: str = Query(..., pattern="^(LONG|SHORT|long|short)$"),
     qty: int = Query(..., ge=1, le=10_000),
-    entry: float = Query(..., gt=0),
-    mark: float = Query(..., gt=0),
+    entry: float = Query(..., gt=0, le=MAX_DERIV_PRICE),
+    mark: float = Query(..., gt=0, le=MAX_DERIV_PRICE),
 ) -> PositionPreviewResponse:
     """Lãi/lỗ theo hệ số 100.000đ/điểm, ký quỹ ban đầu, số ngày tới đáo hạn của một vị thế."""
     v = position_view(code, side, qty, entry, mark, _today_ict())
@@ -183,17 +184,17 @@ async def preview_position(
 # ── Sổ vị thế phái sinh ──────────────────────────────────────────────────────
 
 
-class OpenPositionRequest(BaseModel):
-    contract_code: str = Field(..., min_length=7, max_length=16)
+class OpenPositionRequest(V1RequestModel):
+    contract_code: DerivCode
     side: str = Field(..., pattern="^(LONG|SHORT|long|short)$")
     qty: int = Field(..., ge=1, le=10_000)
-    entry_price: float = Field(..., gt=0)
+    entry_price: float = Field(..., gt=0, le=MAX_DERIV_PRICE)
     purpose: str | None = Field(default=None, pattern="^(hedge|trade)$")
     note: str | None = Field(default=None, max_length=1000)
 
 
-class ClosePositionRequest(BaseModel):
-    exit_price: float = Field(..., gt=0)
+class ClosePositionRequest(V1RequestModel):
+    exit_price: float = Field(..., gt=0, le=MAX_DERIV_PRICE)
 
 
 async def _mark_prices(svc: Any) -> dict[str, float]:
@@ -287,7 +288,7 @@ async def close_position(
 # ── Giả lập tự động (paper trading theo base rate) ──────────────────────────
 
 
-class SimConfigRequest(BaseModel):
+class SimConfigRequest(V1RequestModel):
     """Chỉ trường được gửi mới thay đổi. Gửi null cho stop/target/alert/ATR/crowd để tắt."""
 
     active: bool | None = None

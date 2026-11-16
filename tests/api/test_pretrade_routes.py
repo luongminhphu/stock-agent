@@ -37,7 +37,7 @@ async def test_pretrade_check_passes_action_and_quantity(bootstrapped_client):
         assert body["intended_action"] == "SELL" and body["proceed_recommendation"] is False
         assert body["blocking_issues"]
         kw = chk.await_args.kwargs
-        assert kw["ticker"] == "hpg" and kw["intended_action"] == "SELL" and kw["quantity"] == 1000
+        assert kw["ticker"] == "HPG" and kw["intended_action"] == "SELL" and kw["quantity"] == 1000
 
 
 @pytest.mark.asyncio
