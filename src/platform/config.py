@@ -23,7 +23,7 @@ class Settings(BaseSettings):
     db_echo: bool = False
 
     # Discord bot
-    discord_token: str = ""
+    discord_token: SecretStr = SecretStr("")
     discord_guild_id: str = ""  # Set để sync slash commands tức thì (guild-specific)
     # Bỏ trống = global sync (~1 giờ)
 
@@ -45,7 +45,7 @@ class Settings(BaseSettings):
     api_host: str = "127.0.0.1"
 
     # Perplexity AI
-    perplexity_api_key: str = ""
+    perplexity_api_key: SecretStr = SecretStr("")
 
     # CORS (comma-separated origins). The API sends credentials (session cookie), so a
     # wildcard origin is rejected at startup: list exact origins instead.

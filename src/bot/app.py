@@ -76,8 +76,12 @@ def create_bot() -> commands.Bot:
         help_command=None,
         tree_cls=OwnerOnlyTree,
     )
-    if not settings.owner_user_id:
-        logger.warning("bot.access.owner_not_configured", hint="Set OWNER_USER_ID")
+    if not settings.owner_user_id.strip():
+        logger.error(
+            "bot.access.owner_not_configured",
+            effect="every command, button and reaction is denied",
+            hint="Set OWNER_USER_ID",
+        )
 
     @bot.event
     async def on_ready() -> None:
@@ -101,7 +105,6 @@ def create_bot() -> commands.Bot:
             _start_thesis_maintenance_scheduler(bot)
             _start_snapshot_scheduler()
             _start_reminder_scheduler(bot)
-            _start_outcome_filler_scheduler(bot)
             _start_decision_replay_scheduler(bot)
             _start_memory_consolidator_scheduler(bot)
             _start_proactive_watch_scheduler(bot)
@@ -143,16 +146,17 @@ def create_bot() -> commands.Bot:
     return bot
 
 
-def _keep(bot: commands.Bot, scheduler: Any) -> None:
+def _keep[T](bot: commands.Bot, scheduler: T) -> T:
     if isinstance(bot, StockAgentBot):
         bot.keep(scheduler)
     else:  # tests may pass a plain Bot
-        scheduler.start()
+        scheduler.start()  # type: ignore[attr-defined]
+    return scheduler
 
 
 def run() -> None:
     bot = create_bot()
-    asyncio.run(bot.start(settings.discord_token))
+    asyncio.run(bot.start(settings.discord_token.get_secret_value()))
 
 
 async def _sync_tree(bot: commands.Bot) -> None:
@@ -270,13 +274,6 @@ def _start_reminder_scheduler(bot: commands.Bot) -> None:
     from src.bot.scheduler import ReminderScheduler
 
     scheduler = ReminderScheduler(bot)
-    _keep(bot, scheduler)
-
-
-def _start_outcome_filler_scheduler(bot: commands.Bot) -> None:
-    from src.bot.scheduler import OutcomeFillerScheduler
-
-    scheduler = OutcomeFillerScheduler(bot)
     _keep(bot, scheduler)
 
 
@@ -471,9 +468,11 @@ def _start_eod_close_capture_scheduler(bot: commands.Bot) -> None:
     persist market_quote_cache để EOD snapshot / outcome filler / dashboard dùng
     đúng giá đóng cửa thay vì giá fetch cuối trong phiên.
     """
-    from src.bot.scheduler import EodCloseCaptureScheduler
+    from src.bot.scheduler import EodCloseCaptureScheduler, OutcomeFillerScheduler
 
-    _keep(bot, EodCloseCaptureScheduler(bot))
+    # S-23: the outcome filler runs only after the 15:05 capture succeeded.
+    filler = _keep(bot, OutcomeFillerScheduler(bot))
+    _keep(bot, EodCloseCaptureScheduler(bot, after_close=[filler.run_after_close]))
     logger.info("bot.eod_close_capture_scheduler.started")
 
 

@@ -29,9 +29,12 @@ def test_is_owner(owner):
     assert not is_owner(222) and not is_owner(None)
 
 
-def test_open_when_owner_unset(monkeypatch):
+def test_denied_when_owner_unset(monkeypatch):
     monkeypatch.setattr(settings, "owner_user_id", "")
-    assert is_owner(999)
+    assert not is_owner(999)
+    assert not is_owner(None)
+    monkeypatch.setattr(settings, "owner_user_id", "   ")
+    assert not is_owner(999)
 
 
 async def test_tree_denies_non_owner(owner):

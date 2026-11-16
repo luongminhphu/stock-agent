@@ -21,12 +21,13 @@ DENIED_MESSAGE = "Bot này chỉ phục vụ chủ sở hữu danh mục."
 def is_owner(user_id: int | str | None) -> bool:
     """True when ``user_id`` is OWNER_USER_ID.
 
-    If OWNER_USER_ID is not configured the bot keeps its historical open
-    behaviour (README lists the variable as required); bot startup warns.
+    Deny by default: when OWNER_USER_ID is not configured nobody passes, so a
+    misconfigured bot is inert instead of open to every guild member. Bot
+    startup logs ``bot.access.owner_not_configured`` once.
     """
     owner = settings.owner_user_id.strip()
     if not owner:
-        return True
+        return False
     return user_id is not None and str(user_id) == owner
 
 
