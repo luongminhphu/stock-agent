@@ -18,7 +18,7 @@ transaction) exactly as the previous direct queries did.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Protocol
+from typing import Any, Protocol, cast
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -84,3 +84,10 @@ class SignalLookup(Protocol):
     ) -> bool:
         """True if a BREAKOUT signal fired for ticker within ``hours``."""
         ...
+
+
+def default_thesis_lookup() -> ThesisLookup:
+    """The ThesisLookup wired in platform.bootstrap (resolved lazily at call time)."""
+    from src.platform.bootstrap import get_thesis_lookup  # noqa: PLC0415
+
+    return cast(ThesisLookup, get_thesis_lookup())

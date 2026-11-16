@@ -35,6 +35,7 @@ from src.platform.event_bus import get_event_bus
 from src.platform.events import PositionRiskBreachedEvent
 from src.platform.logging import get_logger
 from src.portfolio.models import Position
+from src.portfolio.ports import ThesisLookup, default_thesis_lookup
 from src.portfolio.repository import PortfolioRepository
 
 logger = get_logger(__name__)
@@ -175,6 +176,7 @@ class PnlService:
         *,
         trade_fee_pct: float | None = None,
         sell_tax_pct: float | None = None,
+        thesis_lookup: ThesisLookup | None = None,
     ) -> None:
         if quote_service is None:
             raise ValueError(
@@ -189,6 +191,8 @@ class PnlService:
         self._session = session
         self._repo = PortfolioRepository(session)
         self._quote_service = quote_service
+        # None → resolved from platform.bootstrap at call time (portfolio.ports).
+        self._thesis_lookup = thesis_lookup
         # Wave 1: VN trading costs for net-of-fee unrealized PnL.
         _s = get_settings()
         self._trade_fee_pct = trade_fee_pct if trade_fee_pct is not None else _s.trade_fee_pct
@@ -345,11 +349,8 @@ class PnlService:
 
         thesis_status: str | None = None
         if position.thesis_id is not None:
-            from src.thesis.models import Thesis
-
-            thesis_row = await self._session.get(Thesis, position.thesis_id)
-            if thesis_row is not None:
-                thesis_status = str(thesis_row.status.value)
+            lookup = self._thesis_lookup or default_thesis_lookup()
+            thesis_status = await lookup.get_status(self._session, position.thesis_id)
 
         pnl = PositionPnl(
             ticker=position.ticker,
