@@ -474,7 +474,8 @@ class PositionEdit(Base):
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     user_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
     ticker: Mapped[str] = mapped_column(String(10), nullable=False)
-    position_id: Mapped[int] = mapped_column(ForeignKey("positions.id"), nullable=False)
+    # D-06: indexed FK (migration 0013) — position history lookups and deletes.
+    position_id: Mapped[int] = mapped_column(ForeignKey("positions.id"), nullable=False, index=True)
 
     old_qty: Mapped[float] = mapped_column(Float, nullable=False)
     new_qty: Mapped[float] = mapped_column(Float, nullable=False)

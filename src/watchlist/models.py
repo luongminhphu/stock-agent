@@ -25,7 +25,7 @@ from sqlalchemy import (
     Enum as SAEnum,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
-from sqlalchemy.sql import func
+from sqlalchemy.sql import func, text
 
 from src.platform.db import Base
 
@@ -127,6 +127,16 @@ class Alert(Base):
         # Covers the most common read pattern:
         # WHERE user_id = ? AND status = 'TRIGGERED' ORDER BY triggered_at DESC
         Index("ix_alerts_user_status_triggered", "user_id", "status", "triggered_at"),
+        # D-33: at most one open alert per (user, dedup_key) — closes the
+        # check-then-insert race in ReviewOutcomeReactor (migration 0013).
+        Index(
+            "uq_alerts_user_dedup_key_open",
+            "user_id",
+            "dedup_key",
+            unique=True,
+            postgresql_where=text("status IN ('active', 'triggered')"),
+            sqlite_where=text("status IN ('active', 'triggered')"),
+        ),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
@@ -249,8 +259,13 @@ class Reminder(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     user_id: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
+    # D-06: one reminder per watchlist item (the ORM maps it 1:1); unique index in 0013.
     watchlist_item_id: Mapped[int] = mapped_column(
-        Integer, ForeignKey("watchlist_items.id", ondelete="CASCADE"), nullable=False
+        Integer,
+        ForeignKey("watchlist_items.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+        unique=True,
     )
     frequency: Mapped[ReminderFrequency] = mapped_column(
         SAEnum(
