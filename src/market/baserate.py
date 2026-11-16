@@ -23,6 +23,7 @@ Kỷ luật thống kê (đọc trước khi sửa):
 from __future__ import annotations
 
 import math
+from collections import OrderedDict
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import date
@@ -770,9 +771,7 @@ class BaseRateService:
         if cached is not None:
             return cached
         rep = analyze(t, bars, funds, market_bars=market)
-        if len(_REPORT_CACHE) >= _REPORT_CACHE_MAX:
-            _REPORT_CACHE.clear()
-        _REPORT_CACHE[key] = rep
+        _REPORT_CACHE.put(key, rep)
         return rep
 
     async def track_record(self, ticker: str) -> TrackRecord:
@@ -787,9 +786,7 @@ class BaseRateService:
         if cached is not None:
             return cached
         rec = await asyncio.to_thread(track_record, t, bars, funds, market_bars=market)
-        if len(_TRACK_CACHE) >= _REPORT_CACHE_MAX:
-            _TRACK_CACHE.clear()
-        _TRACK_CACHE[key] = rec
+        _TRACK_CACHE.put(key, rec)
         return rec
 
     async def _load(
@@ -847,9 +844,38 @@ class BaseRateService:
 MARKET_SYMBOL = "VNINDEX"
 MARKET_INDEXES = frozenset({"VNINDEX", "VN30", "HNXINDEX", "UPCOMINDEX", "VN30F1M"})
 
-_REPORT_CACHE: dict[tuple[object, ...], BaseRateReport] = {}
-_TRACK_CACHE: dict[tuple[object, ...], TrackRecord] = {}
+
+class _LRUCache[V]:
+    """Bounded in-process LRU (D-30): evicts the least recently used entry instead of
+    clearing the whole cache when full. Values are immutable results; not thread-safe
+    (used from the event loop only)."""
+
+    def __init__(self, maxsize: int) -> None:
+        self._max = maxsize
+        self._data: OrderedDict[tuple[object, ...], V] = OrderedDict()
+
+    def get(self, key: tuple[object, ...]) -> V | None:
+        value = self._data.get(key)
+        if value is not None:
+            self._data.move_to_end(key)
+        return value
+
+    def put(self, key: tuple[object, ...], value: V) -> None:
+        self._data[key] = value
+        self._data.move_to_end(key)
+        while len(self._data) > self._max:
+            self._data.popitem(last=False)
+
+    def clear(self) -> None:
+        self._data.clear()
+
+    def __len__(self) -> int:
+        return len(self._data)
+
+
 _REPORT_CACHE_MAX = 500
+_REPORT_CACHE: _LRUCache[BaseRateReport] = _LRUCache(_REPORT_CACHE_MAX)
+_TRACK_CACHE: _LRUCache[TrackRecord] = _LRUCache(_REPORT_CACHE_MAX)
 
 
 def _session_closed(ticker: str) -> bool:
