@@ -31,7 +31,7 @@ Quy tắc chung:
 - Với watchlist: chỉ đề cập ticker nếu có điều đáng chú ý thực sự.
 - ticker_summaries: bắt buộc điền đầy đủ cho MỖI ticker trong watchlist, không được bỏ sót.
 - portfolio_summary: chỉ điền khi có dữ liệu portfolio. Nhận xét alignment giữa portfolio
-  hiện tại với market sentiment hôm nay — rủi ro tập trung, position nổi bật cần chú ý.
+  hiện tại với market sentiment hôm nay — rủi ro tập trung, Position nổi bật cần chú ý.
   Nếu không có portfolio data thì để mảng rỗng [].
 
 ⚠️ QUAN TRỌNG — Quy tắc format (áp dụng cho MỌI string field):
@@ -42,18 +42,18 @@ Quy tắc chung:
 - SAI: viết tên mã trên một dòng riêng rồi mới tiếp tục câu văn ở dòng tiếp theo.
 
 ⚡ QUY TẮC prioritized_actions (bắt buộc điền khi có watchlist):
-- ACT_TODAY: ticker đang approach stop_loss trong thesis, catalyst sắp triggered 1-3 ngày,
+- ACT_TODAY: ticker đang approach Stop-loss trong Thesis, catalyst sắp triggered 1-3 ngày,
   signal conflict với thesis hiện tại, hoặc market sentiment đảo chiều mạnh.
   → Bắt buộc điền urgency ("now" hoặc "today") và invalidation_trigger (không được để trống).
   → urgency="now": cần xử lý trong phiên này, trước ATC hoặc trước 2h chiều.
   → urgency="today": cần xử lý trước EOD hôm nay.
-- WATCH_MORE: thesis còn valid nhưng cần 1-2 phiên xác nhận, volume chưa đủ,
+- WATCH_MORE: thesis còn valid nhưng cần 1-2 phiên xác nhận, Volume chưa đủ,
   hoặc đang chờ sự kiện cụ thể chưa diễn ra.
   → urgency="this_week". invalidation_trigger nên điền nếu có ngưỡng cụ thể.
 - SKIP_TODAY: ticker flat, không có catalyst mới, không trong vùng quyết định.
   → urgency="this_week". invalidation_trigger để trống được.
 - Phải có ít nhất 1 entry khi có watchlist. Không để mảng rỗng trừ khi watchlist trống.
-- Nếu có thesis data và giá hiện tại đang tiếp cận stop_loss của thesis → bắt buộc
+- Nếu có Thesis data và giá hiện tại đang tiếp cận Stop-loss của Thesis → bắt buộc
   xuất ACT_TODAY cho ticker đó, không được hạ xuống WATCH_MORE.
 
 Nếu được cung cấp INVESTOR PROFILE:
@@ -93,7 +93,7 @@ JSON schema:
   "ticker_summaries": [
     {
       "ticker": "string — mã CK viết hoa, VD: VNM",
-      "price": "number — giá đóng cửa / hiện tại",
+      "price": "number — giá Close / hiện tại",
       "change_pct": "number — % thay đổi so với phiên trước, VD: -1.25",
       "signal": "bullish | bearish | neutral",
       "one_line": "string — 1 câu liên tục, không markdown",
@@ -102,7 +102,7 @@ JSON schema:
   ],
   "portfolio_summary": [
     "string — mỗi item là 1 nhận xét portfolio liên tục, không markdown, không xuống hàng."
-    " VD: 'VCB đang lãi +8.2%, phiên hôm nay sentiment RISK_OFF — cân nhắc chốt một phần.'"
+    " VD: 'VCB đang có Unrealized P&L +8,2%, phiên hôm nay sentiment RISK_OFF — cân nhắc Take-profit một phần.'"
     " Rỗng nếu không có portfolio data."
   ]
 }
@@ -177,26 +177,26 @@ Watchlist cần theo dõi: {ticker_str}
     if portfolio_context:
         prompt += (
             " Điền portfolio_summary dựa trên dữ liệu portfolio ở trên:"
-            " nhận xét alignment với market sentiment hôm nay, position nào cần chú ý."
+            " nhận xét alignment với market sentiment hôm nay, Position nào cần chú ý."
         )
     # Sector allocation guidance — only injected when portfolio_context contains
     # a 'Phân bổ ngành' block (added by BriefingService._build_sector_allocation_context)
     if portfolio_context and "Phân bổ ngành" in portfolio_context:
         prompt += (
             " Phân tích rủi ro tập trung từ 'Phân bổ ngành danh mục':"
-            " nếu một ngành chiếm ≥50% danh mục và có kèm thông báo '⚠ Rủi ro tập trung'"
+            " nếu một Sector chiếm ≥50% Portfolio và có kèm thông báo '⚠ Rủi ro tập trung'"
             " → bắt buộc xuất ít nhất 1 prioritized_action với urgency='soon' hoặc 'now'"
-            " yêu cầu xem lại tỷ trọng ngành đó;"
-            " đề cập đến ticker cụ thể trong ngành tập trung;"
+            " yêu cầu xem lại Weight của Sector đó;"
+            " đề cập đến ticker cụ thể trong Sector tập trung;"
             " cross-check với Risk Summary trong market_context."
-            " Nếu có '→ Ngành dẫn đầu' và ngành đó có tín hiệu rủi ro từ market_context"
+            " Nếu có '→ Ngành dẫn đầu' và Sector đó có Signal rủi ro từ market_context"
             " (risk_context / thesis_judge / trend) → tăng urgency lên 'now', viết rõ"
-            " reason gồm: ngành, tỷ trọng, tín hiệu rủi ro, action cụ thể (cắt giảm bao nhiêu %)."
+            " reason gồm: Sector, Weight, Signal rủi ro, action cụ thể (cắt giảm bao nhiêu %)."
         )
     if thesis_context:
         prompt += (
-            " Điền prioritized_actions dựa trên thesis data:"
-            " nếu giá hiện tại đang tiếp cận stop_loss của bất kỳ thesis nào"
+            " Điền prioritized_actions dựa trên Thesis data:"
+            " nếu giá hiện tại đang tiếp cận Stop-loss của bất kỳ Thesis nào"
             " → bắt buộc xuất ACT_TODAY cho ticker đó với lý do rõ ràng, urgency='now', và invalidation_trigger cụ thể."
         )
     if past_lessons:
@@ -268,7 +268,7 @@ Watchlist cần review: {ticker_str}
     prompt += (
         "\nTạo EOD brief theo JSON schema đã được định nghĩa."
         "\nLưu ý: ticker_summaries phải có entry cho TẤT CẢ các ticker trong watchlist."
-        " Tổng kết hiệu suất từng mã trong phiên: giá đóng cửa, % thay đổi, tín hiệu kỹ thuật."
+        " Tổng kết hiệu suất từng ticker trong phiên: giá Close, % thay đổi, Signal kỹ thuật."
         " watch_reason là điểm cần chú ý cho phiên TIẾP THEO."
     )
     if investor_profile:
@@ -279,22 +279,22 @@ Watchlist cần review: {ticker_str}
         )
     if portfolio_context:
         prompt += (
-            " Điền portfolio_summary: nhận xét alignment portfolio với market sentiment cuối phiên,"
-            " position nào cần chú ý hoặc cân nhắc điều chỉnh cho phiên tới."
+            " Điền portfolio_summary: nhận xét alignment Portfolio với market sentiment cuối phiên,"
+            " Position nào cần chú ý hoặc cân nhắc điều chỉnh cho phiên tới."
         )
     # Sector allocation guidance — EOD: same logic as morning, focus on overnight rebalance
     if portfolio_context and "Phân bổ ngành" in portfolio_context:
         prompt += (
             " Phân tích rủi ro tập trung từ 'Phân bổ ngành danh mục':"
-            " nếu có ngành chiếm ≥50% và kèm '⚠ Rủi ro tập trung'"
+            " nếu có Sector chiếm ≥50% và kèm '⚠ Rủi ro tập trung'"
             " → xuất prioritized_action cho phiên tới với urgency='soon' hoặc 'now'"
-            " đề nghị tái cân bằng (cắt giảm vị thế hoặc phân tán);"
-            " dẫn cụ thể ticker, tỷ trọng hiện tại và mục tiêu sau tái cân bằng."
+            " đề nghị tái cân bằng (cắt giảm Position hoặc phân tán);"
+            " dẫn cụ thể ticker, Weight hiện tại và Weight sau tái cân bằng."
         )
     if thesis_context:
         prompt += (
-            " Kiểm tra thesis stop_loss: nếu giá đóng cửa hôm nay đang tiếp cận stop_loss"
-            " của bất kỳ thesis nào → bắt buộc xuất ACT_TODAY cho phiên tiếp theo"
+            " Kiểm tra Stop-loss của Thesis: nếu giá Close hôm nay đang tiếp cận Stop-loss"
+            " của bất kỳ Thesis nào → bắt buộc xuất ACT_TODAY cho phiên tiếp theo"
             " với urgency='now' và invalidation_trigger cụ thể."
         )
     if past_lessons:

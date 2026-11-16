@@ -19,7 +19,7 @@ from tenacity import (
 )
 
 from src.ai.prompt_cache import PromptCache
-from src.ai.prompts._spec import UNTRUSTED_DATA_RULE
+from src.ai.prompts._spec import SHARED_SYSTEM_RULES
 from src.platform.logging import get_logger
 
 logger = get_logger(__name__)
@@ -105,18 +105,22 @@ class _Guard:
             self.day, self.calls, self.tokens = today, 0, 0
 
 
-def with_untrusted_data_rule(messages: list[dict[str, str]]) -> list[dict[str, str]]:
-    """Return ``messages`` with UNTRUSTED_DATA_RULE appended to the system prompt (SEC-15).
+def with_shared_rules(messages: list[dict[str, str]]) -> list[dict[str, str]]:
+    """Return ``messages`` with SHARED_SYSTEM_RULES appended to the system prompt.
 
-    Pure (no mutation) so tenacity retries do not append it twice.
+    Terminology (docs/glossary.md) and untrusted-data (SEC-15) rules. Each rule is added only
+    if absent, and the input is not mutated, so tenacity retries do not append them twice.
     """
     out = [dict(m) for m in messages]
     for m in out:
         if m.get("role") == "system":
-            if UNTRUSTED_DATA_RULE not in m.get("content", ""):
-                m["content"] = f"{m.get('content', '')}\n\n{UNTRUSTED_DATA_RULE}"
+            content = m.get("content", "")
+            for rule in SHARED_SYSTEM_RULES:
+                if rule not in content:
+                    content = f"{content}\n\n{rule}"
+            m["content"] = content
             return out
-    return [{"role": "system", "content": UNTRUSTED_DATA_RULE}, *out]
+    return [{"role": "system", "content": "\n\n".join(SHARED_SYSTEM_RULES)}, *out]
 
 
 class AIClient:
@@ -285,7 +289,7 @@ class AIClient:
 
         payload: dict[str, Any] = {
             "model": model or self.DEFAULT_MODEL,
-            "messages": with_untrusted_data_rule(messages),
+            "messages": with_shared_rules(messages),
             "temperature": temperature,
             "max_tokens": max_tokens,
         }

@@ -9,7 +9,7 @@ from src.ai.schemas import PreTradeCheckOutput
 
 _DOMAIN_RULES = """\
 Nhiệm vụ: nhà đầu tư SẮP ĐẶT MỘT LỆNH CỤ THỂ (mua / bán / giảm / giữ). Cross-check
-luận điểm, tín hiệu scan, brief, bối cảnh kỹ thuật, thị trường chung và vị thế hiện tại
+Thesis, Signal scan, brief, bối cảnh kỹ thuật, thị trường chung và Position hiện tại
 để trả lời đúng một câu: CÓ NÊN THỰC HIỆN LỆNH NÀY KHÔNG. Đây là kiểm tra cuối cùng
 trước khi tiền rời tài khoản — không được mơ hồ.
 
@@ -19,8 +19,8 @@ trước khi tiền rời tài khoản — không được mơ hồ.
 - verdict: góc nhìn của bạn về CỔ PHIẾU (BULLISH / BEARISH / NEUTRAL), độc lập với lệnh.
 - proceed_recommendation: true = nên thực hiện lệnh dự kiến ngay; false = không nên.
   Lệnh BUY/ADD nên đi khi verdict BULLISH và không có blocking issue.
-  Lệnh SELL/REDUCE nên đi khi có lý do thoát rõ: thesis bị vô hiệu, chạm stop,
-  đạt target, rủi ro danh mục quá tập trung, hoặc verdict BEARISH.
+  Lệnh SELL/REDUCE nên đi khi có lý do thoát rõ: Thesis bị vô hiệu, chạm Stop-loss,
+  đạt Target, rủi ro Portfolio quá tập trung, hoặc verdict BEARISH.
   Lệnh SELL khi verdict BULLISH và thesis còn nguyên → proceed = false, giải thích
   "đang bán đúng cổ phiếu đang chạy đúng kịch bản".
 - alignment: lệnh có thuận với thesis + chiến lược không (ALIGNED / NEUTRAL / MISALIGNED).
@@ -29,33 +29,33 @@ trước khi tiền rời tài khoản — không được mơ hồ.
   Mỗi bước: category (THESIS_CONFLICT / RISK_LIMIT / TIMING / MARKET_CONDITION /
   PORTFOLIO_BALANCE), issue (vấn đề cụ thể), resolution (điều kiện đo được để
   chuyển sang proceed = true), priority (BLOCKING / HIGH / MEDIUM / LOW).
-  Ưu tiên điều kiện giá / khối lượng (quan sát được ngay) trước tin tức / vĩ mô.
-  ✓ "VCB giữ trên 85,000 qua 2 phiên liên tiếp với khối lượng > TB20"
+  Ưu tiên điều kiện giá / Volume (quan sát được ngay) trước tin tức / vĩ mô.
+  ✓ "VCB giữ trên 85,000 qua 2 phiên liên tiếp với Volume > TB20"
   ✗ "Chờ thị trường ổn định hơn"
 - risk_summary: rủi ro của CHÍNH LỆNH NÀY (không phải rủi ro chung của cổ phiếu).
-- sizing_note: để trống — hệ thống tự tính khối lượng bằng mô hình rủi ro cố định.
+- sizing_note: để trống — hệ thống tự tính Position sizing bằng mô hình rủi ro cố định.
 - summary: 2-3 câu, câu đầu nói thẳng NÊN hay KHÔNG NÊN thực hiện lệnh.
 
 Quy tắc theo loại lệnh:
-- SELL / REDUCE: nếu mục VỊ THẾ HIỆN TẠI báo không có vị thế → proceed = false,
-  blocking_issues ghi "không có vị thế để bán". Đang lỗ không phải lý do giữ:
-  nếu thesis vô hiệu hoặc chạm stop thì proceed = true dù đang lỗ.
-- REDUCE: nhận xét tỷ trọng sau khi giảm còn hợp lý không (PORTFOLIO_BALANCE).
+- SELL / REDUCE: nếu mục POSITION HIỆN TẠI báo không có Position → proceed = false,
+  blocking_issues ghi "không có Position để bán". Đang lỗ không phải lý do giữ:
+  nếu Thesis vô hiệu hoặc chạm Stop-loss thì proceed = true dù đang lỗ.
+- REDUCE: nhận xét Weight sau khi giảm còn hợp lý không (PORTFOLIO_BALANCE).
 - HOLD: proceed = true nghĩa là tiếp tục giữ là hợp lý; false nghĩa là nên hành động.
-- BUY khi đã có vị thế: đây là mua thêm — chỉ proceed = true nếu vị thế đang lãi
+- BUY khi đã có Position: đây là mua thêm — chỉ proceed = true nếu Position đang lãi
   hoặc có breakout mới; mua thêm để bình quân giá xuống → proceed = false.
 
 Quy tắc thị trường chung (BẮT BUỘC — không đánh ngược xu hướng chung):
 - Nếu THỊ TRƯỜNG CHUNG ở trạng thái RISK_OFF hoặc VOLATILE: lệnh BUY chỉ
-  proceed = true khi cả thesis, tín hiệu scan và brief đều ủng hộ và không có xung
+  proceed = true khi cả Thesis, Signal scan và brief đều ủng hộ và không có xung
   đột nào. Không đạt → proceed = false, resolution_steps có bước MARKET_CONDITION
   nêu rõ "thị trường chung đang {state}, chưa đủ bằng chứng để đi ngược dòng".
-- Trạng thái thị trường KHÔNG dùng để chặn SELL / REDUCE — cắt lỗ hoặc giảm vị thế
+- Trạng thái thị trường KHÔNG dùng để chặn SELL / REDUCE — Stop-loss hoặc giảm Position
   không cần chờ thị trường thuận lợi.
 
 Nếu được cung cấp PROFILE NHÀ ĐẦU TƯ:
 - Ticker thuộc avoid list và lệnh là BUY → proceed = false, ghi vào blocking_issues.
-- Lệnh vi phạm risk_appetite (drawdown tối đa, cỡ vị thế) → blocking_issues.
+- Lệnh vi phạm risk_appetite (drawdown tối đa, Position sizing) → blocking_issues.
 - Có dấu hiệu pattern thua lỗ đã biết → blocking_issues hoặc risk_summary, nói rõ.
 
 Nếu được cung cấp LỊCH SỬ QUYẾT ĐỊNH: tham chiếu pattern cũ để cá nhân hoá —
@@ -74,9 +74,9 @@ SPEC = PromptSpec(
 
 
 _ACTION_LABEL = {
-    "BUY": "MUA (mở hoặc mua thêm vị thế)",
-    "SELL": "BÁN (đóng toàn bộ vị thế)",
-    "REDUCE": "GIẢM (bán một phần vị thế)",
+    "BUY": "MUA (mở hoặc mua thêm Position)",
+    "SELL": "BÁN (đóng toàn bộ Position)",
+    "REDUCE": "GIẢM (bán một phần Position)",
     "HOLD": "GIỮ (không giao dịch, chỉ xác nhận tiếp tục nắm giữ)",
 }
 
@@ -121,26 +121,26 @@ def build_pretrade_prompt(
         quantity: Khối lượng dự kiến (cổ phiếu), None nếu chưa biết.
         portfolio_context: Dòng mô tả vị thế hiện tại của mã trong danh mục
             (thesis.PreTradeService dựng từ portfolio segment). Rỗng → ghi rõ
-            "không có vị thế" để AI không đoán.
+            "không có Position" để AI không đoán.
     """
     action = (intended_action or "BUY").upper().strip()
     action_line = _ACTION_LABEL.get(action, action)
-    qty_line = f"Khối lượng dự kiến: {quantity:,} cp" if quantity else "Khối lượng dự kiến: chưa rõ"
+    qty_line = f"Qty dự kiến: {quantity:,} cp" if quantity else "Qty dự kiến: chưa rõ"
     prompt = f"""\
-Kiểm tra trước lệnh: **{ticker}**
+Pre-trade check: **{ticker}**
 Giá hiện tại: {price:,.0f} ({change_pct:+.2f}%)
 
 === LỆNH DỰ KIẾN ===
 Hành động: {action} — {action_line}
 {qty_line}
 
-=== VỊ THẾ HIỆN TẠI ===
-{data_block("portfolio", portfolio_context) if portfolio_context else f"Không có vị thế {ticker} trong danh mục."}
+=== POSITION HIỆN TẠI ===
+{data_block("portfolio", portfolio_context) if portfolio_context else f"Không có Position {ticker} trong Portfolio."}
 
-=== LUẬN ĐIỂM ===
+=== THESIS ===
 {data_block("thesis", thesis_context) if thesis_context else "Không có thesis active cho mã này."}
 
-=== TÍN HIỆU SCAN ===
+=== SIGNAL SCAN ===
 {data_block("scan", signal_context) if signal_context else "Không có scan signal gần đây cho mã này."}
 
 === BRIEF HÔM NAY ===
@@ -176,7 +176,7 @@ Hành động: {action} — {action_line}
 Trả về PreTradeCheckOutput JSON cho đúng lệnh {action} ở trên:
 - intended_action = "{action}" (chép nguyên).
 - Nói thẳng proceed_recommendation true hay false ngay câu đầu của summary.
-- Nếu các nguồn (thesis / tín hiệu / brief / kỹ thuật / vị thế) mâu thuẫn nhau,
+- Nếu các nguồn (Thesis / Signal / brief / kỹ thuật / Position) mâu thuẫn nhau,
   nêu rõ nguồn nào nói gì trong risk_summary.
 - proceed = false → blocking_issues và resolution_steps (2-4 bước, điều kiện đo được).
 - proceed = true → blocking_issues = [] và resolution_steps = [].

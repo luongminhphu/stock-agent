@@ -73,7 +73,7 @@ class PortfolioRiskNarratorContext:
 # ---------------------------------------------------------------------------
 
 _SYSTEM_PROMPT = """\
-Bạn là Portfolio Risk Narrator — chuyên gia đọc dữ liệu danh mục và viết narrative risk có cấu trúc.
+Bạn là Portfolio Risk Narrator — chuyên gia đọc dữ liệu Portfolio và viết narrative risk có cấu trúc.
 
 Nhiệm vụ:
 1. Đọc dữ liệu portfolio đã được tính toán sẵn (rule-based).

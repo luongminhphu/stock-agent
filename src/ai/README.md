@@ -16,7 +16,7 @@ segments call agents; agents do NOT own domain rules.
 |---|---|
 | `client.py` | `AIClient`: timeout, retry on 429/5xx honouring `Retry-After` (no retry on timeout), circuit breaker, daily call/token budget per ICT day, `ai.call` log, optional cache (`cache_ttl`). Only `ai/agents/*` may import it (contract `domain-no-ai-client`). |
 | `agents/` | `BriefingAgent`, `PreTradeAgent`, `ThesisReviewAgent`, `ThesisSuggestAgent`, `ReplayAgent`, `PostMortemAgent`, `PlanExplainer`, `PortfolioRiskNarratorAgent`, `RRGRotationAgent` |
-| `prompts/` | Prompt packs; `_spec.py` holds `PromptSpec` and `data_block` / `data_inline`, which wrap untrusted text (notes, news, user input) in `<data>` blocks the model is told to treat as data (SEC-15) |
+| `prompts/` | Prompt packs; `_spec.py` holds `PromptSpec` and `data_block` / `data_inline`, which wrap untrusted text (notes, news, user input) in `<data>` blocks the model is told to treat as data (SEC-15), and `TERMINOLOGY_RULE` (English securities terms from `docs/glossary.md`, Vietnamese sentences). `AIClient` appends both (`SHARED_SYSTEM_RULES`) to every system prompt once |
 | `schemas/` | Structured output schemas |
 | `context_builder.py`, `context_ports.py` | Domain context for prompts (below) |
 | `memory/` | `MemoryService` (interaction log, latest snapshot view), `InvestorProfileService`, `LessonService`, `FeedbackLedger` (subscribes to `BriefFeedbackRecordedEvent`, `PretradeAdviceReconciledEvent`), consolidator |

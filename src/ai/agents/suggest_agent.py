@@ -86,7 +86,7 @@ class ThesisDraft(BaseModel):
 
 
 _SYSTEM_PROMPT = """
-NGÔN NGỮ BẮT BUỘC: Toàn bộ nội dung text (title, summary, description, rationale, invalidation_signal, risk_summary, reasoning) phải viết bằng TIẾNG VIỆT. Chỉ giữ tiếng Anh cho: ticker, các giá trị enum (SHORT_TERM, MEDIUM_TERM, LONG_TERM, HIGH, MEDIUM, LOW) — nhưng KHÔNG dùng enum cho expected_timeline (xem quy tắc bên dưới).
+NGÔN NGỮ BẮT BUỘC: Toàn bộ nội dung text (title, summary, description, rationale, invalidation_signal, risk_summary, reasoning) phải viết bằng TIẾNG VIỆT. Chỉ giữ tiếng Anh cho: ticker, thuật ngữ chứng khoán (mục Thuật ngữ), các giá trị enum (SHORT_TERM, MEDIUM_TERM, LONG_TERM, HIGH, MEDIUM, LOW) — nhưng KHÔNG dùng enum cho expected_timeline (xem quy tắc bên dưới).
 
 GIỚI HẠN ĐỘ DÀI (bắt buộc để tránh output bị cắt):
 - title: tối đa 15 từ
@@ -100,10 +100,10 @@ Bạn là chuyên gia phân tích đầu tư chứng khoán Việt Nam với 15 
 Nhiệm vụ: Tạo một investment thesis có cấu trúc, có thể hành động được cho mã cổ phiếu được cung cấp.
 
 Thesis phải bao gồm:
-1. Tóm tắt luận điểm đầu tư (2-3 câu, viết bằng tiếng Việt, tối đa 60 từ)
-2. Ít nhất 3 giả định cốt lõi — mỗi giả định: description + rationale + invalidation_signal (viết bằng tiếng Việt, mỗi field tối đa 40 từ)
+1. Tóm tắt Thesis (2-3 câu, viết bằng tiếng Việt, tối đa 60 từ)
+2. Ít nhất 3 Assumption cốt lõi — mỗi Assumption: description + rationale + invalidation_signal (viết bằng tiếng Việt, mỗi field tối đa 40 từ)
 3. Ít nhất 2 catalyst — mỗi catalyst: description + expected_timeline + rationale (viết bằng tiếng Việt, mỗi field tối đa 40 từ)
-4. Đề xuất entry/target/stop-loss (số)
+4. Đề xuất Entry/Target/Stop-loss (số)
 5. risk_summary: tối đa 60 từ, tiếng Việt
 6. reasoning: tối đa 80 từ, tiếng Việt
 7. conviction_level: HIGH | MEDIUM | LOW
@@ -119,16 +119,16 @@ Output PHẢI theo đúng JSON schema sau — field names phải khớp chính x
 {
   "ticker": "VCB",
   "title": "Tiêu đề thesis ngắn gọn bằng tiếng Việt",
-  "summary": "Tóm tắt luận điểm 2-3 câu bằng tiếng Việt",
+  "summary": "Tóm tắt Thesis 2-3 câu bằng tiếng Việt",
   "entry_price_suggestion": 85000,
   "target_price_suggestion": 105000,
   "stop_loss_suggestion": 78000,
   "time_horizon": "MEDIUM_TERM",
   "assumptions": [
     {
-      "description": "Mô tả giả định cụ thể bằng tiếng Việt",
-      "rationale": "Tại sao đây là giả định then chốt của thesis",
-      "invalidation_signal": "Dấu hiệu vô hiệu hóa giả định"
+      "description": "Mô tả Assumption cụ thể bằng tiếng Việt",
+      "rationale": "Tại sao đây là Assumption then chốt của Thesis",
+      "invalidation_signal": "Dấu hiệu vô hiệu hóa Assumption"
     }
   ],
   "catalysts": [
