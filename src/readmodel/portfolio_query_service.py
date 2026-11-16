@@ -20,6 +20,9 @@ from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.platform.logging import get_logger
+from src.portfolio.eod_snapshot_service import EodSnapshotService
+from src.readmodel.enrichment import build_price_map, end_read_transaction
+from src.readmodel.lookups import open_positions
 from src.thesis.scoring_service import score_tier
 
 logger = get_logger(__name__)
@@ -99,6 +102,38 @@ def build_trades_payload(
         "errors": {},
         "source": "positions_live" + ("+realtime" if market_open and price_map else ""),
     }
+
+
+class PortfolioTradesQuery:
+    """Trades view projection: live positions x latest snapshot close x live quotes.
+
+    Moved from ``api/routes/readmodel.py`` (audit A-06). Rules:
+      1. qty / avg_cost / thesis_id come from open positions (live, committed); qty > 0 only.
+      2. Price: QuoteService (realtime when the market is open, last known otherwise),
+         falling back to the latest snapshot close per ticker.
+      3. Snapshots are only a close-price fallback, never the qty/avg_cost source.
+    ``quote_service`` is injected by the adapter (readmodel does not use the locator).
+    """
+
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def get(self, user_id: str, quote_service: Any) -> dict[str, Any]:
+        live_positions = [p for p in await open_positions(self._session, user_id) if p.qty > 0]
+        if not live_positions:
+            return build_trades_payload([], {}, {}, market_open=False)
+
+        eod_svc = EodSnapshotService(session=self._session, quote_service=quote_service)
+        snapshots = await eod_svc.get_latest_snapshots(user_id)
+        snap_close: dict[str, tuple[float, str]] = {
+            s.ticker: (s.close_price, str(s.snapshot_date)) for s in snapshots
+        }
+
+        # One bulk quote call; tickers missing from the batch fall back to snapshot close.
+        market_open = quote_service.is_market_open()
+        await end_read_transaction(self._session)  # D-22: no idle-in-transaction over quotes
+        price_map = await build_price_map([pos.ticker for pos in live_positions], quote_service)
+        return build_trades_payload(live_positions, snap_close, price_map, market_open)
 
 
 class PortfolioQueryService:
