@@ -6,7 +6,7 @@ from datetime import datetime
 
 import httpx
 
-from src.market.adapters.vci import VCIAdapter, _parse_item
+from src.market.adapters.vci import VCIAdapter, _parse_item, _parse_price_board
 
 
 def _vci_item(
@@ -116,3 +116,16 @@ async def test_fetch_bulk_quotes_returns_multiple() -> None:
     assert len(quotes) == 2
     tickers = {q.ticker for q in quotes}
     assert tickers == {"HPG", "VNM"}
+
+
+def test_parse_price_board_skips_unlisted_rows_and_keeps_the_rest() -> None:
+    """Live VCI board: indices come back as ``listingInfo: {symbol, type: INDEX}`` with no
+    refPrice, unknown symbols as ``listingInfo: null``. Both must be skipped without
+    discarding the valid rows in the same response (the market strip was empty before)."""
+    rows = [
+        {"listingInfo": {"symbol": "VNINDEX", "type": "INDEX"}, "matchPrice": {"matchPrice": 0}},
+        {"listingInfo": None, "matchPrice": {"symbol": "", "matchPrice": 0}},
+        _vci_item("FPT", price=50_300, change=200, change_pct=0.4),
+    ]
+    quotes = _parse_price_board(rows)
+    assert [q.ticker for q in quotes] == ["FPT"]
