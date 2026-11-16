@@ -33,6 +33,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -46,6 +47,7 @@ _CORE_REJECTED = {"rejected", "incorrect"}
 
 # Ngưỡng kết luận — cần đủ mẫu mới dám nói "bên nào đúng hơn".
 MIN_EVALUATED_FOR_VERDICT = 5
+_ICT = ZoneInfo("Asia/Ho_Chi_Minh")
 EDGE_GAP = 0.10  # chênh hit-rate ≥ 10 điểm % mới coi là có edge
 LOW_ADOPTION_RATE = 0.40  # follow_rate dưới mức này → AI chưa được tận dụng
 
@@ -270,6 +272,9 @@ class AccuracyProjection:
         for (ts,) in (await self._session.execute(stmt)).all():
             if ts is None:
                 continue
-            day = ts.date().isoformat()
+            # D-18 (owner-approved): bucket by the Vietnamese trading day, not UTC — an action
+            # at 01:30 ICT belongs to that ICT day. SQLite returns naive UTC datetimes.
+            aware = ts if ts.tzinfo else ts.replace(tzinfo=UTC)
+            day = aware.astimezone(_ICT).date().isoformat()
             counts[day] = counts.get(day, 0) + 1
         return [{"date": d, "total": n} for d, n in sorted(counts.items())]

@@ -61,41 +61,40 @@ class BacktestingService:
         if not thesis_verdict:
             return []
 
-        snap_rows = (
+        # D-18: aggregate per thesis in SQL instead of loading every snapshot row.
+        pnl = ThesisSnapshot.pnl_pct
+        agg_rows = (
             await self._session.execute(
                 select(
                     ThesisSnapshot.thesis_id,
-                    ThesisSnapshot.pnl_pct,
+                    func.count().label("n"),
+                    func.sum(pnl).label("pnl_sum"),
+                    func.count().filter(pnl >= 0).label("n_up"),
+                    func.count().filter(pnl < 0).label("n_down"),
+                    func.count().filter(func.abs(pnl) < NEUTRAL_ACCURACY_THRESHOLD).label("n_flat"),
                 )
                 .join(Thesis, Thesis.id == ThesisSnapshot.thesis_id)
-                .where(
-                    Thesis.user_id == user_id,
-                    ThesisSnapshot.pnl_pct.isnot(None),
-                )
+                .where(Thesis.user_id == user_id, pnl.isnot(None))
+                .group_by(ThesisSnapshot.thesis_id)
             )
         ).all()
 
         stats: dict[str, dict[str, Any]] = defaultdict(
             lambda: {"total": 0, "hits": 0, "pnl_sum": 0.0}
         )
-
-        for snap in snap_rows:
-            verdict = thesis_verdict.get(snap.thesis_id)
+        for row in agg_rows:
+            verdict = thesis_verdict.get(row.thesis_id)
             if verdict is None:
                 continue
-            pnl = snap.pnl_pct
             bucket = stats[verdict]
-            bucket["total"] += 1
-            bucket["pnl_sum"] += pnl
-            if (
-                verdict in ("BULLISH", "WATCHLIST")
-                and pnl >= 0
-                or verdict == "BEARISH"
-                and pnl < 0
-                or verdict == "NEUTRAL"
-                and abs(pnl) < NEUTRAL_ACCURACY_THRESHOLD
-            ):
-                bucket["hits"] += 1
+            bucket["total"] += int(row.n)
+            bucket["pnl_sum"] += float(row.pnl_sum or 0.0)
+            if verdict in ("BULLISH", "WATCHLIST"):
+                bucket["hits"] += int(row.n_up)
+            elif verdict == "BEARISH":
+                bucket["hits"] += int(row.n_down)
+            elif verdict == "NEUTRAL":
+                bucket["hits"] += int(row.n_flat)
 
         result = []
         for verdict in sorted(stats.keys()):

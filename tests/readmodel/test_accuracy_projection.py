@@ -186,3 +186,17 @@ async def test_get_includes_summary() -> None:
     async with AsyncSessionLocal() as s:
         out = await AccuracyProjection(s).get("nobody-2", days=7)
     assert out["summary"]["verdict"] == "empty"
+
+
+@pytest.mark.anyio
+async def test_trend_buckets_by_vietnam_day() -> None:
+    """D-18: 2026-11-15 18:30 UTC is 2026-11-16 01:30 ICT → counted on 2026-11-16."""
+    async with AsyncSessionLocal() as s:
+        for ts in (
+            datetime(2026, 11, 15, 16, 0, tzinfo=UTC),  # 23:00 ICT, 15th
+            datetime(2026, 11, 15, 18, 30, tzinfo=UTC),  # 01:30 ICT, 16th
+        ):
+            s.add(UserBehaviorLog(user_id="u-d18t", signal="bought", source="test", created_at=ts))
+        await s.commit()
+        trend = await AccuracyProjection(s)._trend("u-d18t", datetime(2026, 11, 1, tzinfo=UTC))
+    assert trend == [{"date": "2026-11-15", "total": 1}, {"date": "2026-11-16", "total": 1}]
