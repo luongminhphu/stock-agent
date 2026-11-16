@@ -54,7 +54,9 @@ function rangeCell(r, domain) {
 function actCell(r) {
   const light = r.plan ? (r.plan.light ?? 'unchecked') : null;
   return html`<span class="act">${leanChip(r.evidence.suggestion)}${r.held || r.plan ? planChip(light) : ''}${
-    r.drawdown_flag === 'sau_hon_tien_le' ? html`<span class="chip chip--warn">Lỗ sâu hơn mức sụt thường gặp</span>` : ''}</span>`;
+    r.drawdown_flag === 'sau_hon_tien_le' ? html`<span class="chip chip--warn">Lỗ sâu hơn mức sụt thường gặp</span>` : ''}</span>${
+    r.watched ? html`<span class="row-actions"><button type="button" class="btn btn--quiet" data-watch-note="${r.ticker}" aria-label="Ghi chú theo dõi ${r.ticker}">Ghi chú</button>
+      <button type="button" class="btn btn--quiet" data-watch-remove="${r.ticker}" aria-label="Bỏ theo dõi ${r.ticker}">Bỏ theo dõi</button></span>` : ''}`;
 }
 
 export function boardTable(id, caption, rows, domain) {
@@ -108,6 +110,7 @@ export function boardView({ data, meta }, filter) {
       ${FILTERS.map((f) => html`<button type="button" class="btn" data-filter="${f.key}" aria-pressed="${String(f.key === filter)}">${f.label} · ${count(f.key)}</button>`)}
       <span class="legend" aria-hidden="true"><span><i class="w"></i>1 đợt có lãi</span><span><i class="l"></i>1 đợt lỗ</span></span>
       <button type="button" class="btn" data-watch-add>Thêm mã theo dõi</button>
+      <button type="button" class="btn" data-watch-scan>Quét theo dõi</button>
     </div>
     ${held.length ? html`<section class="board-group" aria-labelledby="g-held"><h2 id="g-held">Đang nắm <span>${held.length} mã</span></h2>
       ${boardTable('held', 'Các mã đang nắm', held, domain)}</section>` : ''}

@@ -6,6 +6,7 @@ import { createStore } from '../../core/store.js';
 import { renderState } from '../../components/state-view.js';
 import { boardView, FILTERS } from './view.js';
 import { openWatchDialog } from './watch-dialog.js';
+import { openNoteDialog, openUnwatchDialog, runScan } from './watch-manage.js';
 
 const VALID = new Set(FILTERS.map((f) => f.key));
 
@@ -43,6 +44,26 @@ export function mount(el) {
       openWatchDialog({ existing, onSaved: () => store.load() });
       return;
     }
+    const rows = store.state.data?.data?.rows ?? [];
+    // Reload, then put focus back on the same control (the old one was re-rendered away).
+    const reloadFocus = (sel) => async () => {
+      await store.load();
+      (body.querySelector(sel) ?? el.querySelector('.page-title'))?.focus();
+    };
+    const note = e.target.closest('[data-watch-note]');
+    if (note) {
+      const t = note.dataset.watchNote;
+      openNoteDialog({ ticker: t, onSaved: reloadFocus(`[data-watch-note="${t}"]`) });
+      return;
+    }
+    const rm = e.target.closest('[data-watch-remove]');
+    if (rm) {
+      const t = rm.dataset.watchRemove;
+      openUnwatchDialog({ ticker: t, held: rows.some((r) => r.ticker === t && r.held), onSaved: reloadFocus('[data-watch-add]') });
+      return;
+    }
+    const scan = e.target.closest('[data-watch-scan]');
+    if (scan) { runScan(scan, { onDone: reloadFocus('[data-watch-scan]') }); return; }
     const b = e.target.closest('[data-filter]');
     if (!b) return;
     filter = b.dataset.filter;

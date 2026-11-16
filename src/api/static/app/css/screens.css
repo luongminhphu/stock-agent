@@ -22,6 +22,7 @@
   .board .ev { display: inline-flex; align-items: center; gap: var(--s3); }
   .board .range { margin-bottom: var(--s1); }
   .board .act { display: flex; flex-wrap: wrap; gap: var(--s1); }
+  .row-actions { display: flex; flex-wrap: wrap; gap: var(--s1); margin-top: var(--s2); }
   .notice { padding: var(--s2) var(--s3); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--text-muted); font-size: var(--fs-sm); margin-bottom: var(--s3); }
   .footnote { margin-top: var(--s5); font-size: var(--fs-xs); color: var(--text-muted); max-width: 80ch; }
 
@@ -72,7 +73,7 @@
   .todo li { padding: var(--s3) 0; border-top: 1px solid var(--rule); display: grid; gap: var(--s1); font-size: var(--fs-sm); }
   .todo li:first-child { border-top: 0; padding-top: 0; }
   .todo li > div { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
-  .today .tk, .journal .tk { font-weight: 700; color: var(--text); text-decoration: none; display: inline-flex; align-items: center; min-height: 32px; }
+  .today .tk, .journal .tk, .modal .tk { font-weight: 700; color: var(--text); text-decoration: none; display: inline-flex; align-items: center; min-height: 32px; }
 
   /* market — "Thị trường": diverging heatmap (--down → neutral → --up), text always present */
   .heat-group + .heat-group { margin-top: var(--s4); }
