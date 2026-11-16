@@ -23,9 +23,9 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Any, Protocol, runtime_checkable
 
 from sqlalchemy import delete, select
-from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.platform.db import upsert_in_session
 from src.platform.logging import get_logger
 from src.portfolio.models import Position, PositionDailySnapshot
 from src.portfolio.repository import PortfolioRepository
@@ -105,38 +105,35 @@ class EodSnapshotService:
             logger.info("eod_snapshot.no_open_positions", user_id=user_id, date=str(snap_date))
             return result
 
-        for pos in positions:
+        # D-31: one bulk quote call + one batched upsert instead of quote + upsert per
+        # position. Per-ticker fallback keeps the old skip-and-continue semantics.
+        close_prices = await self._fetch_close_prices(positions, result)
+        to_write = [
+            (pos, close_prices[pos.ticker]) for pos in positions if pos.ticker in close_prices
+        ]
+        if to_write:
             try:
-                close_price = await self._fetch_close_price(pos)
-            except Exception as exc:
-                err_msg = str(exc)
-                logger.warning(
-                    "eod_snapshot.price_fetch_failed",
-                    ticker=pos.ticker,
-                    error=err_msg,
-                )
-                result.errors[pos.ticker] = err_msg
-                result.skipped += 1
-                continue
-
-            try:
-                await self._upsert_snapshot(pos, close_price, snap_date)
-                result.written += 1
-                logger.debug(
-                    "eod_snapshot.written",
-                    ticker=pos.ticker,
-                    close_price=close_price,
-                    date=str(snap_date),
-                )
+                # SAVEPOINT: a failed batch must not abort the transaction (PostgreSQL).
+                async with self._session.begin_nested():
+                    await self._upsert_snapshots(to_write, snap_date)
+                result.written += len(to_write)
+                for pos, close_price in to_write:
+                    logger.debug(
+                        "eod_snapshot.written",
+                        ticker=pos.ticker,
+                        close_price=close_price,
+                        date=str(snap_date),
+                    )
             except Exception as exc:
                 err_msg = str(exc)
                 logger.error(
                     "eod_snapshot.upsert_failed",
-                    ticker=pos.ticker,
+                    tickers=[pos.ticker for pos, _ in to_write],
                     error=err_msg,
                 )
-                result.errors[pos.ticker] = err_msg
-                result.skipped += 1
+                for pos, _ in to_write:
+                    result.errors[pos.ticker] = err_msg
+                    result.skipped += 1
 
         await self._session.commit()
         logger.info(
@@ -291,6 +288,46 @@ class EodSnapshotService:
         value = result.scalar_one_or_none()
         return float(value) if value is not None else None
 
+    async def _fetch_close_prices(
+        self, positions: list[Position], result: SnapshotResult
+    ) -> dict[str, float]:
+        """Closing price per position ticker, from one bulk quote call (D-31).
+
+        Tickers missing from the bulk answer (or every ticker, if the bulk call fails
+        or the quote service has no ``get_bulk_quotes``) fall back to the per-ticker
+        ``_fetch_close_price``. A ticker whose price cannot be fetched is recorded in
+        ``result.errors`` / ``result.skipped`` and left out of the returned map.
+        """
+        by_ticker: dict[str, Any] = {}
+        bulk = getattr(self._quote_service, "get_bulk_quotes", None)
+        if bulk is not None:
+            try:
+                quotes = await asyncio.wait_for(
+                    bulk(sorted({p.ticker.upper() for p in positions})),
+                    timeout=_QUOTE_TIMEOUT_SECS,
+                )
+                by_ticker = {str(q.ticker).upper(): q for q in quotes if q is not None}
+            except Exception as exc:
+                logger.debug("eod_snapshot.bulk_quote_failed", error=str(exc))
+
+        prices: dict[str, float] = {}
+        for pos in positions:
+            try:
+                quote = by_ticker.get(pos.ticker.upper())
+                prices[pos.ticker] = (
+                    _close_of(quote) if quote is not None else await self._fetch_close_price(pos)
+                )
+            except Exception as exc:
+                err_msg = str(exc)
+                logger.warning(
+                    "eod_snapshot.price_fetch_failed",
+                    ticker=pos.ticker,
+                    error=err_msg,
+                )
+                result.errors[pos.ticker] = err_msg
+                result.skipped += 1
+        return prices
+
     async def _fetch_close_price(self, position: Position) -> float:
         """Fetch closing price from QuoteService. Raises on failure/timeout.
 
@@ -301,10 +338,7 @@ class EodSnapshotService:
             self._quote_service.get_quote(position.ticker),
             timeout=_QUOTE_TIMEOUT_SECS,
         )
-        # Wave C1: close = giá ATC do capture_eod_close ghi; price chỉ là fallback
-        # (chưa chụp EOD / mã không khớp). Tránh ghi giá khớp 14:15 làm giá đóng cửa.
-        close = getattr(quote, "close", None)
-        return float(close if close is not None else quote.price)
+        return _close_of(quote)
 
     async def _upsert_snapshot(
         self,
@@ -313,42 +347,64 @@ class EodSnapshotService:
         snap_date: date,
     ) -> None:
         """Upsert one PositionDailySnapshot row — idempotent."""
-        cost_basis = position.avg_cost * position.qty
-        market_value = close_price * position.qty
-        unrealized_pnl = (close_price - position.avg_cost) * position.qty
-        unrealized_pct = (unrealized_pnl / cost_basis * 100) if cost_basis else 0.0
+        await self._upsert_snapshots([(position, close_price)], snap_date)
 
-        values = {
-            "user_id": position.user_id,
-            "ticker": position.ticker,
-            "snapshot_date": snap_date,
-            "qty": position.qty,
-            "avg_cost": position.avg_cost,
-            "close_price": close_price,
-            "cost_basis": cost_basis,
-            "market_value": market_value,
-            "unrealized_pnl": round(unrealized_pnl, 2),
-            "unrealized_pct": round(unrealized_pct, 4),
-            "thesis_id": position.thesis_id,
-            "created_at": datetime.now(UTC),
-        }
-
-        stmt = (
-            pg_insert(PositionDailySnapshot)
-            .values(**values)
-            .on_conflict_do_update(
-                constraint="uq_position_daily_snapshot",
-                set_={
-                    "qty": values["qty"],
-                    "avg_cost": values["avg_cost"],
-                    "close_price": values["close_price"],
-                    "cost_basis": values["cost_basis"],
-                    "market_value": values["market_value"],
-                    "unrealized_pnl": values["unrealized_pnl"],
-                    "unrealized_pct": values["unrealized_pct"],
-                    "thesis_id": values["thesis_id"],
-                    "created_at": values["created_at"],
-                },
-            )
+    async def _upsert_snapshots(
+        self,
+        rows: list[tuple[Position, float]],
+        snap_date: date,
+    ) -> None:
+        """Upsert PositionDailySnapshot rows in one INSERT … ON CONFLICT — idempotent."""
+        values_by_ticker: dict[str, dict[str, Any]] = {}
+        for position, close_price in rows:
+            # Later rows win for a repeated ticker, as sequential upserts did.
+            values_by_ticker[position.ticker] = _snapshot_values(position, close_price, snap_date)
+        await upsert_in_session(
+            self._session,
+            PositionDailySnapshot,
+            list(values_by_ticker.values()),
+            conflict_columns=["user_id", "ticker", "snapshot_date"],
+            update_columns=list(_SNAPSHOT_UPDATE_COLUMNS),
         )
-        await self._session.execute(stmt)
+
+
+def _close_of(quote: Any) -> float:
+    # Wave C1: close = giá ATC do capture_eod_close ghi; price chỉ là fallback
+    # (chưa chụp EOD / mã không khớp). Tránh ghi giá khớp 14:15 làm giá đóng cửa.
+    close = getattr(quote, "close", None)
+    return float(close if close is not None else quote.price)
+
+
+# Columns refreshed on conflict (uq_position_daily_snapshot = user_id, ticker, snapshot_date).
+_SNAPSHOT_UPDATE_COLUMNS = (
+    "qty",
+    "avg_cost",
+    "close_price",
+    "cost_basis",
+    "market_value",
+    "unrealized_pnl",
+    "unrealized_pct",
+    "thesis_id",
+    "created_at",
+)
+
+
+def _snapshot_values(position: Position, close_price: float, snap_date: date) -> dict[str, Any]:
+    cost_basis = position.avg_cost * position.qty
+    market_value = close_price * position.qty
+    unrealized_pnl = (close_price - position.avg_cost) * position.qty
+    unrealized_pct = (unrealized_pnl / cost_basis * 100) if cost_basis else 0.0
+    return {
+        "user_id": position.user_id,
+        "ticker": position.ticker,
+        "snapshot_date": snap_date,
+        "qty": position.qty,
+        "avg_cost": position.avg_cost,
+        "close_price": close_price,
+        "cost_basis": cost_basis,
+        "market_value": market_value,
+        "unrealized_pnl": round(unrealized_pnl, 2),
+        "unrealized_pct": round(unrealized_pct, 4),
+        "thesis_id": position.thesis_id,
+        "created_at": datetime.now(UTC),
+    }

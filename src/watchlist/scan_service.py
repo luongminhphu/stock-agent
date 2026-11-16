@@ -337,16 +337,16 @@ class ScanService:
 
         # ─ Wave 2: bulk-prefetch enrichment data before scan loop ────────────
 
-        # prior_risk_spike: check signal_events table for RISK_SPIKE in last 24h
-        prior_risk_map: dict[str, bool] = {}
-        for ticker in tickers:
-            try:
-                prior_risk_map[ticker] = await self._signal_event_repo.has_recent_signal(
-                    ticker, "RISK_SPIKE", hours=24, user_id=user_id
-                )
-            except Exception as exc:
-                logger.warning("scan.prior_risk_prefetch_failed", ticker=ticker, error=str(exc))
-                prior_risk_map[ticker] = False
+        # prior_risk_spike: check signal_events table for RISK_SPIKE in last 24h —
+        # one IN/GROUP BY query for all tickers (D-31), not one query per ticker.
+        try:
+            risky_tickers = await self._signal_event_repo.tickers_with_recent_signal(
+                tickers, "RISK_SPIKE", hours=24, user_id=user_id
+            )
+        except Exception as exc:
+            logger.warning("scan.prior_risk_prefetch_failed", tickers=tickers, error=str(exc))
+            risky_tickers = set()
+        prior_risk_map: dict[str, bool] = {t: t.upper() in risky_tickers for t in tickers}
 
         # thesis_direction: bulk query active thesis per ticker (optional)
         thesis_direction_map: dict[str, str] = {}
