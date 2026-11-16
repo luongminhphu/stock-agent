@@ -22,7 +22,6 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.platform.bootstrap import get_quote_service
 from src.readmodel.dashboard_service import DashboardService
 
 _OVERDUE_REVIEW_DAYS = 14  # mirror dashboard_service constant
@@ -59,7 +58,8 @@ async def build_today_loop_digest(
     """Gom 5 nguồn readmodel thành 1 digest cho GET /api/v1/today-loop.
 
     Không gọi AI, không mutate. Nguồn lỗi → ghi vào ``stale_sources`` và trả partial
-    (route luôn 200). ``quote_service`` None → lấy từ bootstrap khi enrich_prices.
+    (route luôn 200). ``quote_service`` is injected by the route (readmodel never reaches
+    the service locator); None → no live prices, reported as stale ``price_map``.
     """
     stale_sources: list[str] = []
     svc = DashboardService(session)
@@ -71,8 +71,9 @@ async def build_today_loop_digest(
                 theses_for_price = await svc.get_theses_list(user_id, status="active", limit=500)
                 tickers = list({t["ticker"] for t in theses_for_price if t.get("ticker")})
                 if tickers:
-                    quote_svc = quote_service or get_quote_service()
-                    quotes = await quote_svc.get_bulk_quotes(tickers)
+                    if quote_service is None:
+                        raise RuntimeError("quote_service not injected")
+                    quotes = await quote_service.get_bulk_quotes(tickers)
                     # Q5 / D-19: same price rule as the board and P&L (close once settled).
                 price_map = {q.ticker: q.settled_price for q in quotes if q.price}
         except Exception:

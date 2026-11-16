@@ -58,15 +58,3 @@ forbidden_modules =
     src.watchlist
     src.briefing
     src.ai
-
-[importlinter:contract:readmodel-read-only]
-name = readmodel chỉ đọc — không gọi AI, adapter thị trường hay service locator
-type = forbidden
-allow_indirect_imports = True
-source_modules =
-    src.readmodel
-forbidden_modules =
-    src.ai.agents
-    src.ai.client
-    src.market.adapters
-    src.platform.bootstrap

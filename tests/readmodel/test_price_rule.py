@@ -4,7 +4,7 @@ the session is settled, the last match price during the session (Quote.settled_p
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
@@ -37,8 +37,7 @@ async def test_enrichment_price_map_uses_settled_price(close, expected) -> None:
 
     svc = MagicMock()
     svc.get_bulk_quotes = AsyncMock(return_value=[_quote(25_000.0, close)])
-    with patch.object(enrichment, "get_quote_service", return_value=svc):
-        assert await enrichment.build_price_map(["HPG"]) == {"HPG": expected}
+    assert await enrichment.build_price_map(["HPG"], svc) == {"HPG": expected}
 
 
 @pytest.mark.anyio

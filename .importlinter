@@ -96,3 +96,17 @@ source_modules =
     src.core
 forbidden_modules =
     src.ai.client
+
+# Moved from .importlinter-strict when it reached 0 violations (readmodel gets the quote /
+# context services injected by the api route instead of the bootstrap service locator).
+[importlinter:contract:readmodel-read-only]
+name = readmodel chỉ đọc — không gọi AI, adapter thị trường hay service locator
+type = forbidden
+allow_indirect_imports = True
+source_modules =
+    src.readmodel
+forbidden_modules =
+    src.ai.agents
+    src.ai.client
+    src.market.adapters
+    src.platform.bootstrap

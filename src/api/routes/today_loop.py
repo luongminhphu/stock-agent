@@ -29,6 +29,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.api.deps import default_user_id, get_db
+from src.platform.bootstrap import get_quote_service
 from src.readmodel.today_loop_digest import build_today_loop_digest
 
 router = APIRouter(prefix="/today-loop", tags=["today-loop"])
@@ -76,6 +77,7 @@ async def get_today_loop(
         enrich_prices=enrich_prices,
         attention_limit=attention_limit,
         signal_limit=signal_limit,
+        quote_service=get_quote_service() if enrich_prices else None,
     )
 
 
@@ -104,4 +106,5 @@ async def get_today_loop_single_user(
         enrich_prices=enrich_prices,
         attention_limit=attention_limit,
         signal_limit=signal_limit,
+        quote_service=get_quote_service() if enrich_prices else None,
     )
