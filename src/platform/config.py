@@ -6,7 +6,7 @@ Single source of truth for all settings. All segments import from here.
 
 from __future__ import annotations
 
-from pydantic import SecretStr
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -47,7 +47,8 @@ class Settings(BaseSettings):
     # Perplexity AI
     perplexity_api_key: str = ""
 
-    # CORS (comma-separated origins)
+    # CORS (comma-separated origins). The API sends credentials (session cookie), so a
+    # wildcard origin is rejected at startup: list exact origins instead.
     cors_origins_raw: str = "http://localhost:3000,http://localhost:8080"
 
     # Feature flags
@@ -141,6 +142,17 @@ class Settings(BaseSettings):
         "IPO năm đầu, "
         "T+ dưới 10 ngàn đơn vị/phiên"
     )
+
+    @field_validator("cors_origins_raw")
+    @classmethod
+    def _reject_wildcard_origin(cls, v: str) -> str:
+        origins = [o.strip() for o in v.split(",") if o.strip()]
+        if any("*" in o for o in origins):
+            raise ValueError(
+                "CORS_ORIGINS_RAW must list exact origins; '*' is not allowed because "
+                "the API sends credentials (cookies)."
+            )
+        return v
 
     # ------------------------------------------------------------------
     # Derived properties

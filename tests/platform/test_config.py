@@ -1,6 +1,9 @@
 import os
 from unittest.mock import patch
 
+import pytest
+from pydantic import ValidationError
+
 from src.platform.config import Settings
 
 MINIMAL_ENV = {
@@ -43,3 +46,24 @@ def test_empty_env_falls_back_to_defaults() -> None:
         assert s.perplexity_api_key == ""
         assert s.database_url.startswith("sqlite+aiosqlite")
         assert s.is_development is True
+
+
+@pytest.mark.parametrize("raw", ["*", "http://localhost:3000, *", "https://*.example.com"])
+def test_cors_wildcard_origin_rejected(raw: str) -> None:
+    env = {**MINIMAL_ENV, "CORS_ORIGINS_RAW": raw}
+    with patch.dict(os.environ, env, clear=True), pytest.raises(ValidationError):
+        Settings(_env_file=None)
+
+
+def test_cors_exact_origins_accepted() -> None:
+    env = {**MINIMAL_ENV, "CORS_ORIGINS_RAW": "https://a.example, https://b.example"}
+    with patch.dict(os.environ, env, clear=True):
+        s = Settings(_env_file=None)
+        assert s.cors_origins == ["https://a.example", "https://b.example"]
+
+
+def test_cors_middleware_uses_explicit_lists() -> None:
+    from src.api.app import CORS_ALLOW_HEADERS, CORS_ALLOW_METHODS
+
+    assert "*" not in CORS_ALLOW_METHODS and "*" not in CORS_ALLOW_HEADERS
+    assert "X-API-Key" in CORS_ALLOW_HEADERS
