@@ -177,8 +177,12 @@ class Thesis(Base):
     reviews: Mapped[list[ThesisReview]] = relationship(
         back_populates="thesis", cascade="all, delete-orphan"
     )
+    # D-07 (owner approved): the decision journal outlives its thesis. Deleting a
+    # thesis sets decision_logs.thesis_id to NULL (FK ON DELETE SET NULL, migration
+    # 0011); no delete/delete-orphan cascade, and passive_deletes so the ORM does not
+    # load the journal just to delete it.
     decision_logs: Mapped[list[DecisionLog]] = relationship(
-        back_populates="thesis", cascade="all, delete-orphan"
+        back_populates="thesis", cascade="save-update, merge", passive_deletes=True
     )
 
     @property
@@ -271,6 +275,9 @@ class ThesisSnapshot(Base):
     # D-26: composite index for the real filter + order pattern (migration 0006).
     __table_args__ = (
         Index("ix_thesis_snapshots_thesis_snapshotted", "thesis_id", "snapshotted_at"),
+        # S-14: one daily price snapshot per thesis per ICT day (migration 0010).
+        # Review snapshots leave snapshot_date NULL and never conflict.
+        Index("uq_thesis_snapshots_thesis_date", "thesis_id", "snapshot_date", unique=True),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
@@ -281,6 +288,9 @@ class ThesisSnapshot(Base):
     snapshotted_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), index=True
     )
+    # S-14: ICT trading date of a daily *price* snapshot (thesis.snapshot job);
+    # NULL on review snapshots written by review_service.
+    snapshot_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     score: Mapped[float | None] = mapped_column(Float, nullable=True)
     verdict: Mapped[str | None] = mapped_column(String(32), nullable=True)
     confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
@@ -364,7 +374,7 @@ class DecisionLog(Base):
     # user has no thesis on yet (the most common /pretrade usage). Execution
     # decisions (BUY/SELL/...) always carry a real thesis_id.
     thesis_id: Mapped[int | None] = mapped_column(
-        ForeignKey("theses.id", ondelete="CASCADE"), index=True, nullable=True
+        ForeignKey("theses.id", ondelete="SET NULL"), index=True, nullable=True
     )
     user_id: Mapped[str] = mapped_column(String(64), index=True)
     ticker: Mapped[str] = mapped_column(String(20), index=True)
@@ -424,4 +434,4 @@ class DecisionLog(Base):
         DateTime(timezone=True), nullable=True
     )
 
-    thesis: Mapped[Thesis] = relationship(back_populates="decision_logs")
+    thesis: Mapped[Thesis | None] = relationship(back_populates="decision_logs")

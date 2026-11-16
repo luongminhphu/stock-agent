@@ -27,8 +27,8 @@ async def run_snapshot_job(quote_service: object, session_factory: Callable[[], 
                          (e.g. AsyncSessionLocal from src.platform.db).
 
     Returns:
-        Number of snapshots written. Returns 0 if there are no active tickers
-        or if the bulk price fetch fails.
+        Number of snapshots written (upserted). Returns 0 if there are no active
+        tickers; raises if the bulk price fetch fails.
 
     This function is the testable core of the snapshot workflow.
     It contains zero Discord SDK imports.
@@ -52,8 +52,10 @@ async def run_snapshot_job(quote_service: object, session_factory: Callable[[], 
             quotes = await quote_service.get_bulk_quotes(tickers)  # type: ignore[attr-defined]
             price_map: dict[str, float] = {q.ticker: q.price for q in quotes}
         except Exception as exc:
-            logger.error("thesis.snapshot_job.bulk_fetch_failed", error=str(exc))
-            return 0
+            # Re-raise so the job runner records the failure (ledger + monitor) and
+            # the day can be retried, instead of a silent "ok" with 0 rows (S-14).
+            logger.error("thesis.snapshot_job.bulk_fetch_failed", error_type=type(exc).__name__)
+            raise
 
         # 3. Delegate write to thesis segment
         written = await snapshot_svc.record_daily_snapshots(price_map)

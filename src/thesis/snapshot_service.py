@@ -6,7 +6,7 @@ Called by thesis.snapshot_job.run_snapshot_job after it fetches live prices.
 This service owns the full write concern:
   - Load active theses with entry_price set
   - Compute pnl_pct from price_map
-  - Create ThesisSnapshot rows
+  - Upsert one ThesisSnapshot per (thesis, ICT day) (S-14)
   - Commit the session
 
 Design rules:
@@ -20,11 +20,13 @@ Design rules:
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.platform.logging import get_logger
+from src.platform.scheduling import now_ict
 from src.thesis.models import Thesis, ThesisSnapshot, ThesisStatus
 
 logger = get_logger(__name__)
@@ -83,7 +85,8 @@ class ThesisSnapshotService:
             return 0
 
         now = datetime.now(UTC)
-        written = 0
+        day = now_ict().date()
+        values: list[dict[str, object]] = []
 
         for thesis in theses:
             price = price_map.get(thesis.ticker)
@@ -99,22 +102,47 @@ class ThesisSnapshotService:
             if thesis.entry_price and thesis.entry_price > 0:
                 pnl_pct = (price - thesis.entry_price) / thesis.entry_price * 100
 
-            snap = ThesisSnapshot(
-                thesis_id=thesis.id,
-                price_at_snapshot=price,
-                pnl_pct=pnl_pct,
-                score_at_snapshot=thesis.score,
-                snapshotted_at=now,
+            values.append(
+                {
+                    "thesis_id": thesis.id,
+                    "snapshot_date": day,
+                    "price_at_snapshot": price,
+                    "pnl_pct": pnl_pct,
+                    "score_at_snapshot": thesis.score,
+                    "snapshotted_at": now,
+                }
             )
-            self._session.add(snap)
-            written += 1
 
+        written = len(values)
         if written:
+            # S-14: upsert on (thesis_id, snapshot_date): a second run on the same ICT
+            # day (manual /run_snapshot, restart) refreshes the row, never duplicates.
+            await self._session.execute(_upsert_stmt(self._session, values))
             await self._session.commit()
             logger.info(
                 "thesis.snapshot_service.committed",
                 snapshots_written=written,
                 total_active=len(theses),
+                snapshot_date=day.isoformat(),
             )
 
         return written
+
+
+def _upsert_stmt(session: AsyncSession, values: list[dict[str, object]]) -> Any:
+    """INSERT ... ON CONFLICT (thesis_id, snapshot_date) DO UPDATE (PostgreSQL / SQLite)."""
+    from sqlalchemy.dialects import postgresql, sqlite
+
+    if session.get_bind().dialect.name == "postgresql":
+        stmt: Any = postgresql.insert(ThesisSnapshot).values(values)
+    else:
+        stmt = sqlite.insert(ThesisSnapshot).values(values)
+    return stmt.on_conflict_do_update(
+        index_elements=["thesis_id", "snapshot_date"],
+        set_={
+            "price_at_snapshot": stmt.excluded.price_at_snapshot,
+            "pnl_pct": stmt.excluded.pnl_pct,
+            "score_at_snapshot": stmt.excluded.score_at_snapshot,
+            "snapshotted_at": stmt.excluded.snapshotted_at,
+        },
+    )
