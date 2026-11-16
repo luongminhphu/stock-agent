@@ -126,6 +126,11 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         logger.info("api.shutdown")
 
 
+# Explicit CORS lists (SEC-04): only what the API actually uses.
+CORS_ALLOW_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"]
+CORS_ALLOW_HEADERS = ["Content-Type", "X-API-Key", "X-Request-ID"]
+
+
 def create_app() -> FastAPI:
     app = FastAPI(
         title="stock-agent",
@@ -148,8 +153,8 @@ def create_app() -> FastAPI:
         CORSMiddleware,
         allow_origins=settings.cors_origins,
         allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
+        allow_methods=CORS_ALLOW_METHODS,
+        allow_headers=CORS_ALLOW_HEADERS,
     )
 
     # Favicon — inline SVG, never 404.
