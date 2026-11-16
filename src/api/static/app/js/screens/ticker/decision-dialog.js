@@ -5,6 +5,7 @@
 import { post } from '../../core/api.js';
 import { html, render } from '../../core/escape.js';
 import { toast } from '../../components/feedback.js';
+import { field as sharedField, parseNumber, pending, showFieldErrors, wireSummary } from '../../components/form-field.js';
 import { DECISION_LABELS } from './view.js';
 
 /** Pure: form values → request body, or field errors (Vietnamese). */
@@ -14,7 +15,7 @@ export function buildDecision({ ticker, planId, type, rationale, price, quantity
   const why = (rationale ?? '').trim();
   if (!why) errors.rationale = 'Ghi lý do — vài chữ là đủ, để sau này đối chiếu.';
   else if (why.length > 2000) errors.rationale = 'Lý do dài quá 2.000 ký tự.';
-  const num = (v) => (v === '' || v == null ? null : Number(String(v).replace(/\./g, '').replace(',', '.')));
+  const num = parseNumber;
   const px = num(price);
   if (px !== null && !(px > 0)) errors.price = 'Giá phải là số dương, ví dụ 124600.';
   const qty = num(quantity);
@@ -27,9 +28,7 @@ export function buildDecision({ ticker, planId, type, rationale, price, quantity
   return { body };
 }
 
-const field = (id, label, control, hint = '') => html`<div class="field" data-field="${id}">
-  <label for="dec-${id}">${label}</label>${hint ? html`<p class="hint" id="dec-${id}-hint">${hint}</p>` : ''}
-  ${control}<p class="field-error" id="dec-${id}-err" hidden></p></div>`;
+const field = (id, label, control, hint = '') => sharedField('dec', id, label, control, hint);
 
 export function openDecisionDialog({ ticker, planId = null, price = null, onSaved = () => {} }) {
   const d = document.createElement('dialog');
@@ -56,29 +55,8 @@ export function openDecisionDialog({ ticker, planId = null, price = null, onSave
   const summary = d.querySelector('.error-summary');
   const submit = form.querySelector('[type="submit"]');
 
-  function showErrors(errors) {
-    form.querySelectorAll('[data-field]').forEach((f) => {
-      const id = f.dataset.field;
-      const msg = errors[id];
-      const p = f.querySelector('.field-error');
-      const input = f.querySelector('input, select, textarea');
-      p.hidden = !msg;
-      p.textContent = msg ?? '';
-      if (msg) input.setAttribute('aria-invalid', 'true'); else input.removeAttribute('aria-invalid');
-    });
-    const ids = Object.keys(errors);
-    if (!ids.length) { summary.hidden = true; return; }
-    render(summary, html`<p><b>Chưa lưu được.</b> Kiểm tra lại:</p><ul>${ids.map((id) => html`<li><a href="#dec-${id}">${errors[id]}</a></li>`)}</ul>`);
-    summary.hidden = false;
-    summary.focus();
-  }
-
-  summary.addEventListener('click', (e) => {
-    const a = e.target.closest('a[href^="#dec-"]');
-    if (!a) return;
-    e.preventDefault();
-    d.querySelector(a.getAttribute('href'))?.focus();
-  });
+  const showErrors = (errors) => showFieldErrors(form, summary, 'dec', errors);
+  wireSummary(d, summary);
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -86,8 +64,7 @@ export function openDecisionDialog({ ticker, planId = null, price = null, onSave
     const { body, errors } = buildDecision({ ticker, planId, ...v });
     if (errors) { showErrors(errors); return; }
     showErrors({});
-    submit.disabled = true;
-    submit.textContent = 'Đang lưu…';
+    const restore = pending(submit, 'Đang lưu…');
     try {
       await post('/api/v1/decisions', body);
       d.close();
@@ -96,8 +73,7 @@ export function openDecisionDialog({ ticker, planId = null, price = null, onSave
     } catch (err) {
       showErrors({ rationale: err?.message || 'Không lưu được, thử lại sau.' });
     } finally {
-      submit.disabled = false;
-      submit.textContent = 'Lưu quyết định';
+      restore();
     }
   });
 

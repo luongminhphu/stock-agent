@@ -7,6 +7,7 @@ import { renderState } from '../../components/state-view.js';
 import { episodesChart } from '../../charts/episodes.js';
 import { priceChart } from '../../charts/price.js';
 import { openDecisionDialog } from './decision-dialog.js';
+import { openTradeDialog } from './trade-dialog.js';
 import { mainHorizon, planLevels, tickerView } from './view.js';
 
 export function mount(el, { ticker }) {
@@ -60,8 +61,14 @@ export function mount(el, { ticker }) {
   const unsubscribe = store.subscribe(draw);
 
   const onClick = (e) => {
-    if (!e.target.closest('[data-decide]')) return;
     const d = store.state.data?.data;
+    const trade = e.target.closest('[data-trade]');
+    if (trade) {
+      openTradeDialog({ ticker: t, side: trade.dataset.trade, price: d?.quote?.price ?? null, held: d?.position?.qty ?? 0,
+        planId: d?.plan?.id ?? null, onSaved: () => store.load() });
+      return;
+    }
+    if (!e.target.closest('[data-decide]')) return;
     openDecisionDialog({ ticker: t, planId: d?.plan?.id ?? null, price: d?.quote?.price ?? null, onSaved: () => store.load() });
   };
   body.addEventListener('click', onClick);

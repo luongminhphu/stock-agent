@@ -28,6 +28,8 @@ export function headerView(t, d) {
           <small class="muted">số liệu lúc <time datetime="${q.at}">${fmtTime(q.at)}</time></small>`
         : html`<span class="muted">Chưa có giá.</span>`}</div>
     </div>
+    <div class="tk-actions"><button class="btn btn--primary" type="button" data-trade="BUY">Mua</button>
+      <button class="btn" type="button" data-trade="SELL"${pos?.qty > 0 ? '' : html` disabled title="Chưa nắm mã này"`}>Bán</button></div>
     ${pos ? html`<p class="tk-pos">Đang nắm <b class="num">${fmtPrice(pos.qty)}</b> cp · giá vốn <span class="num">${fmtPrice(pos.avg_cost)}</span>${
       pos.pnl != null ? html` · <span class="chg ${pos.pnl > 0 ? 'up' : pos.pnl < 0 ? 'down' : 'ref'} num">${fmtPct(pos.pnl, { digits: 2 })}</span>` : ''}</p>` : ''}`;
 }
