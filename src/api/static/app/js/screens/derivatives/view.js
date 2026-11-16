@@ -62,6 +62,7 @@ export function bookView(book) {
         : html`<span class="chg ${tone(r.unrealized_pnl)}">${fmtPrice(r.unrealized_pnl)}</span>${r.pnl_on_margin != null ? html`<small>${fmtPct(r.pnl_on_margin)} trên ký quỹ</small>` : ''}`) },
       { key: 'x', label: 'Đáo hạn', cell: (r) => (r.roll_warning ? html`<span class="chip chip--warn">Còn ${r.days_to_expiry} ngày — cân nhắc chuyển kỳ</span>`
         : r.days_to_expiry != null ? `còn ${r.days_to_expiry} ngày` : '—') },
+      { key: 'a', label: 'Thao tác', cell: (r) => html`<button class="btn" type="button" data-pos-close="${r.id}" aria-label="Đóng vị thế ${r.contract_code} ${SIDE[r.side]?.[1] ?? r.side}">Đóng</button>` },
     ] });
 }
 
@@ -81,13 +82,14 @@ export function hedgeView(h) {
 
 const PARTIAL = { contracts: 'Chưa lấy được giá hợp đồng.', basis: 'Chưa tính được basis lịch sử.', vn30: 'Chưa tính được tiền lệ VN30.', book: 'Chưa tải được sổ vị thế.', hedge: 'Chưa tính được kế hoạch phòng hộ.' };
 
-const card = (id, title, body) => html`<div class="card"><header><h2 id="${id}">${title}</h2></header><div class="in">${body}</div></div>`;
+const card = (id, title, body, action = '') => html`<div class="card"><header><h2 id="${id}">${title}</h2>${action}</header><div class="in">${body}</div></div>`;
 
 export function derivativesView({ data, meta }) {
   return html`${(meta.partial ?? []).map((k) => html`<p class="notice" role="status">${PARTIAL[k] ?? 'Một phần số liệu chưa tải được.'}</p>`)}
     ${kpisView(data)}
     <div class="tk-grid">
-      <div class="span-7 stack">${card('h-ct', 'Hợp đồng đang lưu hành', contractsView(data.contracts))}${card('h-book', 'Sổ vị thế', bookView(data.book))}</div>
+      <div class="span-7 stack">${card('h-ct', 'Hợp đồng đang lưu hành', contractsView(data.contracts))}${card('h-book', 'Sổ vị thế', bookView(data.book),
+        data.contracts.length ? html`<button class="btn" type="button" data-pos-open>Mở vị thế</button>` : '')}</div>
       <div class="span-5 stack">${card('h-hedge', 'Phòng hộ danh mục', hedgeView(data.hedge))}${card('h-basis', 'Basis so với lịch sử', basisView(data.basis))}${card('h-vn30', 'Tiền lệ của VN30', vn30View(data.vn30_evidence))}</div>
     </div>`;
 }

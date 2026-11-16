@@ -51,10 +51,13 @@ test('plans view routes sections; partial notice', () => {
 });
 
 test('sim: status, natural frequency of trades, trades table', () => {
-  const out = String(simView({ config: { active: true, series: 'F1M', qty: 1, mode: 'points', stop_points: 15, target_points: 30, last_run_at: null },
+  const out = String(simView({ config: { active: true, series: 'F1M', qty: 1, mode: 'follow', stop_points: 15, target_points: 30, last_run_at: null },
     stats: { trades: 12, wins: 7, losses: 5, total_pnl: 4200000, max_drawdown: -1800000, profit_factor: 1.6 }, open: null,
     trades: [{ id: 1, contract_code: 'VN30F2611', side: 'SHORT', qty: 1, entry_price: 1360, exit_price: 1345, entry_at: '2026-11-14T02:30:00Z', exit_reason: 'target', realized_pnl: 1460000 }] }));
-  assert.match(out, /Đang chạy[\s\S]*F1M · 1 HĐ · Stop 15 · Target 30 điểm/);
+  assert.match(out, /Đang chạy[\s\S]*F1M · 1 HĐ · Cắt lỗ 15 điểm · Chốt lời 30 điểm · sổ chính: Theo tín hiệu/);
+  assert.match(out, /data-sim-toggle>Tắt giả lập/);
+  assert.match(out, /Chốt lời<\/td>/);
+  assert.doesNotMatch(out, /dashboard/);
   assert.match(out, /7\/12[\s\S]*lệnh có lãi/);
   assert.match(out, /Không có vị thế giả lập nào đang mở/);
   assert.match(out, /▼<\/span> Bán · 1 HĐ[\s\S]*1\.360,0 → 1\.345,0[\s\S]*1\.460\.000/);
