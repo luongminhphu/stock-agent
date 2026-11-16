@@ -17,7 +17,9 @@ Bảng này là nguồn sự thật duy nhất. Thêm thuật ngữ mới thì t
 4. Quy ước màu giá VN không đổi; chữ đi kèm dùng `Ceiling` / `Floor` / `Ref` thay cho trần / sàn /
    tham chiếu, vẫn luôn kèm dấu `+`/`−` hoặc mũi tên.
 5. Tên định danh trong code, khoá JSON, giá trị enum lưu DB **không đổi** (chỉ đổi nhãn hiển thị).
-6. Chữ viết tắt sàn/chỉ số giữ nguyên: HOSE, HNX, UPCoM, VN-Index, VN30, VN30F1M, RSI, ATR, MA, NAV.
+6. Giá trị enum AI trả về (`BULLISH`, `BEARISH`, `NEUTRAL`, `WATCHLIST`…) giữ nguyên trong code,
+   schema và chỗ hiển thị trực tiếp giá trị đó (quyết định của chủ dự án, 16/11/2026).
+7. Chữ viết tắt sàn/chỉ số giữ nguyên: HOSE, HNX, UPCoM, VN-Index, VN30, VN30F1M, RSI, ATR, MA, NAV.
 
 ## Bảng thuật ngữ
 
@@ -49,7 +51,8 @@ Bảng này là nguồn sự thật duy nhất. Thêm thuật ngữ mới thì t
 | Tài sản ròng | NAV |
 | Khoá bán / số cp không bán được | Locked qty |
 | Bán được | Sellable qty |
-| Chia tách / thưởng cổ phiếu | Stock split / Bonus issue |
+| Chia tách cổ phiếu | Stock split |
+| Cổ tức bằng cổ phiếu / thưởng cổ phiếu | Stock dividend |
 | Cổ tức | Dividend |
 | Phí / Thuế | Fee / Tax |
 | Định cỡ vị thế | Position sizing |
