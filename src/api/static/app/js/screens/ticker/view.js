@@ -128,7 +128,8 @@ export function planView(t, d) {
   const path = d.evidence?.path;
   return html`<div class="card"><header><h2 id="h-plan">Kế hoạch</h2>${planChip(p.light ?? 'unchecked')}
       ${p.checked_at ? html`<span class="meta">kiểm tra lúc ${fmtDate(p.checked_at)}</span>` : ''}</header><div class="in">
-    <div class="plan-actions"><button class="btn" type="button" data-plan-edit>Sửa mức giá</button>
+    <div class="plan-actions"><button class="btn" type="button" data-plan-detail>Chi tiết</button>
+      <button class="btn" type="button" data-plan-edit>Sửa mức giá</button>
       <button class="btn" type="button" data-plan-close>Đóng kế hoạch</button></div>
     ${p.summary ? html`<p>${p.summary}</p>` : ''}
     ${p.reasons.length ? html`<ul class="notes">${p.reasons.map((r) => html`<li>${r}</li>`)}</ul>` : ''}

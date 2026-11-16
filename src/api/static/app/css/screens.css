@@ -113,6 +113,12 @@
   .plan-head .meta { margin-left: auto; font-size: var(--fs-xs); color: var(--text-muted); }
   .plans .tk, .sim .tk { font-weight: 700; color: var(--text); text-decoration: none; display: inline-flex; align-items: center; min-height: 32px; font-size: var(--fs-lg); }
   .lesson::before { content: "AI diễn giải"; }
+  .detail { display: grid; gap: var(--s5); }
+  .detail-sec { display: grid; gap: var(--s3); }
+  .detail-sec > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2); }
+  .detail-sec h3 { font-size: var(--fs-md); font-weight: 600; }
+  .detail h4, .advice h4 { font-size: var(--fs-sm); font-weight: 600; margin-top: var(--s2); }
+  .detail .row-actions { margin-top: var(--s1); }
   .sim-status { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; margin-bottom: var(--s4); }
   .sim .hero { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .sim .card { margin-top: var(--s4); }

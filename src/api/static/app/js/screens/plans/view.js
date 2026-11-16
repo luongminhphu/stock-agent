@@ -20,9 +20,12 @@ export function subNav(current) {
 export function plansList(plans) {
   if (!plans.length) {
     return html`<div class="state"><strong>Chưa có kế hoạch nào đang mở.</strong>
-      <button class="btn btn--primary" type="button" data-plan-new>Lập kế hoạch</button></div>`;
+      <button class="btn btn--primary" type="button" data-plan-new>Lập kế hoạch</button>
+      <button class="btn" type="button" data-plan-closed>Kế hoạch đã đóng</button></div>`;
   }
-  return html`<p class="plan-toolbar"><button class="btn btn--primary" type="button" data-plan-new>Lập kế hoạch mới</button></p>
+  return html`<p class="plan-toolbar"><button class="btn btn--primary" type="button" data-plan-new>Lập kế hoạch mới</button>
+    <button class="btn" type="button" data-plan-check>Kiểm tra đèn ngay</button>
+    <button class="btn" type="button" data-plan-closed>Kế hoạch đã đóng</button></p>
   <ul class="plan-list">${plans.map((p) => html`<li class="card"><div class="in">
     <div class="plan-head"><a class="tk" href="#/ma/${p.ticker}">${p.ticker}</a>${planChip(p.light ?? 'unchecked')}
       ${p.review_by ? html`<span class="meta">xem lại trước ${fmtDate(p.review_by)}</span>` : ''}</div>
@@ -33,7 +36,8 @@ export function plansList(plans) {
       ${p.stop_price ? html`<dt>Mức chấp nhận sai</dt><dd>${fmtPrice(p.stop_price)}</dd>` : ''}
       ${p.target_price ? html`<dt>Mục tiêu</dt><dd>${fmtPrice(p.target_price)}</dd>` : ''}
     </dl>
-    <div class="plan-actions"><button class="btn" type="button" data-plan-edit="${p.id}" aria-label="Sửa kế hoạch ${p.ticker}">Sửa</button>
+    <div class="plan-actions"><button class="btn" type="button" data-plan-detail="${p.id}" aria-label="Chi tiết kế hoạch ${p.ticker}">Chi tiết</button>
+      <button class="btn" type="button" data-plan-edit="${p.id}" aria-label="Sửa kế hoạch ${p.ticker}">Sửa</button>
       <button class="btn" type="button" data-plan-close="${p.id}" aria-label="Đóng kế hoạch ${p.ticker}">Đóng</button></div></div></li>`)}</ul>`;
 }
 
