@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.ai.prompts.replay import ReplayContext
@@ -36,6 +36,21 @@ logger = get_logger(__name__)
 _VALID_DECISION_TYPES = {"BUY", "SELL", "HOLD", "ADD", "REDUCE", "PRETRADE_ADVICE"}
 _VALID_OUTCOME_VERDICTS = {"CORRECT", "INCORRECT", "MIXED"}
 _DEFAULT_REVIEW_HORIZON_DAYS = 30
+
+# S-13 — AI lesson work queue on DecisionLog.lesson_status.
+LESSON_PENDING = "pending"
+LESSON_RUNNING = "running"
+LESSON_DONE = "done"
+LESSON_FAILED = "failed"  # gave up after REPLAY_MAX_ATTEMPTS AI failures
+REPLAY_MAX_ATTEMPTS = 3
+REPLAY_BATCH_LIMIT = 25
+_REPLAY_CLAIM_STALE = timedelta(minutes=30)
+
+
+def _aware(ts: datetime) -> datetime:
+    """SQLite returns naive datetimes; treat them as UTC."""
+    return ts if ts.tzinfo is not None else ts.replace(tzinfo=UTC)
+
 
 # Wave E3b — cửa sổ tối đa (ngày) giữa PRETRADE_ADVICE và hành động thật để coi là
 # "có liên quan" tới lời khuyên đó.
@@ -490,34 +505,86 @@ class DecisionService:
         rows = (await self._session.execute(stmt)).scalars().all()
         return list(rows)
 
-    async def list_pending_outcome_evaluations(self) -> list[DecisionLog]:
-        """Return DecisionLog rows that have reached their review horizon
-        but have not yet been outcome-evaluated.
+    async def claim_pending_replays(self, *, limit: int = REPLAY_BATCH_LIMIT) -> list[DecisionLog]:
+        """Claim decisions whose AI lesson is still owed; commit the claim.
 
-        A decision is considered pending when:
-          - outcome_evaluated_at IS NULL (never evaluated), AND
-          - decision_at + review_horizon_days <= now (horizon has elapsed).
+        A row is owed a lesson when ``lesson_status`` is ``pending`` (or ``running``
+        with a claim older than ``_REPLAY_CLAIM_STALE`` — the previous worker died)
+        and either its outcome is already evaluated (the 15:05 outcome filler does
+        most of them) or its review horizon has elapsed.
 
-        Ordered oldest-first so the scheduler processes in chronological order.
-        No user_id filter — the scheduler runs across all users.
+        PostgreSQL: ``FOR UPDATE SKIP LOCKED`` so a concurrent run (cron + manual
+        trigger, two processes) never claims the same row; the claim is committed
+        before any AI call, so a second run sees ``running`` and skips it. SQLite
+        (tests) ignores the lock clause. Oldest first; at most ``limit`` rows per
+        run as an AI cost guard.
         """
         now = datetime.now(UTC)
-        # Fetch all unevaluated rows first, then filter in Python using the
-        # per-row review_horizon_days value. This avoids DB-specific interval
-        # arithmetic and keeps the query portable across SQLite (tests) and
-        # PostgreSQL (production).
+        stale_before = now - _REPLAY_CLAIM_STALE
         stmt = (
             select(DecisionLog)
-            .where(DecisionLog.outcome_evaluated_at.is_(None))
-            .order_by(DecisionLog.decision_at.asc())
+            .where(
+                or_(
+                    DecisionLog.lesson_status == LESSON_PENDING,
+                    and_(
+                        DecisionLog.lesson_status == LESSON_RUNNING,
+                        or_(
+                            DecisionLog.lesson_claimed_at.is_(None),
+                            DecisionLog.lesson_claimed_at < stale_before,
+                        ),
+                    ),
+                )
+            )
+            .order_by(DecisionLog.decision_at.asc(), DecisionLog.id.asc())
+            .with_for_update(skip_locked=True)
         )
         rows = (await self._session.execute(stmt)).scalars().all()
-        return [
+        # Horizon filter in Python (per-row review_horizon_days, portable across
+        # SQLite and PostgreSQL without interval arithmetic).
+        claimed = [
             row
             for row in rows
-            if row.decision_at is not None
-            and row.decision_at + timedelta(days=row.review_horizon_days) <= now
-        ]
+            if row.outcome_evaluated_at is not None
+            or (
+                row.decision_at is not None
+                and _aware(row.decision_at) + timedelta(days=row.review_horizon_days) <= now
+            )
+        ][:limit]
+        for row in claimed:
+            row.lesson_status = LESSON_RUNNING
+            row.lesson_claimed_at = now
+        await self._session.commit()
+        return claimed
+
+    @property
+    def has_replay_agent(self) -> bool:
+        return self._replay_agent is not None
+
+    async def is_outcome_evaluated(self, decision_id: int) -> bool:
+        row = await self._get_decision_or_raise(decision_id)
+        return row.outcome_evaluated_at is not None
+
+    async def release_replay_claim(self, decision_id: int, *, ai_failed: bool) -> str:
+        """Return a claimed row to the queue (or give up after the max attempts).
+
+        ``ai_failed`` counts one AI attempt; a non-AI failure (no price yet, agent
+        not configured) only releases the claim. Returns the new status.
+        """
+        row = await self._get_decision_or_raise(decision_id)
+        if ai_failed:
+            row.lesson_attempts = (row.lesson_attempts or 0) + 1
+        row.lesson_status = (
+            LESSON_FAILED if row.lesson_attempts >= REPLAY_MAX_ATTEMPTS else LESSON_PENDING
+        )
+        row.lesson_claimed_at = None
+        await self._session.commit()
+        logger.info(
+            "decision.lesson_released",
+            decision_id=decision_id,
+            status=row.lesson_status,
+            attempts=row.lesson_attempts,
+        )
+        return row.lesson_status
 
     async def evaluate_outcome(self, decision_id: int) -> DecisionLog:
         """Fill realized outcome fields for one decision.
@@ -636,6 +703,10 @@ class DecisionService:
         """Write AI-generated lesson and pattern back to DecisionLog."""
         row = await self._get_decision_or_raise(decision_id)
         updated = False
+        # The AI answered: the lesson is settled even if both fields are empty.
+        row.lesson_status = LESSON_DONE
+        row.lesson_claimed_at = None
+        row.lesson_attempts = (row.lesson_attempts or 0) + 1
 
         if key_lesson is not None:
             row.key_lesson = key_lesson
@@ -645,9 +716,9 @@ class DecisionService:
             row.pattern_detected = pattern_detected
             updated = True
 
+        await self._session.commit()
+        await self._session.refresh(row)
         if updated:
-            await self._session.commit()
-            await self._session.refresh(row)
             logger.info(
                 "decision.lesson_persisted",
                 decision_id=row.id,

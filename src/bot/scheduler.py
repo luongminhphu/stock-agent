@@ -23,6 +23,7 @@ Registered tasks (ICT; JobSpec name in brackets):
     OutcomeFillerScheduler.run_after_close     — chained after the 15:05 close capture
                                                  succeeds, no clock of its own [decision.outcome_fill]
     DecisionReplayScheduler._replay_task       — weekdays 15:15 [decision.replay]
+    /run_replay_scheduler (manual trigger)     — on demand via run_job [decision.replay.manual]
     EodPortfolioSnapshotScheduler._eod_task    — weekdays 15:20 [portfolio.eod_snapshot]
     PlanCheckScheduler._task                   — weekdays 15:30 [plan.check]
     DerivSimScheduler._task                    — every 5 min in derivatives session [deriv.sim]
@@ -118,6 +119,12 @@ JOB_REMINDER_WEEKLY = JobSpec(
 )
 JOB_OUTCOME_FILL = JobSpec("decision.outcome_fill", slot_ict=_t(15, 5), catchup_until_ict=_t(18, 0))
 JOB_DECISION_REPLAY = JobSpec("decision.replay", slot_ict=_t(15, 15), catchup_until_ict=_t(20, 0))
+# Owner's /run_replay_scheduler: same body through the runner (logs, run_id, never
+# raises), any day, not in the once-per-day ledger. Exclusion with the cron run is
+# per decision row (lesson_status claim, SKIP LOCKED), so both may overlap safely.
+JOB_DECISION_REPLAY_MANUAL = JobSpec(
+    "decision.replay.manual", calendar="always", once_per_day=False
+)
 JOB_MEMORY_CONSOLIDATE = JobSpec(
     "memory.consolidate", calendar="sunday", slot_ict=_t(9, 0), catchup_until_ict=_t(20, 0)
 )

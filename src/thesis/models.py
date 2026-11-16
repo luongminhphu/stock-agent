@@ -385,6 +385,18 @@ class DecisionLog(Base):
     )
     key_lesson: Mapped[str | None] = mapped_column(Text, nullable=True)
     pattern_detected: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    # S-13: AI lesson work state, independent of outcome evaluation (the 15:05 outcome
+    # filler evaluates most rows before the 15:15 replay runs).
+    # pending | running | done | failed (gave up after max attempts) | skipped (legacy)
+    lesson_status: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="pending", server_default="pending"
+    )
+    lesson_attempts: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    lesson_claimed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     # P2b — nối quyết định/lệnh thật với đúng lời khuyên pretrade (thay vì cửa sổ 3 ngày).
     # Trên row thực thi (BUY/SELL/…): advice_id → PRETRADE_ADVICE đã xem trước khi làm.
     # Trên row PRETRADE_ADVICE: lệnh dự kiến + AI có khuyến nghị thực hiện không.
