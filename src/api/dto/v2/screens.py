@@ -222,3 +222,50 @@ class TodayScreenOut(_Out):
     attention: list[AttentionOut]
     plans: list[PlanLightRowOut]
     decisions: list[TodayDecisionOut]
+
+
+# ── market screen ────────────────────────────────────────────────────────────
+
+
+class IndexOut(_Out):
+    symbol: str
+    label: str
+    price: float
+    change: float
+    change_ratio: float
+    at: datetime
+
+
+class MoodOut(_Out):
+    bias: str | None
+    green_ratio: float | None
+    scanned_at: str | None
+
+
+class HeatCellOut(_Out):
+    ticker: str
+    price: float
+    change_ratio: float
+    ceiling: bool
+    floor: bool
+
+
+class HeatGroupOut(_Out):
+    sector: str
+    avg_change: float
+    cells: list[HeatCellOut]
+
+
+class CatalystOut(_Out):
+    id: int | None
+    ticker: str
+    description: str
+    expected_date: date | None
+    days_until: int | None
+
+
+class MarketScreenOut(_Out):
+    indices: list[IndexOut]
+    mood: MoodOut | None
+    heatmap: list[HeatGroupOut]
+    catalysts: list[CatalystOut]

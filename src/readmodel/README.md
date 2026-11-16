@@ -16,3 +16,5 @@ lights; ratios as fractions; row errors as flags (never exception text).
 returns, path to Stop/Target), 120 closes, stored plan, position, last 10 decisions.
 `today_screen` — "Hôm nay": stored brief (no AI call), attention items, plan lights, today's
 decisions; phase morning/session/eod from ICT time.
+`market_screen` — "Thị trường": indices, last scan mood, today's change of followed tickers by
+sector, pending catalysts.

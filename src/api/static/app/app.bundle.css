@@ -354,6 +354,26 @@
   .today .tk, .journal .tk { font-weight: 700; color: var(--text); text-decoration: none; display: inline-flex; align-items: center; min-height: 32px; }
 
   
+  .heat-group + .heat-group { margin-top: var(--s4); }
+  .heat-group h3 { font-size: var(--fs-sm); font-weight: 600; margin-bottom: var(--s2); display: flex; gap: var(--s2); align-items: baseline; }
+  .heat { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: var(--s1); }
+  .heat a { display: grid; gap: var(--s0); min-height: 56px; padding: var(--s2) var(--s3); border-radius: var(--radius-sm); text-decoration: none; color: var(--text); border: 1px solid var(--rule); }
+  .heat a:hover { border-color: var(--graphic); }
+  .heat .chg { font-family: var(--font-num); font-size: var(--fs-sm); }
+  .heat-0 { background: var(--surface-2); }
+  .heat-up-1 { background: color-mix(in oklab, var(--up) 12%, var(--surface)); }
+  .heat-up-2 { background: color-mix(in oklab, var(--up) 22%, var(--surface)); }
+  .heat-up-3 { background: color-mix(in oklab, var(--up) 32%, var(--surface)); }
+  .heat-down-1 { background: color-mix(in oklab, var(--down) 12%, var(--surface)); }
+  .heat-down-2 { background: color-mix(in oklab, var(--down) 22%, var(--surface)); }
+  .heat-down-3 { background: color-mix(in oklab, var(--down) 32%, var(--surface)); }
+  
+  .heat [class^="heat-up"] .chg, .heat [class^="heat-down"] .chg { color: var(--text); }
+  .mood { margin-top: var(--s3); font-size: var(--fs-sm); color: var(--text-muted); }
+  .mood b { color: var(--text); }
+  .rrg-error { color: var(--down); font-size: var(--fs-sm); margin-top: var(--s2); }
+
+  
   .form { display: grid; gap: var(--s4); }
   .field { display: grid; gap: var(--s1); }
   .field label { font-weight: 600; font-size: var(--fs-sm); }

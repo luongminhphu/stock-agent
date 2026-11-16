@@ -157,3 +157,15 @@ async def test_today_screen_phase_validation_and_envelope(app, bootstrapped_clie
     data = r.json()["data"]
     assert data["phase"] == "eod" and data["brief"] is None
     assert data["plans"] == [] and data["decisions"] == []
+
+
+async def test_market_screen_envelope(app, bootstrapped_client) -> None:  # type: ignore[no-untyped-def]
+    from src.api.deps import get_current_user_id, get_quote_service
+
+    app.dependency_overrides[get_current_user_id] = lambda: "nobody-market-v2"
+    app.dependency_overrides[get_quote_service] = OkQuotes
+    r = await bootstrapped_client.get("/api/v2/screens/market")
+    assert r.status_code == 200
+    data = r.json()["data"]
+    assert [i["symbol"] for i in data["indices"]] == ["VNINDEX", "VN30"]
+    assert data["catalysts"] == [] and isinstance(data["heatmap"], list)
