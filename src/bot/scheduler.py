@@ -173,7 +173,7 @@ class InvestorProfileScheduler:
     10 min before BriefingScheduler (08:30) so the morning brief
     always has fresh behavioral patterns, win_rate, and lessons.
 
-    Flow:
+    Flow (ai.memory.jobs.build_investor_profile_snapshot):
         1. get_investor_profile_service() — retrieve (class, user_id) from bootstrap.
         2. InvestorProfileService.build_snapshot(user_id) — pure data aggregation, no AI.
         3. session.commit() — persist snapshot.
@@ -206,31 +206,11 @@ class InvestorProfileScheduler:
 
         task_name = "investor_profile.snapshot"
 
-        from src.platform.bootstrap import get_investor_profile_service
-
-        result = get_investor_profile_service()
-        if result is None:
-            logger.warning(
-                "scheduler.investor_profile.skipped",
-                reason="investor_profile_service not initialised — scheduler_user_id not set",
-            )
-            return
-
-        svc_class, user_id = result
+        from src.ai.memory.jobs import build_investor_profile_snapshot
 
         try:
-            async with AsyncSessionLocal() as session:
-                svc = svc_class(session)
-                snapshot = await svc.build_snapshot(user_id=user_id)
-                await session.commit()
-
-            logger.info(
-                "scheduler.investor_profile.snapshot_built",
-                user_id=user_id,
-                active_thesis_count=snapshot.active_thesis_count,
-                win_rate_30d=snapshot.win_rate_30d,
-                avg_hold_days=snapshot.avg_hold_days,
-            )
+            if not await build_investor_profile_snapshot():
+                return  # not configured — skipped (logged by the job)
             await self._monitor.record_success(task_name)
 
         except Exception as exc:
@@ -874,7 +854,7 @@ _MEMORY_CONSOLIDATE_TIME = datetime.time(hour=2, minute=0, tzinfo=datetime.UTC) 
 class MemoryConsolidatorScheduler:
     """Run weekly memory distillation every Sunday at 09:00 ICT.
 
-    Calls MemoryConsolidator.run(session) — ai segment — to synthesise episodic
+    Calls ai.memory.jobs.consolidate_memory() → MemoryConsolidator.run(session) to synthesise episodic
     AIInteractionLog rows from the past 7 days into a MemorySnapshot (semantic
     patterns: behavioral_patterns, cognitive_biases, strengths, blind_spots,
     confidence_calibration).
@@ -916,29 +896,11 @@ class MemoryConsolidatorScheduler:
 
         task_name = "memory.consolidate"
 
-        from src.platform.bootstrap import get_memory_consolidator
-
-        consolidator = get_memory_consolidator()
-        if consolidator is None:
-            logger.warning(
-                "scheduler.memory_consolidator.skipped",
-                reason="MemoryConsolidator not initialised — scheduler_user_id not set",
-            )
-            return
+        from src.ai.memory.jobs import consolidate_memory
 
         try:
-            async with AsyncSessionLocal() as session:
-                snapshot = await consolidator.run(session)
-
-            if snapshot is None:
-                await self._monitor.record_success(task_name)
-                return
-
-            logger.info(
-                "scheduler.memory_consolidator.done",
-                snapshot_id=snapshot.id,
-                episode_count=snapshot.episode_count,
-            )
+            if not await consolidate_memory():
+                return  # not configured — skipped (logged by the job)
             await self._monitor.record_success(task_name)
 
         except Exception as exc:
