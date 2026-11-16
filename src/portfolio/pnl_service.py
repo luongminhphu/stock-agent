@@ -201,9 +201,13 @@ class PnlService:
     async def get_portfolio_pnl(self, user_id: str) -> PortfolioPnl:
         positions = await self._repo.list_open_positions(user_id)
         result = PortfolioPnl()
+        # D-31: one bulk quote call for all positions instead of get_quote per position.
+        quotes = await self._prefetch_quotes([p.ticker for p in positions])
         for pos in positions:
             try:
-                pnl = await self._calc_position_pnl(pos, user_id=user_id)
+                pnl = await self._calc_position_pnl(
+                    pos, user_id=user_id, quote=quotes.get(pos.ticker.upper())
+                )
                 result.positions.append(pnl)
             except Exception as exc:
                 logger.warning("pnl.fetch_error", ticker=pos.ticker, error=str(exc))
@@ -299,10 +303,28 @@ class PnlService:
     # Internal
     # ------------------------------------------------------------------
 
+    async def _prefetch_quotes(self, tickers: list[str]) -> dict[str, Any]:
+        """Bulk-fetch quotes keyed by upper-case ticker (D-31).
+
+        Best effort: any failure (or a quote service without ``get_bulk_quotes``)
+        yields ``{}`` and each position falls back to ``get_quote`` — which keeps the
+        per-ticker semantics (MarketClosedError → avg_cost, other errors → errors map).
+        """
+        bulk = getattr(self._quote_service, "get_bulk_quotes", None)
+        if not tickers or bulk is None:
+            return {}
+        try:
+            quotes = await bulk(sorted({t.upper() for t in tickers}))
+        except Exception as exc:
+            logger.debug("pnl.bulk_quote_failed", error=str(exc))
+            return {}
+        return {str(q.ticker).upper(): q for q in quotes if q is not None}
+
     async def _calc_position_pnl(
         self,
         position: Position,
         user_id: str = "",
+        quote: Any | None = None,
     ) -> PositionPnl:
         if position.qty <= 0 or position.avg_cost <= 0:
             raise ValueError(
@@ -312,7 +334,8 @@ class PnlService:
             )
         market_open = self._quote_service.is_market_open()
         try:
-            quote = await self._quote_service.get_quote(position.ticker)
+            if quote is None:
+                quote = await self._quote_service.get_quote(position.ticker)
             # Q5 / D-19: one price rule for every panel — official close once the
             # session is settled, last match price during the session.
             current_price = quote.settled_price

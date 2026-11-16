@@ -249,3 +249,35 @@ class SignalEventRepository:
             stmt = stmt.where(SignalEvent.user_id == user_id)
         result = await self._session.execute(stmt)
         return result.scalar_one_or_none() is not None
+
+    async def tickers_with_recent_signal(
+        self,
+        tickers: list[str],
+        signal_type: str,
+        hours: int = 24,
+        user_id: str | None = None,
+    ) -> set[str]:
+        """Bulk form of :meth:`has_recent_signal` (D-31): one ``IN`` + ``GROUP BY`` query.
+
+        Returns the upper-cased tickers among ``tickers`` that have ``signal_type`` in the
+        last ``hours`` hours (same filters as ``has_recent_signal``).
+        """
+        from datetime import timedelta
+
+        from src.watchlist.models import SignalEvent
+
+        wanted = sorted({t.upper() for t in tickers})
+        if not wanted:
+            return set()
+        cutoff = datetime.now(UTC) - timedelta(hours=hours)
+        stmt = (
+            select(SignalEvent.ticker)
+            .where(SignalEvent.ticker.in_(wanted))
+            .where(SignalEvent.signal_type == signal_type)
+            .where(SignalEvent.occurred_at >= cutoff)
+            .group_by(SignalEvent.ticker)
+        )
+        if user_id:
+            stmt = stmt.where(SignalEvent.user_id == user_id)
+        result = await self._session.execute(stmt)
+        return set(result.scalars().all())

@@ -40,7 +40,7 @@ def _make_service(mock_repo: AsyncMock, mock_qs: AsyncMock | None) -> ScanServic
     svc = ScanService(session=session, quote_service=mock_qs)
     svc._repo = mock_repo
     svc._signal_event_repo = AsyncMock()
-    svc._signal_event_repo.has_recent_signal.return_value = False
+    svc._signal_event_repo.tickers_with_recent_signal.return_value = set()
     svc._persist_snapshot = AsyncMock()  # type: ignore[method-assign]
     return svc
 

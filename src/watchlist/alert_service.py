@@ -234,32 +234,34 @@ class AlertService:
         now = datetime.now(UTC)
         reactivated: list[Alert] = []
 
-        for condition_type, default_hours in _REACTIVATE_COOLDOWN_HOURS.items():
-            # Fetch all TRIGGERED alerts for this condition type.
-            stmt = select(Alert).where(
-                and_(
-                    Alert.user_id == user_id,
-                    Alert.status == AlertStatus.TRIGGERED,
-                    Alert.condition_type == condition_type,
-                )
+        # D-31: one query for every eligible condition type (was one per type).
+        stmt = select(Alert).where(
+            and_(
+                Alert.user_id == user_id,
+                Alert.status == AlertStatus.TRIGGERED,
+                Alert.condition_type.in_(list(_REACTIVATE_COOLDOWN_HOURS)),
             )
-            result = await self._session.execute(stmt)
-            candidates = result.scalars().all()
+        )
+        result = await self._session.execute(stmt)
+        type_order = {ct: i for i, ct in enumerate(_REACTIVATE_COOLDOWN_HOURS)}
+        # Stable sort keeps the former per-type processing order.
+        candidates = sorted(result.scalars().all(), key=lambda a: type_order[a.condition_type])
 
-            for alert in candidates:
-                # Wave D: use per-alert override if set, else condition-type default.
-                hours = (
-                    alert.effective_cooldown_hours
-                    if alert.effective_cooldown_hours is not None
-                    else default_hours
-                )
-                cutoff = now - timedelta(hours=hours)
-                if alert.triggered_at is not None and alert.triggered_at < cutoff:
-                    alert.status = AlertStatus.ACTIVE
-                    alert.triggered_at = None
-                    alert.triggered_price = None
-                    self._session.add(alert)
-                    reactivated.append(alert)
+        for alert in candidates:
+            default_hours = _REACTIVATE_COOLDOWN_HOURS[alert.condition_type]
+            # Wave D: use per-alert override if set, else condition-type default.
+            hours = (
+                alert.effective_cooldown_hours
+                if alert.effective_cooldown_hours is not None
+                else default_hours
+            )
+            cutoff = now - timedelta(hours=hours)
+            if alert.triggered_at is not None and alert.triggered_at < cutoff:
+                alert.status = AlertStatus.ACTIVE
+                alert.triggered_at = None
+                alert.triggered_price = None
+                self._session.add(alert)
+                reactivated.append(alert)
 
         if reactivated:
             await self._session.flush()
