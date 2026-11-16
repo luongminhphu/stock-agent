@@ -2,10 +2,43 @@
 
 Owner: AI orchestration layer.
 
-**Boundary:** Perplexity client (with retry/circuit breaker), prompt packs, structured output schemas, general investor agent, thesis review agent.
+**Boundary:** the shared Perplexity client, prompt packs, structured output schemas, agents
+and the investor memory (`ai/memory`).
 
-**Contract:** Exposes typed async callables that return Pydantic structured outputs (e.g. `ThesisReviewOutput`). Domain segments call AI agents; AI agents do NOT own domain rules.
+**Contract:** Exposes typed async agents that return Pydantic / dataclass outputs. Domain
+segments call agents; agents do NOT own domain rules.
 
-**Do NOT put here:** thesis business rules, watchlist logic, market data fetching.
+**Do NOT put here:** thesis / watchlist / portfolio business rules, market data fetching.
 
-**Domain context in (contract `ai-no-domain`):** `ai` never imports thesis/portfolio/watchlist/briefing. `context_ports.py` declares Protocol ports (`ThesisContextSource`, `PortfolioContextSource`, bundled as `DomainContextSources`); the owning segments implement them (`thesis/ai_context.py`, `portfolio/ai_context.py`) and `platform/bootstrap.py` wires them. `ContextBuilder` and `InvestorProfileService` take `sources=` (default: bootstrap wiring).
+## Layout
+
+| Path | Role |
+|---|---|
+| `client.py` | `AIClient`: timeout, retry on 429/5xx honouring `Retry-After` (no retry on timeout), circuit breaker, daily call/token budget per ICT day, `ai.call` log, optional cache (`cache_ttl`). Only `ai/agents/*` may import it (contract `domain-no-ai-client`). |
+| `agents/` | `BriefingAgent`, `PreTradeAgent`, `ThesisReviewAgent`, `ThesisSuggestAgent`, `ReplayAgent`, `PostMortemAgent`, `PlanExplainer`, `PortfolioRiskNarratorAgent`, `RRGRotationAgent` |
+| `prompts/` | Prompt packs; `_spec.py` holds `PromptSpec` and `data_block` / `data_inline`, which wrap untrusted text (notes, news, user input) in `<data>` blocks the model is told to treat as data (SEC-15) |
+| `schemas/` | Structured output schemas |
+| `context_builder.py`, `context_ports.py` | Domain context for prompts (below) |
+| `memory/` | `MemoryService` (interaction log, latest snapshot view), `InvestorProfileService`, `LessonService`, `FeedbackLedger` (subscribes to `BriefFeedbackRecordedEvent`, `PretradeAdviceReconciledEvent`), consolidator |
+| `memory/jobs.py` | Scheduled jobs `investor_profile.snapshot` (08:20 ICT) and `memory.consolidate` (Sundays 09:00); the bot only registers the times |
+| `memory_injection_listener.py` | Writes post-mortem lessons into memory on `ThesisPostMortemReadyEvent` |
+
+Cache (`cache_ttl`) is only for scheduled or explain agents, never for pretrade.
+
+## Domain context in (contract `ai-no-domain`)
+
+`ai` never imports thesis/portfolio/watchlist/briefing. `context_ports.py` declares Protocol
+ports (`ThesisContextSource`, `PortfolioContextSource`, bundled as `DomainContextSources`); the
+owning segments implement them (`thesis/ai_context.py`, `portfolio/ai_context.py`) and
+`platform/bootstrap.py` wires them (`get_ai_context_sources`). `ContextBuilder` and
+`InvestorProfileService` take `sources=` (default: bootstrap wiring).
+
+`PlanExplainer` takes typed precedent facts (`BaseRateFacts`) built by `thesis.explain_plan`;
+it never reads thesis or market data itself.
+
+## Known gaps
+
+- `agents/rrg_rotation.py` still holds the rule-based BUY/REDUCE/AVOID fallback
+  (`_classify_quadrant`, `_rule_based_fallback`); it belongs in `market` (audit A-34).
+- `agents/replay.py` and `memory/memory_service.py` start untracked background tasks
+  (`create_task` / `ensure_future`, audit S-18).
