@@ -41,6 +41,7 @@ async def bootstrap() -> None:
             build_adapter(),
             guard=_guard,
             session_factory=_QS_SessionLocal,
+            shared_max_age_secs=_settings.quote_shared_max_age_secs,
         )
         logger.info("platform.bootstrap.quote_service_ready")
 

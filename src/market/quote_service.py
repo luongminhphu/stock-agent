@@ -355,29 +355,70 @@ async def _load_quotes_from_db(session_factory: Any) -> list["Quote"]:
             quotes = []
             for row in rows:
                 with contextlib.suppress(Exception):
-                    quotes.append(
-                        Quote(
-                            ticker=row.ticker,
-                            price=row.price,
-                            change=row.change,
-                            change_pct=row.change_pct,
-                            volume=row.volume,
-                            value=row.value,
-                            open=row.open,
-                            high=row.high,
-                            low=row.low,
-                            ref_price=row.ref_price,
-                            ceiling=row.ceiling,
-                            floor=row.floor,
-                            close=getattr(row, "close", None),
-                            timestamp=row.quote_ts,
-                        )
-                    )
+                    quotes.append(_row_to_quote(row))
             _log.info("quote_service.warm_load_from_db", count=len(quotes))
             return quotes
     except Exception as exc:
         _log.warning("quote_service.warm_load_failed", error=str(exc))
         return []
+
+
+def _row_to_quote(row: Any) -> "Quote":
+    return Quote(
+        ticker=row.ticker,
+        price=row.price,
+        change=row.change,
+        change_pct=row.change_pct,
+        volume=row.volume,
+        value=row.value,
+        open=row.open,
+        high=row.high,
+        low=row.low,
+        ref_price=row.ref_price,
+        ceiling=row.ceiling,
+        floor=row.floor,
+        close=getattr(row, "close", None),
+        timestamp=row.quote_ts,
+    )
+
+
+async def _load_fresh_quotes_from_db(
+    session_factory: Any, tickers: list[str], max_age_secs: float
+) -> dict[str, "Quote"]:
+    """S-21: quotes another process (or this one) fetched within ``max_age_secs``.
+
+    Reads market_quote_cache rows with ``saved_at >= now - max_age`` (PK lookup by
+    ticker). Best effort: any error → ``{}`` and the caller fetches live.
+    """
+    if session_factory is None or max_age_secs <= 0 or not tickers:
+        return {}
+    try:
+        from sqlalchemy import select  # noqa: PLC0415
+
+        from src.market.models import MarketQuoteCache  # noqa: PLC0415
+
+        cutoff = datetime.now(UTC) - timedelta(seconds=max_age_secs)
+        async with session_factory() as session:
+            rows = (
+                (
+                    await session.execute(
+                        select(MarketQuoteCache).where(
+                            MarketQuoteCache.ticker.in_(sorted(set(tickers))),
+                            MarketQuoteCache.saved_at >= cutoff,
+                        )
+                    )
+                )
+                .scalars()
+                .all()
+            )
+        out: dict[str, Quote] = {}
+        for row in rows:
+            with contextlib.suppress(Exception):
+                out[row.ticker.upper()] = _row_to_quote(row)
+        return out
+    except Exception as exc:
+        _log.warning("quote_service.shared_store_read_failed", error=str(exc))
+        return {}
 
 
 class QuoteServiceNotConfiguredError(Exception):
@@ -426,11 +467,17 @@ class QuoteService:
         adapter: MarketDataAdapter | None = None,
         guard: TradingHoursGuard | None = None,
         session_factory: Any = None,
+        *,
+        shared_max_age_secs: float = 0.0,
     ) -> None:
         self._adapter = adapter
         self._cache = _QuoteCache()
         self._guard = guard or TradingHoursGuard()  # default: standard HOSE hours
         self._session_factory = session_factory  # None → no DB persistence
+        # S-21 (docs/architecture/adr-0001-shared-quote-store.md): > 0 → before a live fetch, reuse quotes
+        # any process saved to market_quote_cache within this many seconds, so the
+        # API and bot processes stop fetching the same tickers twice. 0 = off.
+        self._shared_max_age = shared_max_age_secs
 
     async def warm_load(self) -> int:
         """Load last-known quotes from DB into _cache._last_known.
@@ -499,6 +546,14 @@ class QuoteService:
         self._cache.set_inflight_single(sym, fut)
         try:
             ttl = self._ttl_for_now()
+            shared = await self._read_shared_store([sym])
+            if sym in shared:
+                # Served from the shared store: cache in-process, do NOT re-persist
+                # (re-saving would refresh saved_at and keep the row "fresh" forever).
+                self._cache.set_single_ttl(sym, shared[sym], ttl)
+                quote = self._cache.get_last_known(sym) or shared[sym]
+                fut.set_result(quote)
+                return quote
             quote = await self._fetch_quote_retrying(sym)
             self._cache.set_single_ttl(sym, quote, ttl)
             quote = self._cache.get_last_known(sym) or quote  # Wave C1: giữ close cùng ngày
@@ -651,14 +706,22 @@ class QuoteService:
         self._cache.set_inflight_bulk(syms, fut)
         try:
             ttl = self._ttl_for_now()
-            quotes = await self._fetch_bulk_retrying(syms)
+            shared = await self._read_shared_store(syms)
+            missing = [s for s in syms if s not in shared] if shared else syms
+            fetched = await self._fetch_bulk_retrying(missing) if missing else []
+            quotes = [*shared.values(), *fetched]
             self._cache.set_bulk_ttl(syms, quotes, ttl)
             quotes = [self._cache.get_last_known(q.ticker) or q for q in quotes]  # Wave C1
-            # Persist last-known to DB — fire-and-forget, never blocks caller
-            asyncio.create_task(
-                _persist_quotes_to_db(self._session_factory, quotes),
-                name="quote_cache_persist",
-            )
+            # Persist last-known to DB — fire-and-forget, never blocks caller.
+            # Only what was fetched live: shared-store rows keep their saved_at.
+            to_persist = [q for q in quotes if q.ticker.upper() not in shared] if shared else quotes
+            if to_persist:
+                asyncio.create_task(
+                    _persist_quotes_to_db(self._session_factory, to_persist),
+                    name="quote_cache_persist",
+                )
+            if shared:
+                _log.debug("quote_service.shared_store_hit", hits=len(shared), live=len(missing))
             fut.set_result(quotes)
             return quotes
         except Exception as exc:
@@ -667,6 +730,12 @@ class QuoteService:
             raise
         finally:
             self._cache.clear_inflight_bulk(syms)
+
+    async def _read_shared_store(self, syms: list[str]) -> dict[str, Quote]:
+        """Fresh quotes from market_quote_cache (S-21); ``{}`` when disabled."""
+        if self._shared_max_age <= 0:
+            return {}
+        return await _load_fresh_quotes_from_db(self._session_factory, syms, self._shared_max_age)
 
     def is_market_open(self) -> bool:
         """Expose guard state — consumed by PnlService via QuoteServiceProtocol."""
