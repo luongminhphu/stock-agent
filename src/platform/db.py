@@ -111,30 +111,15 @@ async def upsert_rows(
     if not conflict_columns and not constraint:
         raise ValueError("upsert_rows: cần conflict_columns hoặc constraint")
     try:
-        if conflict_columns:
-            row_list.sort(key=lambda r: tuple(str(r.get(c, "")) for c in conflict_columns))
         async with session_factory() as session:
-            dialect = session.bind.dialect.name if session.bind is not None else engine.dialect.name
-            dialect_insert: Callable[..., Any]
-            if dialect == "sqlite":
-                from sqlalchemy.dialects.sqlite import insert as _sqlite_insert
-
-                dialect_insert = _sqlite_insert
-            else:
-                from sqlalchemy.dialects.postgresql import insert as _pg_insert
-
-                dialect_insert = _pg_insert
-            stmt: Any = dialect_insert(model).values(row_list)
-            cols = update_columns or [
-                c for c in row_list[0] if c not in set(conflict_columns or ())
-            ]
-            set_ = {c: getattr(stmt.excluded, c) for c in cols}
-            if constraint and dialect != "sqlite":
-                stmt = stmt.on_conflict_do_update(constraint=constraint, set_=set_)
-            else:
-                target = conflict_columns or _constraint_columns(model, constraint)
-                stmt = stmt.on_conflict_do_update(index_elements=target, set_=set_)
-            await session.execute(stmt)
+            await upsert_in_session(
+                session,
+                model,
+                row_list,
+                conflict_columns=conflict_columns,
+                constraint=constraint,
+                update_columns=update_columns,
+            )
             await session.commit()
         return True
     except Exception as exc:
@@ -142,6 +127,49 @@ async def upsert_rows(
 
         get_logger(__name__).warning(log_event, error=str(exc), model=model.__name__, **log_ctx)
         return False
+
+
+async def upsert_in_session(
+    session: Any,
+    model: Any,
+    rows: list[dict[str, Any]],
+    *,
+    conflict_columns: list[str] | None = None,
+    constraint: str | None = None,
+    update_columns: list[str] | None = None,
+) -> None:
+    """INSERT ... ON CONFLICT DO UPDATE inside the caller's transaction (no commit, raises).
+
+    Use when several writes must succeed or fail together; ``upsert_rows`` is the
+    fire-and-forget variant with its own session and commit.
+    """
+    if not rows:
+        return
+    if not conflict_columns and not constraint:
+        raise ValueError("upsert_in_session: cần conflict_columns hoặc constraint")
+    row_list = list(rows)
+    if conflict_columns:
+        # same lock order for concurrent writers (avoids PostgreSQL deadlocks on cross batches)
+        row_list.sort(key=lambda r: tuple(str(r.get(c, "")) for c in conflict_columns))
+    dialect = session.bind.dialect.name if session.bind is not None else engine.dialect.name
+    dialect_insert: Callable[..., Any]
+    if dialect == "sqlite":
+        from sqlalchemy.dialects.sqlite import insert as _sqlite_insert
+
+        dialect_insert = _sqlite_insert
+    else:
+        from sqlalchemy.dialects.postgresql import insert as _pg_insert
+
+        dialect_insert = _pg_insert
+    stmt: Any = dialect_insert(model).values(row_list)
+    cols = update_columns or [c for c in row_list[0] if c not in set(conflict_columns or ())]
+    set_ = {c: getattr(stmt.excluded, c) for c in cols}
+    if constraint and dialect != "sqlite":
+        stmt = stmt.on_conflict_do_update(constraint=constraint, set_=set_)
+    else:
+        target = conflict_columns or _constraint_columns(model, constraint)
+        stmt = stmt.on_conflict_do_update(index_elements=target, set_=set_)
+    await session.execute(stmt)
 
 
 def _constraint_columns(model: Any, constraint_name: str | None) -> list[str]:
