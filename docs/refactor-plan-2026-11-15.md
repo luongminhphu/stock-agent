@@ -788,3 +788,22 @@ docs/design/redesign/_shots/*.png          (bản mẫu desktop + 390 px)
 - Characterization test chạy trên Postgres: conftest hiện chỉ cho phép SQLite. Cần một job CI
   riêng.
 - PurgeCSS chưa được cài trong môi trường này: bundle của `/app` đang ở dạng `--no-purge`.
+
+## Trạng thái Giai đoạn 3 (cập nhật 16/11/2026)
+
+Mỗi màn một PR (readmodel + api), đọc qua đúng một lệnh `/api/v2/screens/*`:
+
+| Bước | PR | Màn / route |
+|---|---|---|
+| 1. Khung app | #85 | quote strip (`/api/v2/shell/market-strip`), tìm mã (`/api/v2/symbols`) |
+| 2. Danh mục | #86 | `#/danh-muc` — `/screens/board` |
+| 3. Chi tiết mã + kế hoạch + quyết định | #87 | `#/ma/:ticker` — `/screens/ticker/{t}` |
+| 4. Hôm nay | #88 | `#/hom-nay` — `/screens/today` |
+| 5. Thị trường | #89 | `#/thi-truong` — `/screens/market` (RRG lazy) |
+| 6. Phái sinh | #90 | `#/phai-sinh` — `/screens/derivatives` |
+| 7. Kế hoạch, Kiểm chứng, Giả lập | PR này | `#/ke-hoach{,/nhat-ky,/kiem-chung}` — `/screens/plans`; `#/phai-sinh/gia-lap` |
+
+**Còn ở dashboard cũ (lệnh ghi):** mua/bán vào danh mục, tạo/sửa kế hoạch, mở/đóng vị thế
+phái sinh, điều khiển giả lập. **Còn mở:** route `/api/v2/market/rrg`, trail RRG, chia đôi
+bảng–chi tiết ở màn rộng, cảnh báo gần mức sai trong "Việc cần làm".
+

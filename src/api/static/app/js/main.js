@@ -4,15 +4,16 @@ import { installShortcuts } from './core/keys.js';
 import { mountMarketStrip } from './components/market-strip.js';
 import { mountSearchBox } from './components/search-box.js';
 
-const placeholder = (title) => () => import('./screens/placeholder.js').then((m) => m.screen(title));
-
 const routes = [
   { path: '/hom-nay', nav: '/hom-nay', load: () => import('./screens/today/index.js') },
   { path: '/danh-muc', nav: '/danh-muc', load: () => import('./screens/board/index.js') },
   { path: '/ma/:ticker', nav: '/danh-muc', load: () => import('./screens/ticker/index.js') },
-  { path: '/ke-hoach', nav: '/ke-hoach', load: placeholder('Kế hoạch') },
+  { path: '/ke-hoach', nav: '/ke-hoach', load: () => import('./screens/plans/index.js').then((m) => m.section('ke-hoach')) },
+  { path: '/ke-hoach/nhat-ky', nav: '/ke-hoach', load: () => import('./screens/plans/index.js').then((m) => m.section('nhat-ky')) },
+  { path: '/ke-hoach/kiem-chung', nav: '/ke-hoach', load: () => import('./screens/plans/index.js').then((m) => m.section('kiem-chung')) },
   { path: '/thi-truong', nav: '/thi-truong', load: () => import('./screens/market/index.js') },
   { path: '/phai-sinh', nav: '/phai-sinh', load: () => import('./screens/derivatives/index.js') },
+  { path: '/phai-sinh/gia-lap', nav: '/phai-sinh', load: () => import('./screens/sim/index.js') },
   { path: '/_thanh-phan', nav: null, load: () => import('./screens/components-demo.js') },
 ];
 

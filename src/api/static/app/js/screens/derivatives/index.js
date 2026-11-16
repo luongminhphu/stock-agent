@@ -8,7 +8,9 @@ import { derivativesView } from './view.js';
 
 export function mount(el) {
   render(el, html`<section class="derivatives">
-    <h1 class="page-title" tabindex="-1">Phái sinh</h1><div data-body></div>
+    <h1 class="page-title" tabindex="-1">Phái sinh</h1>
+    <nav class="subnav" aria-label="Mục trong Phái sinh"><a href="#/phai-sinh" aria-current="page">Sổ và phòng hộ</a><a href="#/phai-sinh/gia-lap">Giả lập</a></nav>
+    <div data-body></div>
     <p class="footnote">Mở hoặc đóng vị thế phái sinh: dùng <a href="/dashboard">dashboard hiện tại</a> trong lúc chờ chuyển xong.</p></section>`);
   const body = el.querySelector('[data-body]');
   const store = createStore((_, signal) => get('/api/v2/screens/derivatives', { signal }), { isEmpty: () => false });
