@@ -97,15 +97,15 @@ class SizingResult:
         lines = [
             f"Tối đa **{self.max_qty:,} cp** (~{self.max_value_vnd:,.0f}đ, "
             f"{self.portfolio_pct_after:.1f}% NAV)",
-            f"Stop {self.stop_price:,.0f}đ ({self.stop_source}) → rủi ro "
+            f"Stop-loss {self.stop_price:,.0f}đ ({self.stop_source}) → Risk per trade "
             f"{self.risk_budget_vnd:,.0f}đ ({self.risk_per_trade_pct:.1%} NAV)",
         ]
         if self.cap_reason == "concentration":
-            lines.append("Bị giới hạn bởi ngưỡng tập trung, không phải stop loss")
+            lines.append("Bị giới hạn bởi ngưỡng tập trung, không phải Stop-loss")
         elif self.cap_reason == "cash":
-            lines.append("Bị giới hạn bởi tiền mặt khả dụng")
+            lines.append("Bị giới hạn bởi Cash khả dụng")
         if not self.cash_known:
-            lines.append("_(tiền mặt ước tính — set PORTFOLIO_CASH_VND trong .env để chính xác)_")
+            lines.append("_(Cash ước tính — set PORTFOLIO_CASH_VND trong .env để chính xác)_")
         if self.pyramiding_note:
             lines.append(f"⚠️ {self.pyramiding_note}")
         if self.sector_note:
@@ -220,7 +220,7 @@ class PositionSizingService:
                 cap_reason="invalid",
                 warnings=[
                     f"stop_price ({stop_price:,.0f}) >= entry ({entry_price:,.0f}) — "
-                    "kiểm tra lại stop_loss của thesis"
+                    "kiểm tra lại Stop-loss của Thesis"
                 ],
             )
 
@@ -343,10 +343,10 @@ class PositionSizingService:
             portfolio_pct_after=0.0,
             cap_reason="averaging_down_blocked",
             warnings=[
-                f"Đang giữ {position.qty:,.0f} {ticker} với giá vốn TB "
+                f"Đang giữ {position.qty:,.0f} {ticker} với Avg cost "
                 f"{position.avg_cost:,.0f}đ, giá hiện tại {entry_price:,.0f}đ thấp hơn — "
-                "mua thêm là bình quân giá xuống. Livermore: đừng cứu vị thế thua "
-                "bằng cách mua thêm, hãy cắt lỗ hoặc chờ giá vượt lại giá vốn."
+                "mua thêm là bình quân giá xuống. Livermore: đừng cứu Position thua "
+                "bằng cách mua thêm, hãy cắt theo Stop-loss hoặc chờ giá vượt lại Avg cost."
             ],
         )
 
@@ -378,7 +378,7 @@ class PositionSizingService:
                 return ""
 
             return (
-                f"Mua thêm {ticker} khi đang lãi (giá {entry_price:,.0f}đ > vốn TB "
+                f"Mua thêm {ticker} khi đang lãi (giá {entry_price:,.0f}đ > Avg cost "
                 f"{position.avg_cost:,.0f}đ) nhưng không có tín hiệu breakout mới trong "
                 "48h — kiểm tra lại đây có phải pivotal point thật hay chỉ vì đang lãi nên tự tin mua thêm."
             )
@@ -450,8 +450,8 @@ class PositionSizingService:
                 return ""
 
             return (
-                f"Mua {ticker} ({target_sector}) sẽ đẩy tỷ trọng ngành này lên "
-                f"~{projected_pct:.1f}% NAV (ngưỡng cảnh báo {threshold_pct:.0f}%) — "
+                f"Mua {ticker} ({target_sector}) sẽ đẩy Weight của Sector này lên "
+                f"~{projected_pct:.1f}% NAV (ngưỡng Alert {threshold_pct:.0f}%) — "
                 "kiểm tra lại đây có phải tập trung chủ đích (investor_preferred_sectors) "
                 "hay đang gom quá tay vào 1 nhóm ngành tương quan cao."
             )

@@ -148,11 +148,11 @@ class DerivSimService:
         assert cfg is not None
         if series is not None:
             if series not in SERIES_ORDER:
-                raise DerivSimError(f"Kỳ hạn phải là một trong {', '.join(SERIES_ORDER)}.")
+                raise DerivSimError(f"Expiry phải là một trong {', '.join(SERIES_ORDER)}.")
             cfg.series = series
         if qty is not None:
             if not 1 <= qty <= 1000:
-                raise DerivSimError("Số HĐ phải từ 1 đến 1000.")
+                raise DerivSimError("Số Contract phải từ 1 đến 1000.")
             cfg.qty = qty
         if stop_points is not None or clear_stop:
             cfg.stop_points = None if clear_stop else abs(float(stop_points or 0)) or None
