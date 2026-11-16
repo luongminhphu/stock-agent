@@ -1,7 +1,7 @@
 // decision-actions.js — act on journal entries (v1 paths, plan §3.5):
 //   "Chấm kết quả":       POST /api/v1/decisions/{id}/evaluate (price comparison, no AI)
-//   "Rút bài học (AI)":   GET  /api/v1/decisions/{id}/replay   (AI, opt-in; persists the lesson)
-import { get, post } from '../../core/api.js';
+//   "Rút bài học (AI)":   POST /api/v1/decisions/{id}/replay   (AI, opt-in; persists the lesson)
+import { post } from '../../core/api.js';
 import { html } from '../../core/escape.js';
 import { fmtPct } from '../../core/format.js';
 import { openDialog, toast } from '../../components/feedback.js';
@@ -46,7 +46,7 @@ export function replayView(r) {
 export async function replayDecision(button, id, { onDone = () => {} } = {}) {
   const restore = pending(button, 'AI đang xem…');
   try {
-    const r = await get(`/api/v1/decisions/${id}/replay`);
+    const r = await post(`/api/v1/decisions/${id}/replay`);
     openDialog({ title: 'Bài học từ quyết định', body: replayView(r) }).addEventListener('close', () => onDone(), { once: true });
   } catch (err) {
     toast(aiErrorMessage(err), { error: true });
