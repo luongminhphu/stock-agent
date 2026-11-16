@@ -75,6 +75,8 @@ def create_bot() -> commands.Bot:
         intents=intents,
         help_command=None,
         tree_cls=OwnerOnlyTree,
+        # SEC-15: AI and user text never pings @everyone, roles or users.
+        allowed_mentions=discord.AllowedMentions.none(),
     )
     if not settings.owner_user_id.strip():
         logger.error(

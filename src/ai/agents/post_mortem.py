@@ -7,6 +7,7 @@ passes the closed-thesis context (A-30: domain segments never call AIClient).
 from __future__ import annotations
 
 from src.ai.client import AIClient
+from src.ai.prompts._spec import data_block, data_inline
 from src.ai.schemas import PostMortemOutput
 
 SYSTEM_PROMPT = """\
@@ -34,13 +35,13 @@ def build_prompt(
 ) -> str:
     parts = [
         f"Ticker: {ticker}",
-        f"Thesis: {title}",
-        f"Summary: {summary}",
-        f"Close reason: {close_reason}",
+        f"Thesis: {data_inline(title)}",
+        f"Summary: {data_inline(summary)}",
+        f"Close reason: {data_inline(close_reason)}",
         f"P&L: {pnl_str}",
     ]
     if lesson_context:
-        parts.append(f"\nBài học lịch sử liên quan:\n{lesson_context}")
+        parts.append(f"\nBài học lịch sử liên quan:\n{data_block('lessons', lesson_context)}")
     parts.append("\nHãy thực hiện post-mortem và trả về structured output.")
     return "\n".join(parts)
 

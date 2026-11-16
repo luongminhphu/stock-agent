@@ -13,6 +13,7 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 from src.ai.client import AIClient
+from src.ai.prompts._spec import data_block
 from src.platform.logging import get_logger
 
 logger = get_logger(__name__)
@@ -47,7 +48,7 @@ class PlanExplanation(BaseModel):
 
 def build_user_prompt(plan: dict[str, Any], baserate: dict[str, Any] | None) -> str:
     payload = {"ke_hoach": plan, "tien_le": baserate or "không có"}
-    return json.dumps(payload, ensure_ascii=False, default=str)
+    return data_block("plan", json.dumps(payload, ensure_ascii=False, default=str))
 
 
 class PlanExplainer:

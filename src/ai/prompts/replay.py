@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from src.ai.prompts._spec import PromptSpec, schema_block
+from src.ai.prompts._spec import PromptSpec, data_inline, schema_block
 from src.ai.schemas import ReplayOutput
 
 
@@ -80,6 +80,10 @@ SPEC = PromptSpec(
 )
 
 
+def _d(value: object) -> str:
+    return data_inline(value) if value else "N/A"
+
+
 def build_user_prompt(ctx: ReplayContext) -> str:
     decision_price = (
         f"{ctx.price_at_decision:,.0f} VND" if ctx.price_at_decision is not None else "N/A"
@@ -104,15 +108,15 @@ Bối cảnh lúc ra quyết định:
 - Giá tại thời điểm: {decision_price}
 - Điểm thesis: {thesis_score}
 - Điểm sức khoẻ thesis: {health_score}
-- Signal đang active: {ctx.active_signal or "N/A"}
-- Tóm tắt brief: {ctx.brief_summary or "N/A"}
-- Lý do của nhà đầu tư: {ctx.rationale or "N/A"}"""
+- Signal đang active: {_d(ctx.active_signal)}
+- Tóm tắt brief: {_d(ctx.brief_summary)}
+- Lý do của nhà đầu tư: {_d(ctx.rationale)}"""
 
     if ctx.entry_signal_ref:
-        prompt += f"\n- Entry signal ref: {ctx.entry_signal_ref}"
+        prompt += f"\n- Entry signal ref: {_d(ctx.entry_signal_ref)}"
 
     if ctx.exit_reason:
-        prompt += f"\n- Lý do đóng lệnh (exit_reason): {ctx.exit_reason}"
+        prompt += f"\n- Lý do đóng lệnh (exit_reason): {_d(ctx.exit_reason)}"
 
     prompt += f"""
 

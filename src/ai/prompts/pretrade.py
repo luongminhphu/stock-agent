@@ -4,7 +4,7 @@ Owner: ai segment.
 
 from __future__ import annotations
 
-from src.ai.prompts._spec import PromptSpec, schema_block, with_persona
+from src.ai.prompts._spec import PromptSpec, data_block, schema_block, with_persona
 from src.ai.schemas import PreTradeCheckOutput
 
 _DOMAIN_RULES = """\
@@ -135,16 +135,16 @@ Hành động: {action} — {action_line}
 {qty_line}
 
 === VỊ THẾ HIỆN TẠI ===
-{portfolio_context or f"Không có vị thế {ticker} trong danh mục."}
+{data_block("portfolio", portfolio_context) if portfolio_context else f"Không có vị thế {ticker} trong danh mục."}
 
 === LUẬN ĐIỂM ===
-{thesis_context or "Không có thesis active cho mã này."}
+{data_block("thesis", thesis_context) if thesis_context else "Không có thesis active cho mã này."}
 
 === TÍN HIỆU SCAN ===
-{signal_context or "Không có scan signal gần đây cho mã này."}
+{data_block("scan", signal_context) if signal_context else "Không có scan signal gần đây cho mã này."}
 
 === BRIEF HÔM NAY ===
-{brief_context or "Brief hôm nay không đề cập mã này."}
+{data_block("brief", brief_context) if brief_context else "Brief hôm nay không đề cập mã này."}
 """
 
     if ticker_context:
@@ -163,13 +163,13 @@ Hành động: {action} — {action_line}
     if investor_profile:
         prompt += f"""
 === PROFILE NHÀ ĐẦU TƯ ===
-{investor_profile}
+{data_block("investor_profile", investor_profile)}
 """
 
     if past_lessons:
         prompt += f"""
 === LỊCH SỬ QUYẾT ĐỊNH ===
-{past_lessons}
+{data_block("past_lessons", past_lessons)}
 """
 
     prompt += f"""
