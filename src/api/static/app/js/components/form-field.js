@@ -27,8 +27,7 @@ export function showFieldErrors(form, summary, prefix, errors) {
     const msg = errors[f.dataset.field];
     const p = f.querySelector('.field-error');
     const input = f.querySelector('input, select, textarea');
-    p.hidden = !msg;
-    p.textContent = msg ?? '';
+    if (p) { p.hidden = !msg; p.textContent = msg ?? ''; }
     if (!input) return;
     if (msg) input.setAttribute('aria-invalid', 'true'); else input.removeAttribute('aria-invalid');
   });
@@ -56,4 +55,17 @@ export function pending(button, text) {
   button.disabled = true;
   button.textContent = text;
   return () => { button.disabled = false; button.textContent = old; };
+}
+
+/** Empty modal <dialog> with a title and a "Hủy" button; caller fills, wires and shows it. */
+export function formDialog(prefix, title, inner) {
+  const d = document.createElement('dialog');
+  d.className = 'modal';
+  d.setAttribute('closedby', 'closerequest');
+  d.setAttribute('aria-labelledby', `${prefix}-title`);
+  render(d, html`<header><h2 id="${prefix}-title">${title}</h2><button class="btn" type="button" data-close>Hủy</button></header>${inner}`);
+  d.querySelector('[data-close]').addEventListener('click', () => d.close());
+  d.addEventListener('close', () => d.remove());
+  document.body.append(d);
+  return d;
 }

@@ -1,10 +1,11 @@
 // screens/sim — "Giả lập VN30F" (#/phai-sinh/gia-lap): reads the existing simulator view
-// (GET /api/v1/derivatives/sim). Writes (start/stop/config/reset) stay on the legacy dashboard.
+// (GET /api/v1/derivatives/sim). Start/stop, config and reset via sim-dialog.js (v1 write paths).
 import { get } from '../../core/api.js';
 import { html, render } from '../../core/escape.js';
 import { createStore } from '../../core/store.js';
 import { renderState } from '../../components/state-view.js';
 import { simView } from './view.js';
+import { openSimConfig, openSimReset, toggleSim } from './sim-dialog.js';
 
 export function mount(el) {
   render(el, html`<section class="sim">
@@ -16,6 +17,16 @@ export function mount(el) {
   const unsubscribe = store.subscribe((state) => {
     if (!renderState(body, state, { onRetry: () => store.load(), rows: 6 })) render(body, simView(state.data));
   });
+  const onClick = (e) => {
+    const config = store.state.data?.config;
+    if (!config) return;
+    const reload = () => store.load();
+    const tg = e.target.closest('[data-sim-toggle]');
+    if (tg) toggleSim({ active: config.active, button: tg, onSaved: reload });
+    else if (e.target.closest('[data-sim-config]')) openSimConfig({ config, onSaved: reload });
+    else if (e.target.closest('[data-sim-reset]')) openSimReset({ onSaved: reload });
+  };
+  body.addEventListener('click', onClick);
   store.load();
-  return () => { unsubscribe(); store.dispose(); };
+  return () => { body.removeEventListener('click', onClick); unsubscribe(); store.dispose(); };
 }

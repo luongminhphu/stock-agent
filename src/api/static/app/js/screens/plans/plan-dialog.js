@@ -6,7 +6,7 @@ import { get, post, request } from '../../core/api.js';
 import { html, render } from '../../core/escape.js';
 import { fmtDate, fmtPrice } from '../../core/format.js';
 import { toast } from '../../components/feedback.js';
-import { field, parseNumber, pending, showFieldErrors, wireSummary } from '../../components/form-field.js';
+import { field, formDialog, parseNumber, pending, showFieldErrors, wireSummary } from '../../components/form-field.js';
 
 const P = 'pln';
 const NOW = { dung: ['chip--ok', 'đang đúng'], sai: ['chip--bad', 'đang sai'], chua_ro: ['chip--none', 'chưa rõ'] };
@@ -59,17 +59,7 @@ export function buildPlanPatch(v, plan) {
   return { body };
 }
 
-function shell(title, inner) {
-  const d = document.createElement('dialog');
-  d.className = 'modal';
-  d.setAttribute('closedby', 'closerequest');
-  d.setAttribute('aria-labelledby', `${P}-title`);
-  render(d, html`<header><h2 id="${P}-title">${title}</h2><button class="btn" type="button" data-close>Hủy</button></header>${inner}`);
-  d.querySelector('[data-close]').addEventListener('click', () => d.close());
-  d.addEventListener('close', () => d.remove());
-  document.body.append(d);
-  return d;
-}
+const shell = (title, inner) => formDialog(P, title, inner);
 
 const levelFields = (v = {}) => html`<div class="field-row three">
   ${field(P, 'entry', 'Giá vào', html`<input id="${P}-entry" name="entry" inputmode="decimal" autocomplete="off" value="${v.entry ?? ''}" aria-describedby="${P}-entry-err">`)}

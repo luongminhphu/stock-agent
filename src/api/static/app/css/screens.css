@@ -54,7 +54,7 @@
   .journal li { padding: var(--s3) 0; border-top: 1px solid var(--rule); display: grid; gap: var(--s1); font-size: var(--fs-sm); }
   .journal li:first-child { border-top: 0; padding-top: 0; }
   .journal li > div { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
-  .ticker .card > header .btn { margin-left: auto; }
+  .card > header .btn { margin-left: auto; }
 
   /* today — "Hôm nay" (prototype C brief.html) */
   .phases { display: flex; flex-wrap: wrap; gap: var(--s2); margin-bottom: var(--s2); }
@@ -150,6 +150,10 @@
   .beliefs-pick input { margin-top: var(--s1); accent-color: var(--accent); }
   .beliefs-pick small { display: block; color: var(--text-muted); }
   .beliefs-pick .chip { margin-left: var(--s1); }
+  .check { display: flex; gap: var(--s3); align-items: center; min-height: 44px; cursor: pointer; }
+  .check input { accent-color: var(--accent); width: 18px; height: 18px; }
+  .sim-controls { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; }
+  .sim-controls [data-sim-reset] { margin-left: auto; }
   .error-summary { border: 1px solid var(--down); border-radius: var(--radius-sm); padding: var(--s3); font-size: var(--fs-sm); }
   .error-summary ul { margin: var(--s1) 0 0; padding-left: var(--s5); }
   .error-summary a { color: var(--down); }
