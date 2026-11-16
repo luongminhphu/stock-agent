@@ -153,7 +153,8 @@ export function journalView(t, d) {
           j.price ? html` · <span class="num">${fmtPrice(j.price)}</span>` : ''}${j.quantity ? html` · ${fmtPrice(j.quantity)} cp` : ''}</span>
           ${j.verdict ? html`<span class="chip ${VERDICT[j.verdict]?.[0] ?? 'chip--none'}">${VERDICT[j.verdict]?.[1] ?? j.verdict}${
             j.pnl != null ? ` ${fmtPct(j.pnl)}` : ''}</span>` : ''}</div>
-        <p>${j.rationale}</p></li>`)}</ol>`
+        <p>${j.rationale}</p>
+        ${!j.verdict ? html`<div class="row-actions"><button class="btn btn--quiet" type="button" data-evaluate="${j.id}" aria-label="Chấm kết quả quyết định ngày ${fmtDate(j.at)}">Chấm kết quả</button></div>` : ''}</li>`)}</ol>`
       : html`<p class="muted">Chưa ghi quyết định nào cho ${t}.</p>`}
   </div></div>`;
 }

@@ -11,6 +11,7 @@ import { openTradeDialog } from './trade-dialog.js';
 import { openAdjustDialog, openHistory, openLockDialog, openPositionEditDialog } from './position-manage.js';
 import { openPlanClose, openPlanCreate, openPlanEdit } from '../plans/plan-dialog.js';
 import { openPlanDetail } from '../plans/plan-detail.js';
+import { evaluateDecision } from '../plans/decision-actions.js';
 import { mainHorizon, planLevels, tickerView } from './view.js';
 
 export function mount(el, { ticker }) {
@@ -72,6 +73,14 @@ export function mount(el, { ticker }) {
       return;
     }
     const reload = () => store.load();
+    const ev = e.target.closest('[data-evaluate]');
+    if (ev) {
+      evaluateDecision(ev, ev.dataset.evaluate, { onDone: async () => {
+        await store.load();
+        body.querySelector('[data-decide]')?.focus();
+      } });
+      return;
+    }
     const pos = e.target.closest('[data-pos]');
     if (pos && d?.position) {
       const kind = pos.dataset.pos;

@@ -118,6 +118,7 @@
   .detail-sec > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2); }
   .detail-sec h3 { font-size: var(--fs-md); font-weight: 600; }
   .detail h4, .advice h4 { font-size: var(--fs-sm); font-weight: 600; margin-top: var(--s2); }
+  .advice .notes { margin-top: 0; }
   .detail .row-actions { margin-top: var(--s1); }
   .sim-status { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; margin-bottom: var(--s4); }
   .sim .hero { grid-template-columns: repeat(3, minmax(0, 1fr)); }

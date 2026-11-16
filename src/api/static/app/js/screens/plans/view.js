@@ -49,7 +49,9 @@ export function journalList(journal) {
       ${j.verdict ? html`<span class="chip ${VERDICT[j.verdict]?.[0] ?? 'chip--none'}">${VERDICT[j.verdict]?.[1] ?? j.verdict}${j.pnl != null ? ` ${fmtPct(j.pnl)}` : ''}</span>`
         : html`<span class="chip chip--none">Chưa có kết quả</span>`}</div>
     <p>${j.rationale}</p>
-    ${j.lesson ? html`<p class="ai-note lesson">Bài học: ${j.lesson}</p>` : ''}</li>`)}</ol></div></div>`;
+    ${j.lesson ? html`<p class="ai-note lesson">Bài học: ${j.lesson}</p>` : ''}
+    ${!j.verdict ? html`<div class="row-actions"><button class="btn btn--quiet" type="button" data-evaluate="${j.id}" aria-label="Chấm kết quả quyết định ${j.ticker} ngày ${fmtDate(j.at)}">Chấm kết quả</button></div>`
+      : !j.lesson ? html`<div class="row-actions"><button class="btn btn--quiet" type="button" data-replay="${j.id}" aria-label="Rút bài học bằng AI cho quyết định ${j.ticker} ngày ${fmtDate(j.at)}">Rút bài học (AI)</button></div>` : ''}</li>`)}</ol></div></div>`;
 }
 
 export function verifyView(tally, accuracy) {
