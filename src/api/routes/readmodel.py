@@ -29,7 +29,6 @@ from fastapi import APIRouter, HTTPException, Query
 from src.api.deps import DbSession, UserId
 from src.platform.bootstrap import get_quote_service, get_ticker_context_service
 from src.portfolio.eod_snapshot_service import EodSnapshotService
-from src.portfolio.repository import PortfolioRepository
 from src.readmodel.dashboard_service import DashboardService
 from src.readmodel.enrichment import (
     build_price_map,
@@ -38,6 +37,7 @@ from src.readmodel.enrichment import (
     list_thesis_tickers,
     resolve_thesis_ticker,
 )
+from src.readmodel.lookups import open_positions
 from src.readmodel.portfolio_query_service import build_trades_payload
 from src.readmodel.schemas import (
     AttentionPanelResponse,
@@ -340,8 +340,7 @@ async def get_portfolio_trades(user_id: UserId, session: DbSession) -> dict[str,
          chưa/miss ghi và loại vị thế đã đóng (snapshot cũ không bao giờ bị xoá).
     """
     quote_svc = get_quote_service()
-    repo = PortfolioRepository(session)
-    live_positions = [p for p in await repo.list_open_positions(user_id) if p.qty > 0]
+    live_positions = [p for p in await open_positions(session, user_id) if p.qty > 0]
 
     if not live_positions:
         return build_trades_payload([], {}, {}, market_open=False)

@@ -145,10 +145,10 @@ async def get_hedge(
     svc: Any = Depends(get_derivatives_service),
 ) -> HedgeResponse:
     """Phòng hộ danh mục cổ phiếu đang mở bằng Short HĐTL VN30 theo beta 120 phiên."""
-    from src.portfolio.repository import PortfolioRepository
     from src.readmodel.derivatives_screen import HedgeUnavailableError, hedge_view
+    from src.readmodel.lookups import open_positions
 
-    positions = await PortfolioRepository(session).list_open_positions(user_id)
+    positions = await open_positions(session, user_id)
     if not positions:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Chưa có vị thế mở.")
     try:
