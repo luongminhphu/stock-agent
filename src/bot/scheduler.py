@@ -1422,19 +1422,10 @@ class EodCloseCaptureScheduler:
 
     async def _collect_universe(self) -> list[str]:
         """Vị thế mở + watchlist (mọi user) + thesis active của scheduler_user_id."""
-        from src.portfolio.repository import PortfolioRepository
-        from src.thesis.repository import ThesisRepository
-        from src.watchlist.repository import WatchlistRepository
+        from src.readmodel.universe_query import eod_capture_tickers
 
         user_id = getattr(settings, "scheduler_user_id", None)
-        tickers: set[str] = set()
-        async with AsyncSessionLocal() as session:
-            tickers.update(await WatchlistRepository(session).list_all_tickers())
-            if user_id:
-                positions = await PortfolioRepository(session).list_open_positions(str(user_id))
-                tickers.update(p.ticker for p in positions)
-                tickers.update(await ThesisRepository(session).list_active_tickers(str(user_id)))
-        return sorted(t.upper() for t in tickers if t)
+        return await eod_capture_tickers(str(user_id) if user_id else None)
 
 
 # ---------------------------------------------------------------------------
