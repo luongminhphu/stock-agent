@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections import defaultdict
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -18,6 +18,7 @@ from src.thesis.models import (
     Assumption,
     Catalyst,
     CatalystStatus,
+    DecisionLog,
     RecommendationStatus,
     ReviewRecommendation,
     Thesis,
@@ -255,6 +256,17 @@ class ThesisRepository:
         return result.scalar_one()
 
     async def delete(self, thesis: Thesis) -> None:
+        """Delete a thesis and its owned children; keep its decision journal (D-07).
+
+        decision_logs.thesis_id is FK ON DELETE SET NULL on PostgreSQL. The explicit
+        UPDATE makes the outcome identical where FKs are not enforced (SQLite).
+        """
+        await self._session.execute(
+            update(DecisionLog)
+            .where(DecisionLog.thesis_id == thesis.id)
+            .values(thesis_id=None)
+            .execution_options(synchronize_session="fetch")
+        )
         await self._session.delete(thesis)
         await self._session.flush()
 

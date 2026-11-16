@@ -177,8 +177,12 @@ class Thesis(Base):
     reviews: Mapped[list[ThesisReview]] = relationship(
         back_populates="thesis", cascade="all, delete-orphan"
     )
+    # D-07 (owner approved): the decision journal outlives its thesis. Deleting a
+    # thesis sets decision_logs.thesis_id to NULL (FK ON DELETE SET NULL, migration
+    # 0011); no delete/delete-orphan cascade, and passive_deletes so the ORM does not
+    # load the journal just to delete it.
     decision_logs: Mapped[list[DecisionLog]] = relationship(
-        back_populates="thesis", cascade="all, delete-orphan"
+        back_populates="thesis", cascade="save-update, merge", passive_deletes=True
     )
 
     @property
@@ -370,7 +374,7 @@ class DecisionLog(Base):
     # user has no thesis on yet (the most common /pretrade usage). Execution
     # decisions (BUY/SELL/...) always carry a real thesis_id.
     thesis_id: Mapped[int | None] = mapped_column(
-        ForeignKey("theses.id", ondelete="CASCADE"), index=True, nullable=True
+        ForeignKey("theses.id", ondelete="SET NULL"), index=True, nullable=True
     )
     user_id: Mapped[str] = mapped_column(String(64), index=True)
     ticker: Mapped[str] = mapped_column(String(20), index=True)
@@ -430,4 +434,4 @@ class DecisionLog(Base):
         DateTime(timezone=True), nullable=True
     )
 
-    thesis: Mapped[Thesis] = relationship(back_populates="decision_logs")
+    thesis: Mapped[Thesis | None] = relationship(back_populates="decision_logs")
