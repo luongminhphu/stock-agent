@@ -107,6 +107,7 @@ export function boardView({ data, meta }, filter) {
     <div class="filters" role="group" aria-label="Lọc danh mục">
       ${FILTERS.map((f) => html`<button type="button" class="btn" data-filter="${f.key}" aria-pressed="${String(f.key === filter)}">${f.label} · ${count(f.key)}</button>`)}
       <span class="legend" aria-hidden="true"><span><i class="w"></i>1 đợt có lãi</span><span><i class="l"></i>1 đợt lỗ</span></span>
+      <button type="button" class="btn" data-watch-add>Thêm mã theo dõi</button>
     </div>
     ${held.length ? html`<section class="board-group" aria-labelledby="g-held"><h2 id="g-held">Đang nắm <span>${held.length} mã</span></h2>
       ${boardTable('held', 'Các mã đang nắm', held, domain)}</section>` : ''}
