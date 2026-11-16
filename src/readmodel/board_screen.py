@@ -28,6 +28,7 @@ from typing import Any
 from src.platform.logging import get_logger
 from src.readmodel.position_board import (
     MAIN_HORIZON,
+    BoardInputs,
     BoardRow,
     PositionBoardService,
     build_rows,
@@ -168,7 +169,7 @@ class BoardScreenQuery:
         self._quotes = quote_service
         self._baserate = baserate_service
 
-    async def _board(self, user_id: str) -> Any:
+    async def _board(self, user_id: str) -> BoardInputs:
         async with self._sessions() as session:
             return await PositionBoardService(session, self._quotes, self._baserate).collect(
                 user_id
@@ -179,9 +180,11 @@ class BoardScreenQuery:
             return await open_plan_lights(session, user_id)
 
     async def run(self, user_id: str, today: date) -> tuple[dict[str, Any], list[str]]:
-        board_res, plans_res = await asyncio.gather(
+        results = await asyncio.gather(
             self._board(user_id), self._plans(user_id), return_exceptions=True
         )
+        board_res = results[0]
+        plans_res = results[1]
         if isinstance(board_res, BaseException):
             raise board_res
         partial: list[str] = []
