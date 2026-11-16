@@ -5,6 +5,7 @@ import { html, render } from '../../core/escape.js';
 import { createStore } from '../../core/store.js';
 import { renderState } from '../../components/state-view.js';
 import { plansView, SECTIONS, subNav } from './view.js';
+import { openPlanClose, openPlanCreate, openPlanEdit } from './plan-dialog.js';
 
 export function section(key) {
   return {
@@ -18,8 +19,18 @@ export function section(key) {
       const unsubscribe = store.subscribe((state) => {
         if (!renderState(body, state, { onRetry: () => store.load(), rows: 6 })) render(body, plansView(state.data, key));
       });
+      const onClick = (e) => {
+        const reload = () => store.load();
+        const find = (id) => store.state.data?.data?.plans?.find((p) => String(p.id) === id);
+        if (e.target.closest('[data-plan-new]')) { openPlanCreate({ onSaved: reload }); return; }
+        const ed = e.target.closest('[data-plan-edit]');
+        if (ed && find(ed.dataset.planEdit)) { openPlanEdit({ plan: find(ed.dataset.planEdit), onSaved: reload }); return; }
+        const cl = e.target.closest('[data-plan-close]');
+        if (cl && find(cl.dataset.planClose)) openPlanClose({ plan: find(cl.dataset.planClose), onSaved: reload });
+      };
+      body.addEventListener('click', onClick);
       store.load();
-      return () => { unsubscribe(); store.dispose(); };
+      return () => { body.removeEventListener('click', onClick); unsubscribe(); store.dispose(); };
     },
   };
 }

@@ -56,6 +56,8 @@
   .btn--primary { background: var(--accent); color: var(--bg); border-color: var(--accent); }
   .btn--primary:hover { background: var(--accent); filter: brightness(1.08); }
   .btn--primary:active { background: var(--accent); filter: brightness(0.92); }
+  .btn--danger { background: var(--down); color: var(--bg); border-color: var(--down); }
+  .btn--danger:hover { background: var(--down); filter: brightness(1.08); }
   .btn[disabled] { opacity: .55; cursor: not-allowed; }
 
   /* price tones: colour + glyph, never colour alone. The glyph is decorative (the +/− sign or
