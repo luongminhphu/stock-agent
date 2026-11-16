@@ -51,7 +51,7 @@ def test_bearish_holding_suggests_tighten_and_no_levels() -> None:
     ns = next_step(_Rep("NGHIENG_TRANH", path=PATH), holding=True)
     assert ns.tone == CAUTION and ns.stop_price is None
     assert "~23.750" in ns.steps[0]
-    assert next_step(_Rep("NGHIENG_TRANH"), holding=False).headline.startswith("Tiền lệ bất lợi")
+    assert next_step(_Rep("NGHIENG_TRANH"), holding=False).headline.startswith("Base rate bất lợi")
 
 
 def test_neutral_and_insufficient() -> None:

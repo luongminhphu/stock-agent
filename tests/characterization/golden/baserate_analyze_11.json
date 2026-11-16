@@ -78,7 +78,7 @@
  ],
  "matching_days": 147,
  "notes": [
-  "Không đủ tiền lệ khớp toàn bộ trạng thái — đã bỏ điều kiện: volume, momentum_3m, earnings, valuation"
+  "Không đủ Sample khớp toàn bộ trạng thái — đã bỏ điều kiện: volume, momentum_3m, earnings, valuation"
  ],
  "outcomes": {
   "120": {

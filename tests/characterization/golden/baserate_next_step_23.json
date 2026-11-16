@@ -1,6 +1,6 @@
 {
  "holding": {
-  "headline": "Không có lợi thế thống kê — giữ theo Kế hoạch nắm giữ, không mua thêm.",
+  "headline": "Không có lợi thế thống kê — giữ theo Plan, không mua thêm.",
   "plan_cta": true,
   "review_sessions": 120,
   "steps": [
@@ -16,8 +16,8 @@
   "plan_cta": false,
   "review_sessions": null,
   "steps": [
-   "Thêm vào Watchlist — app báo khi trạng thái chuyển Bullish/Bearish.",
-   "Các lần trước thường sụt tới 21% trong kỳ trước khi có kết quả — chỉ vào lệnh với khối lượng chịu được mức sụt này."
+   "Thêm vào Watchlist — app báo khi trạng thái chuyển Lean buy/Lean avoid.",
+   "Các lần trước thường sụt tới 21% trong kỳ trước khi có kết quả — chỉ vào lệnh với Qty chịu được mức sụt này."
   ],
   "stop_price": null,
   "target_price": null,

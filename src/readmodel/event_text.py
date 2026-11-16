@@ -24,9 +24,9 @@ _LABEL_MAP: dict[str, str] = {
     "confidence": "Confidence",
     "risk_signals": "Rủi ro",
     "next_watch_items": "Cần theo dõi",
-    "entry_price": "Giá vào",
-    "target_price": "Mục tiêu",
-    "stop_loss": "Stop loss",
+    "entry_price": "Entry",
+    "target_price": "Target",
+    "stop_loss": "Stop-loss",
     "score": "Score",
     "pnl_pct": "P&L",
     "price": "Giá",
@@ -36,7 +36,7 @@ _LABEL_MAP: dict[str, str] = {
     "catalyst_id": "Catalyst",
     "assumption_health": "Assumption health",
     "catalyst_progress": "Catalyst progress",
-    "risk_reward": "Risk/reward",
+    "risk_reward": "Reward/Risk",
     "review_confidence": "AI confidence",
 }
 
