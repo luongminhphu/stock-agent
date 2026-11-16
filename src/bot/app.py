@@ -115,7 +115,6 @@ def create_bot() -> commands.Bot:
             _start_signal_reaction_listener(bot)
             _start_invalidation_subscriber(bot)
             _start_position_risk_subscriber(bot)  # portfolio loss threshold → Discord
-            _start_portfolio_snapshot_scheduler(bot)  # portfolio snapshot 08:15 ICT
             _start_investor_profile_scheduler(bot)  # investor profile snapshot 08:20 ICT
             _start_eod_close_capture_scheduler(bot)  # giá đóng cửa 14:50 + 15:05 ICT
             _start_plan_check_scheduler(bot)  # kế hoạch nắm giữ 15:30 ICT
@@ -400,19 +399,6 @@ def _start_position_risk_subscriber(bot: commands.Bot) -> None:
     subscriber.set_client(bot)
     subscriber.register()
     logger.info("bot.position_risk_subscriber.registered", channel_id=channel_id)
-
-
-def _start_portfolio_snapshot_scheduler(bot: commands.Bot) -> None:
-    """Start PortfolioSnapshotScheduler — 08:15 ICT weekdays.
-
-    Emits PortfolioSnapshotRequestedEvent so portfolio/snapshot_listener.py
-    builds PortfolioSnapshotReadyEvent before IntelligenceEngine (08:35 ICT).
-    """
-    from src.bot.scheduler import PortfolioSnapshotScheduler
-
-    scheduler = PortfolioSnapshotScheduler(bot)
-    _keep(bot, scheduler)
-    logger.info("bot.portfolio_snapshot_scheduler.started")
 
 
 def _start_investor_profile_scheduler(bot: commands.Bot) -> None:

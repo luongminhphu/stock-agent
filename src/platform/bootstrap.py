@@ -346,14 +346,6 @@ async def bootstrap() -> None:
         container.proactive_watch_listener.register()
         logger.info("platform.bootstrap.proactive_watch_listener_ready")
 
-    # ── portfolio: PortfolioSnapshotListener — aggregates P&L on request ────
-    if container.portfolio_snapshot_listener is None:
-        from src.portfolio.snapshot_listener import PortfolioSnapshotListener
-
-        container.portfolio_snapshot_listener = PortfolioSnapshotListener()
-        container.portfolio_snapshot_listener.register()
-        logger.info("platform.bootstrap.portfolio_snapshot_listener_ready")
-
     logger.info("platform.bootstrap.complete")
 
 
