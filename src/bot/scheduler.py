@@ -44,10 +44,9 @@ Channel routing:
     PortfolioSnapshotScheduler emits events only — no channel routing, no Discord message.
         portfolio.PortfolioSnapshotListener handles P&L build + PortfolioSnapshotReadyEvent.
 
-Wave 8:
-    BriefingScheduler no longer calls BriefingService directly.
-    It emits BriefingRequestedEvent → BriefingListener (briefing segment)
-    handles delivery. Bot is a thin timing adapter only.
+Briefing:
+    BriefingScheduler calls briefing.jobs (guarded JobSpecs briefing.morning/eod), which
+    runs the BriefingListener pipeline directly; no event is published on schedule.
 
 Wave D (ProactiveWatch):
     ProactiveWatchScheduler emits ProactiveWatchRequestedEvent (3×/day)
@@ -241,7 +240,7 @@ _EOD_TIME = datetime.time(hour=8, minute=0, tzinfo=datetime.UTC)  # 15:00 ICT
 
 
 class BriefingScheduler:
-    """Emit BriefingRequestedEvent on schedule. Attach to a discord.Client after login.
+    """Run the morning / EOD brief jobs on schedule. Attach to a discord.Client after login.
 
     Wave 8: scheduler is now a thin timing adapter only.
     All briefing domain logic (BriefingService, Discord delivery) lives in

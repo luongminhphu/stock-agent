@@ -17,7 +17,7 @@ Responsibilities:
   - Fire-and-forget a ReplayAgent review after a SELL trade is committed
     (Wave: post-trade feedback loop). Never blocks the SELL response.
   - Emit UserActionEvent (BUY/SELL) after trade commits to close the
-    investor OS feedback loop. Fire-and-forget via EventBus.publish().
+    investor OS feedback loop. Published with publish_after_commit (only once the trade commits).
     Failure is silent — trade response is never blocked.
   - Return a structured TradeResult consumed by all adapters.
   - Auto-wire active thesis when caller does not supply thesis_id (buy only).
