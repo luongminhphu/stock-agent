@@ -243,15 +243,11 @@ async def get_briefing_service(
     quote_svc: Any = Depends(get_quote_service),
     briefing_agent: Any = Depends(get_briefing_agent),
 ) -> BriefingService:  # type: ignore[name-defined]  # noqa: F821
-    from src.briefing.service import BriefingService
-    from src.watchlist.service import WatchlistService
+    from src.platform.bootstrap import build_briefing_service
 
-    watchlist_service = WatchlistService(session=session)
-    return BriefingService(
-        watchlist_service=watchlist_service,
-        quote_service=quote_svc,
-        briefing_agent=briefing_agent,
-        session=session,
+    # Reduced wiring kept on purpose (no behaviour change); see build_briefing_service.
+    return build_briefing_service(
+        session, quote_service=quote_svc, briefing_agent=briefing_agent, full_context=False
     )
 
 
