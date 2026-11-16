@@ -59,7 +59,6 @@ Wave E (Thesis Score Sensitivity):
 
 from __future__ import annotations
 
-import asyncio
 import datetime
 from collections.abc import Awaitable, Callable
 from typing import Any
@@ -1302,15 +1301,15 @@ _EOD_CLOSE_CAPTURE_TIMES = [
     datetime.time(hour=7, minute=50, tzinfo=datetime.UTC),  # 14:50 ICT
     datetime.time(hour=8, minute=5, tzinfo=datetime.UTC),  # 15:05 ICT
 ]
-_EOD_CLOSE_RETRY_SECS = 5 * 60  # thử lại 1 lần nếu adapter lỗi
 
 
 class EodCloseCaptureScheduler:
     """Chụp giá đóng cửa chính thức cho toàn bộ mã đang theo dõi — 14:50 + 15:05 ICT.
 
     Owner: bot segment — thin timing adapter only.
-    Logic giá nằm ở market.QuoteService.capture_eod_close; scheduler chỉ gom
-    universe (vị thế mở + watchlist + thesis active) và gọi một lần.
+    Logic giá nằm ở market.jobs (QuoteService.capture_eod_close + thử lại 1 lần);
+    scheduler chỉ lấy universe (readmodel: vị thế mở + watchlist + thesis active)
+    và gọi một lần.
 
     Lý do tồn tại:
         Ngoài giờ QuoteService trả last_known = lần fetch cuối trong phiên. Không
@@ -1365,6 +1364,7 @@ class EodCloseCaptureScheduler:
     async def _run(self, task_name: str) -> None:
         import datetime as dt
 
+        from src.market.jobs import run_eod_close_capture
         from src.market.trading_calendar import VNTradingCalendar
 
         today_ict = dt.datetime.now(tz=dt.timezone(dt.timedelta(hours=7))).date()
@@ -1378,47 +1378,14 @@ class EodCloseCaptureScheduler:
                 logger.info("scheduler.eod_close_capture.empty_universe")
                 await self._monitor.record_success(task_name)
                 return
-            result = await self._capture(tickers)
-            if result.error is not None:
-                logger.warning(
-                    "scheduler.eod_close_capture.retrying",
-                    error=result.error,
-                    retry_in_secs=_EOD_CLOSE_RETRY_SECS,
-                )
-                await asyncio.sleep(_EOD_CLOSE_RETRY_SECS)
-                result = await self._capture(tickers)
-            if result.error is not None:
-                raise RuntimeError(result.error)
+            # Capture + one retry on adapter error live in market.jobs.
+            result = await run_eod_close_capture(tickers)
             if not result.pending:
                 self._captured_date = today_ict
-            logger.info(
-                "scheduler.eod_close_capture.done",
-                session_date=result.session_date,
-                requested=result.requested,
-                captured=result.captured,
-                no_match=result.no_match,
-                pending=result.pending,
-                from_candle=result.from_candle,
-                flagged=result.flagged,
-            )
             await self._monitor.record_success(task_name)
         except Exception as exc:
             logger.error("scheduler.eod_close_capture.error", error=str(exc))
             await self._monitor.record_failure(task_name, exc)
-
-    async def _capture(self, tickers: list[str]) -> Any:
-        import datetime as dt
-
-        from src.market.price_reconciliation import SessionPriceReconciler
-        from src.platform.bootstrap import get_ohlcv_service, get_quote_service
-
-        # VCI-first: giá chốt theo nến ngày chính thức VCI; thiếu nến → bảng giá VCI.
-        reconciler = SessionPriceReconciler(ohlcv_service=get_ohlcv_service())
-        return await get_quote_service().capture_eod_close(
-            tickers,
-            now=dt.datetime.now(tz=dt.timezone(dt.timedelta(hours=7))),
-            reconciler=reconciler,
-        )
 
     async def _collect_universe(self) -> list[str]:
         """Vị thế mở + watchlist (mọi user) + thesis active của scheduler_user_id."""
