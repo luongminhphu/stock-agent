@@ -373,8 +373,19 @@ async def _warm_up_persisted_stores(session_factory: Any) -> None:
     logger.info("bootstrap.warm_up.complete")
 
 
+SHUTDOWN_DRAIN_S = 10.0
+
+
 async def shutdown() -> None:
-    """Gracefully release resources held by singletons."""
+    """Gracefully release resources held by singletons (S-05).
+
+    Order: stop producers (snapshot scheduler), drain the event bus so queued events
+    (post-mortem, memory writes…) are handled, then close the AI client's HTTP pool.
+    Every step is best-effort; one failure never blocks the next.
+    """
+    import asyncio  # noqa: PLC0415
+
+    from src.platform.event_bus import get_event_bus  # noqa: PLC0415
 
     if container.snapshot_scheduler is not None:
         try:
@@ -382,6 +393,22 @@ async def shutdown() -> None:
             logger.info("platform.shutdown.snapshot_scheduler_stopped")
         except Exception as exc:
             logger.warning("platform.shutdown.snapshot_scheduler_failed", error=str(exc))
+
+    try:
+        await asyncio.wait_for(get_event_bus().stop(), timeout=SHUTDOWN_DRAIN_S)
+        logger.info("platform.shutdown.event_bus_drained")
+    except TimeoutError:
+        logger.warning("platform.shutdown.event_bus_drain_timeout", seconds=SHUTDOWN_DRAIN_S)
+    except Exception as exc:
+        logger.warning("platform.shutdown.event_bus_failed", error=str(exc))
+
+    client = container.ai_client
+    if client is not None and hasattr(client, "aclose"):
+        try:
+            await client.aclose()
+            logger.info("platform.shutdown.ai_client_closed")
+        except Exception as exc:
+            logger.warning("platform.shutdown.ai_client_failed", error=str(exc))
 
 
 # ---------------------------------------------------------------------------

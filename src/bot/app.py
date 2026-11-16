@@ -8,7 +8,9 @@ All domain operations are delegated to segment services.
 from __future__ import annotations
 
 import asyncio
+import inspect
 import traceback as tb
+from typing import Any
 
 import discord
 from discord.ext import commands
@@ -21,13 +23,54 @@ from src.platform.logging import get_logger
 logger = get_logger(__name__)
 
 
+class StockAgentBot(commands.Bot):
+    """Bot whose ``close()`` releases what ``on_ready`` started (S-05).
+
+    discord.py has no ``on_close`` event, so the old handler never ran. ``close()`` is the
+    real shutdown hook: stop the schedulers started in ``on_ready``, then drain the event
+    bus and close the AI client (``platform.shutdown``), then disconnect.
+    """
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.schedulers: list[Any] = []
+        self._closing = False
+
+    def keep(self, scheduler: Any) -> Any:
+        """Start ``scheduler`` and remember it so ``close()`` can stop it."""
+        scheduler.start()
+        self.schedulers.append(scheduler)
+        return scheduler
+
+    async def close(self) -> None:
+        if not self._closing:
+            self._closing = True
+            for sch in reversed(self.schedulers):
+                try:
+                    res = sch.stop()
+                    if inspect.isawaitable(res):
+                        await res
+                except Exception as exc:  # noqa: BLE001 — keep shutting the rest down
+                    logger.warning(
+                        "bot.close.scheduler_stop_failed",
+                        scheduler=type(sch).__name__,
+                        error=str(exc),
+                    )
+            try:
+                await shutdown()
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("bot.close.shutdown_failed", error=str(exc))
+            logger.info("bot.closed", schedulers=len(self.schedulers))
+        await super().close()
+
+
 def create_bot() -> commands.Bot:
     """Create and configure the Discord bot instance."""
     intents = discord.Intents.default()
     intents.message_content = True
     intents.reactions = True
 
-    bot = commands.Bot(
+    bot = StockAgentBot(
         command_prefix="/",
         intents=intents,
         help_command=None,
@@ -90,11 +133,6 @@ def create_bot() -> commands.Bot:
             raise
 
     @bot.event
-    async def on_close() -> None:
-        await shutdown()
-        logger.info("bot.closed")
-
-    @bot.event
     async def on_error(event: str, *args: object, **kwargs: object) -> None:
         logger.error(
             "bot.event_error",
@@ -103,6 +141,13 @@ def create_bot() -> commands.Bot:
         )
 
     return bot
+
+
+def _keep(bot: commands.Bot, scheduler: Any) -> None:
+    if isinstance(bot, StockAgentBot):
+        bot.keep(scheduler)
+    else:  # tests may pass a plain Bot
+        scheduler.start()
 
 
 def run() -> None:
@@ -191,21 +236,21 @@ def _start_briefing_scheduler(bot: commands.Bot) -> None:
     from src.bot.scheduler import BriefingScheduler
 
     scheduler = BriefingScheduler(bot)
-    scheduler.start()
+    _keep(bot, scheduler)
 
 
 def _start_scan_scheduler(bot: commands.Bot) -> None:
     from src.bot.scheduler import WatchlistScanScheduler
 
     scheduler = WatchlistScanScheduler(bot)
-    scheduler.start()
+    _keep(bot, scheduler)
 
 
 def _start_thesis_maintenance_scheduler(bot: commands.Bot) -> None:
     from src.bot.scheduler import ThesisMaintenanceScheduler
 
     scheduler = ThesisMaintenanceScheduler(bot)
-    scheduler.start()
+    _keep(bot, scheduler)
 
 
 def _start_snapshot_scheduler() -> None:
@@ -218,28 +263,28 @@ def _start_snapshot_scheduler() -> None:
             reason="get_snapshot_scheduler() returned None",
         )
         return
-    scheduler.start()
+    scheduler.start()  # stopped by platform.shutdown()
 
 
 def _start_reminder_scheduler(bot: commands.Bot) -> None:
     from src.bot.scheduler import ReminderScheduler
 
     scheduler = ReminderScheduler(bot)
-    scheduler.start()
+    _keep(bot, scheduler)
 
 
 def _start_outcome_filler_scheduler(bot: commands.Bot) -> None:
     from src.bot.scheduler import OutcomeFillerScheduler
 
     scheduler = OutcomeFillerScheduler(bot)
-    scheduler.start()
+    _keep(bot, scheduler)
 
 
 def _start_decision_replay_scheduler(bot: commands.Bot) -> None:
     from src.bot.scheduler import DecisionReplayScheduler
 
     scheduler = DecisionReplayScheduler(bot)
-    scheduler.start()
+    _keep(bot, scheduler)
 
 
 def _start_memory_consolidator_scheduler(bot: commands.Bot) -> None:
@@ -254,14 +299,14 @@ def _start_memory_consolidator_scheduler(bot: commands.Bot) -> None:
         return
 
     scheduler = MemoryConsolidatorScheduler(bot)
-    scheduler.start()
+    _keep(bot, scheduler)
 
 
 def _start_proactive_watch_scheduler(bot: commands.Bot) -> None:
     from src.bot.scheduler import ProactiveWatchScheduler
 
     scheduler = ProactiveWatchScheduler(bot)
-    scheduler.start()
+    _keep(bot, scheduler)
 
 
 def _start_proactive_watch_subscriber(bot: commands.Bot) -> None:
@@ -366,7 +411,7 @@ def _start_portfolio_snapshot_scheduler(bot: commands.Bot) -> None:
     from src.bot.scheduler import PortfolioSnapshotScheduler
 
     scheduler = PortfolioSnapshotScheduler(bot)
-    scheduler.start()
+    _keep(bot, scheduler)
     logger.info("bot.portfolio_snapshot_scheduler.started")
 
 
@@ -379,7 +424,7 @@ def _start_investor_profile_scheduler(bot: commands.Bot) -> None:
     from src.bot.scheduler import InvestorProfileScheduler
 
     scheduler = InvestorProfileScheduler(bot)
-    scheduler.start()
+    _keep(bot, scheduler)
     logger.info("bot.investor_profile_scheduler.started")
 
 
@@ -428,7 +473,7 @@ def _start_eod_close_capture_scheduler(bot: commands.Bot) -> None:
     """
     from src.bot.scheduler import EodCloseCaptureScheduler
 
-    EodCloseCaptureScheduler(bot).start()
+    _keep(bot, EodCloseCaptureScheduler(bot))
     logger.info("bot.eod_close_capture_scheduler.started")
 
 
@@ -442,7 +487,7 @@ def _start_eod_portfolio_snapshot_scheduler(bot: commands.Bot) -> None:
     from src.bot.scheduler import EodPortfolioSnapshotScheduler
 
     scheduler = EodPortfolioSnapshotScheduler(bot)
-    scheduler.start()
+    _keep(bot, scheduler)
     logger.info("bot.eod_portfolio_snapshot_scheduler.started")
 
 
@@ -450,7 +495,7 @@ def _start_deriv_sim_scheduler(bot: commands.Bot) -> None:
     """Start DerivSimScheduler — giả lập HĐTL VN30 theo base rate, quét 5 phút."""
     from src.bot.scheduler import DerivSimScheduler
 
-    DerivSimScheduler(bot).start()
+    _keep(bot, DerivSimScheduler(bot))
     logger.info("bot.deriv_sim_scheduler.started")
 
 
@@ -458,5 +503,5 @@ def _start_plan_check_scheduler(bot: commands.Bot) -> None:
     """Start PlanCheckScheduler — kiểm tra kế hoạch nắm giữ 15:30 ICT ngày giao dịch."""
     from src.bot.scheduler import PlanCheckScheduler
 
-    PlanCheckScheduler(bot).start()
+    _keep(bot, PlanCheckScheduler(bot))
     logger.info("bot.plan_check_scheduler.started")
