@@ -36,7 +36,6 @@ from typing import Any, Protocol
 from sqlalchemy import case, func, literal_column, over, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.platform.db import AsyncSessionLocal
 from src.platform.logging import get_logger
 from src.readmodel.backtesting_service import BacktestingService
 from src.readmodel.cache import DashboardTTLCache
@@ -217,18 +216,13 @@ class DashboardService:
         )
 
     # ------------------------------------------------------------------
-    # 7. Latest scan snapshot — uses isolated session to prevent ISCE.
+    # 7. Latest scan snapshot — cached 30s.
     #
-    # Root cause: AsyncSession does not support concurrent operations.
-    # DashboardService methods (get_attention_needed, get_theses_list, etc.)
-    # execute multiple sequential queries on self._session. If get_scan_latest
-    # is called while self._session is mid-connection-provisioning (e.g. the
-    # first query in a request that hasn't resolved its greenlet yet), SQLAlchemy
-    # raises InvalidRequestError (ISCE).
-    #
-    # Fix: open a short-lived dedicated session for this read, independent of
-    # the shared request session. The result is cached for 30s so the extra
-    # connection overhead is negligible in practice.
+    # D-22: runs on the injected session (one session per request). It used to
+    # open a dedicated AsyncSessionLocal to dodge "concurrent operations on one
+    # AsyncSession" errors; no caller shares a session across concurrent tasks
+    # any more (screen queries open one session per panel), so the second pooled
+    # connection per request is gone.
     # ------------------------------------------------------------------
 
     async def get_scan_latest(self, user_id: str) -> dict[str, Any] | None:
@@ -243,18 +237,15 @@ class DashboardService:
             return None
 
         try:
-            # Use an isolated session — never reuse self._session here.
-            # See module docstring for root cause explanation.
             async with self._session.begin_nested():  # D-21: savepoint per source
-                async with AsyncSessionLocal() as session:
-                    row = (
-                        await session.execute(
-                            select(WatchlistScan)
-                            .where(WatchlistScan.user_id == user_id)
-                            .order_by(WatchlistScan.scanned_at.desc())
-                            .limit(1)
-                        )
-                    ).scalar_one_or_none()
+                row = (
+                    await self._session.execute(
+                        select(WatchlistScan)
+                        .where(WatchlistScan.user_id == user_id)
+                        .order_by(WatchlistScan.scanned_at.desc())
+                        .limit(1)
+                    )
+                ).scalar_one_or_none()
 
                 if not row:
                     return None
@@ -809,7 +800,7 @@ class DashboardService:
         """Delegate to AttentionService.get_attention_needed()."""
         from src.readmodel.attention_service import AttentionService
 
-        return await AttentionService().get_attention_needed(
+        return await AttentionService(self._session).get_attention_needed(
             user_id=user_id,
             price_map=price_map,
             limit=limit,

@@ -128,7 +128,8 @@ class TodayScreenQuery:
     async def _attention(self, user_id: str) -> Any:
         from src.readmodel.attention_service import AttentionService  # noqa: PLC0415
 
-        return await AttentionService().get_attention_needed(user_id=user_id, limit=10)
+        async with self._sessions() as session:
+            return await AttentionService(session).get_attention_needed(user_id=user_id, limit=10)
 
     async def _plans(self, user_id: str) -> Any:
         async with self._sessions() as session:

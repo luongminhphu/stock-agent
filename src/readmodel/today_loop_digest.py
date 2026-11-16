@@ -23,6 +23,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.readmodel.dashboard_service import DashboardService
+from src.readmodel.enrichment import end_read_transaction
 
 _OVERDUE_REVIEW_DAYS = 14  # mirror dashboard_service constant
 _LOW_CONVICTION_THRESHOLD = 70  # score < 70 → flag low_conviction
@@ -70,11 +71,13 @@ async def build_today_loop_digest(
             async with session.begin_nested():  # D-21: savepoint per source
                 theses_for_price = await svc.get_theses_list(user_id, status="active", limit=500)
                 tickers = list({t["ticker"] for t in theses_for_price if t.get("ticker")})
-                if tickers:
-                    if quote_service is None:
-                        raise RuntimeError("quote_service not injected")
-                    quotes = await quote_service.get_bulk_quotes(tickers)
-                    # Q5 / D-19: same price rule as the board and P&L (close once settled).
+            if tickers:
+                if quote_service is None:
+                    raise RuntimeError("quote_service not injected")
+                # D-22: no DB transaction held open across the quote fetch.
+                await end_read_transaction(session)
+                quotes = await quote_service.get_bulk_quotes(tickers)
+                # Q5 / D-19: same price rule as the board and P&L (close once settled).
                 price_map = {q.ticker: q.settled_price for q in quotes if q.price}
         except Exception:
             stale_sources.append("price_map")

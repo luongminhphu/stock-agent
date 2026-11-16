@@ -32,6 +32,7 @@ from src.portfolio.eod_snapshot_service import EodSnapshotService
 from src.readmodel.dashboard_service import DashboardService
 from src.readmodel.enrichment import (
     build_price_map,
+    end_read_transaction,
     fetch_market_context_and_position,
     fetch_price_and_position,
     list_thesis_tickers,
@@ -355,6 +356,7 @@ async def get_portfolio_trades(user_id: UserId, session: DbSession) -> dict[str,
     # 1 bulk quote call (dung chung build_price_map voi cac route khac);
     # ticker fail/thieu trong batch -> roi ve snapshot close trong builder.
     market_open = quote_svc.is_market_open()
+    await end_read_transaction(session)  # D-22: no idle-in-transaction over quotes
     price_map = await build_price_map([pos.ticker for pos in live_positions], get_quote_service())
 
     return build_trades_payload(live_positions, snap_close, price_map, market_open)
@@ -378,6 +380,7 @@ async def get_portfolio(
     price_map: dict[str, float] = {}
     if enrich_prices:
         tickers = await list_thesis_tickers(session, user_id, status="active")
+        await end_read_transaction(session)  # D-22: no idle-in-transaction over quotes
         price_map = await build_price_map(tickers, get_quote_service())
 
     return await DashboardService(session).get_portfolio(user_id, price_map=price_map)
@@ -404,6 +407,7 @@ async def get_attention_needed(
     price_map: dict[str, float] = {}
     if enrich_prices:
         tickers = await list_thesis_tickers(session, user_id, status="active")
+        await end_read_transaction(session)  # D-22: no idle-in-transaction over quotes
         price_map = await build_price_map(tickers, get_quote_service())
 
     return await DashboardService(session).get_attention_needed(
@@ -493,6 +497,7 @@ async def get_conviction_timeline(
     if enrich_price:
         ticker = await resolve_thesis_ticker(session, thesis_id)
         if ticker:
+            await end_read_transaction(session)  # D-22: no idle-in-transaction over quotes
             price_map = await build_price_map([ticker], get_quote_service())
             current_price = price_map.get(ticker)
 
