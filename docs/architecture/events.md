@@ -37,7 +37,8 @@ Trạng thái ngày 15/11/2026, sau Giai đoạn 2. Nguồn rà soát chi tiết
   - Rollback thì không có dòng nào.
   - `UNIQUE(kind, dedup_key)`: ghi lại cùng khoá là no-op (`ON CONFLICT DO NOTHING`).
   - `payload` là JSON, không chứa secret.
-- **Gửi:** `run_outbox_once(session_factory, handlers)`, chạy trong process bot.
+- **Gửi:** `run_outbox_once(session_factory, handlers)`, gọi từ `bot.scheduler.OutboxWorker`
+  mỗi 20 giây, mọi ngày (process bot).
   - Mỗi dòng một transaction: khoá bằng `SELECT … FOR UPDATE SKIP LOCKED` (PostgreSQL), gọi
     handler (timeout 60 giây), rồi đặt `sent_at`.
   - Giao **ít nhất một lần**: process chết giữa lúc gửi và commit thì dòng đó được gửi lại.

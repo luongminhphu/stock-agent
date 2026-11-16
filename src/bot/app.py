@@ -121,6 +121,7 @@ def create_bot() -> commands.Bot:
             _start_plan_check_scheduler(bot)  # kế hoạch nắm giữ 15:30 ICT
             _start_deriv_sim_scheduler(bot)  # giả lập HĐTL VN30, 5 phút trong giờ GD
             _start_eod_portfolio_snapshot_scheduler(bot)  # EOD P&L snapshot 15:20 ICT
+            _start_outbox_worker(bot)  # outbox → Discord/AI, every 20 s (after handlers)
             _wire_feedback_loop_monitor(
                 bot
             )  # FeedbackLoopMonitor — sliding-window error rate alert
@@ -498,6 +499,18 @@ def _start_deriv_sim_scheduler(bot: commands.Bot) -> None:
 
     _keep(bot, DerivSimScheduler(bot))
     logger.info("bot.deriv_sim_scheduler.started")
+
+
+def _start_outbox_worker(bot: commands.Bot) -> None:
+    """Start OutboxWorker — delivers outbox rows (plan §3.2) for the kinds wired here.
+
+    Handlers are registered by the ``_start_*`` wiring above (``register_outbox_handler``);
+    the worker reads the registry on every round, so order only matters for the first tick.
+    """
+    from src.bot.scheduler import OutboxWorker
+
+    _keep(bot, OutboxWorker(bot))
+    logger.info("bot.outbox_worker.started")
 
 
 def _start_plan_check_scheduler(bot: commands.Bot) -> None:
