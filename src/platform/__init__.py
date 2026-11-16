@@ -17,7 +17,7 @@ Public API:
     reset_event_bus()     — reset singleton (tests only)
     EventBus              — the bus class (for type hints)
     DomainEvent           — base event class
-    All typed events from src.platform.events (30 event classes)
+    All typed events from src.platform.events
 """
 
 from src.platform.config import get_settings, settings
@@ -28,8 +28,6 @@ from src.platform.events import (
     BriefingReadyEvent,
     BriefingRequestedEvent,
     DomainEvent,
-    PortfolioSnapshotReadyEvent,
-    PortfolioSnapshotRequestedEvent,
     PositionRiskBreachedEvent,
     PretradeAdviceReconciledEvent,
     ProactiveWatchAlertFiredEvent,
@@ -65,8 +63,6 @@ __all__ = [
     "BriefingRequestedEvent",
     "BriefFeedbackRecordedEvent",
     "PretradeAdviceReconciledEvent",
-    "PortfolioSnapshotReadyEvent",
-    "PortfolioSnapshotRequestedEvent",
     "PositionRiskBreachedEvent",
     "ProactiveWatchAlertFiredEvent",
     "ProactiveWatchRequestedEvent",
