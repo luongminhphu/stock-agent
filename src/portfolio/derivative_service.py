@@ -5,6 +5,7 @@ Owner: portfolio segment. Công thức lãi lỗ, ký quỹ, ngày đáo hạn l
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
 from datetime import UTC, date, datetime
 from typing import Any
 
@@ -16,6 +17,16 @@ from src.portfolio.models import DerivativePosition
 
 class DerivativePositionError(ValueError):
     pass
+
+
+def mark_prices_from_contracts(snapshot: dict[str, Any]) -> dict[str, float]:
+    """Mark price per contract, keyed by both the VN code and the KRX code."""
+    out: dict[str, float] = {}
+    for c in snapshot.get("contracts", []):
+        if c.get("price"):
+            out[c["code"]] = c["price"]
+            out[c["krx"]] = c["price"]
+    return out
 
 
 class DerivativePositionService:
@@ -103,3 +114,33 @@ class DerivativePositionService:
         else:
             base.update(mark_price=None, unrealized_pnl=None)
         return base
+
+    async def book_view(
+        self,
+        user_id: str,
+        *,
+        include_closed: bool,
+        today: date,
+        load_contracts: Callable[[], Awaitable[dict[str, Any]]],
+    ) -> dict[str, Any]:
+        """The derivatives book: positions marked at current contract prices + totals.
+
+        ``load_contracts`` returns the market contracts snapshot; it is only called
+        when an open position needs a mark. Without prices the positions are still
+        returned (unmarked).
+        """
+        positions = await self.list(user_id, include_closed=include_closed)
+        marks: dict[str, float] = {}
+        if any(p.closed_at is None for p in positions):
+            try:
+                marks = mark_prices_from_contracts(await load_contracts())
+            except Exception:  # noqa: BLE001 — no prices: still return the positions
+                marks = {}
+        rows = [self.view(p, marks.get(p.contract_code), today) for p in positions]
+        open_rows = [r for r in rows if r["closed_at"] is None]
+        return {
+            "positions": rows,
+            "open_unrealized_pnl": sum(r.get("unrealized_pnl") or 0 for r in open_rows),
+            "open_margin": sum(r.get("initial_margin") or 0 for r in open_rows),
+            "realized_pnl": sum(r.get("realized_pnl") or 0 for r in rows if r["closed_at"]),
+        }

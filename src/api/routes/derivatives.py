@@ -197,19 +197,6 @@ class ClosePositionRequest(V1RequestModel):
     exit_price: float = Field(..., gt=0, le=MAX_DERIV_PRICE)
 
 
-async def _mark_prices(svc: Any) -> dict[str, float]:
-    try:
-        snap = await svc.contracts(_today_ict())
-    except Exception:  # noqa: BLE001 — không có giá thì vẫn trả vị thế
-        return {}
-    out: dict[str, float] = {}
-    for c in snap.get("contracts", []):
-        if c.get("price"):
-            out[c["code"]] = c["price"]
-            out[c["krx"]] = c["price"]
-    return out
-
-
 @router.get("/positions")
 async def list_positions(
     user_id: Annotated[str, Depends(get_current_user_id)],
@@ -220,18 +207,13 @@ async def list_positions(
     """Vị thế phái sinh + lãi/lỗ theo giá hợp đồng hiện tại; tổng lãi/lỗ và ký quỹ đang dùng."""
     from src.portfolio.derivative_service import DerivativePositionService
 
-    dps = DerivativePositionService(session)
-    positions = await dps.list(user_id, include_closed=include_closed)
-    marks = await _mark_prices(svc) if any(p.closed_at is None for p in positions) else {}
     today = _today_ict()
-    rows = [dps.view(p, marks.get(p.contract_code), today) for p in positions]
-    open_rows = [r for r in rows if r["closed_at"] is None]
-    return {
-        "positions": rows,
-        "open_unrealized_pnl": sum(r.get("unrealized_pnl") or 0 for r in open_rows),
-        "open_margin": sum(r.get("initial_margin") or 0 for r in open_rows),
-        "realized_pnl": sum(r.get("realized_pnl") or 0 for r in rows if r["closed_at"]),
-    }
+    return await DerivativePositionService(session).book_view(
+        user_id,
+        include_closed=include_closed,
+        today=today,
+        load_contracts=lambda: svc.contracts(today),
+    )
 
 
 @router.post("/positions", status_code=status.HTTP_201_CREATED)
