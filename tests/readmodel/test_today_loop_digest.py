@@ -69,7 +69,7 @@ def _svc(**overrides: Any) -> Any:
 async def test_digest_aggregates_and_flags_theses() -> None:
     quote_service = AsyncMock()
     quote_service.get_bulk_quotes = AsyncMock(
-        return_value=[SimpleNamespace(ticker="HPG", price=25000.0)]
+        return_value=[SimpleNamespace(ticker="HPG", price=25000.0, settled_price=25000.0)]
     )
     with patch.object(mod, "DashboardService", return_value=_svc()):
         out = await mod.build_today_loop_digest(

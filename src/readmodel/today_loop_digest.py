@@ -73,7 +73,8 @@ async def build_today_loop_digest(
                 if tickers:
                     quote_svc = quote_service or get_quote_service()
                     quotes = await quote_svc.get_bulk_quotes(tickers)
-                    price_map = {q.ticker: q.price for q in quotes if q.price}
+                    # Q5 / D-19: same price rule as the board and P&L (close once settled).
+                price_map = {q.ticker: q.settled_price for q in quotes if q.price}
         except Exception:
             stale_sources.append("price_map")
 

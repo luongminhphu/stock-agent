@@ -780,7 +780,7 @@ class DashboardService:
                     quotes = await quote_service.get_bulk_quotes(tickers)
                     # Ngoài giờ ưu tiên giá đóng cửa chính thức; trong phiên dùng giá khớp.
                     price_map = {
-                        q.ticker: (q.close if getattr(q, "close", None) is not None else q.price)
+                        q.ticker: q.settled_price  # Q5 / D-19: one rule for every panel
                         for q in quotes
                     }
                 except Exception as exc:

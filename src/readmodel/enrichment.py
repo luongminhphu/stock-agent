@@ -75,7 +75,8 @@ async def build_price_map(tickers: list[str]) -> dict[str, float]:
     try:
         quote_svc = get_quote_service()
         quotes = await quote_svc.get_bulk_quotes(tickers)
-        return {q.ticker: q.price for q in quotes if q.price}
+        # Q5 / D-19: same price rule as the board and P&L (close once settled).
+        return {q.ticker: q.settled_price for q in quotes if q.price}
     except Exception as exc:
         # Ngoai gio: im lang, caller se fallback sang avg_cost
         if type(exc).__name__ != "MarketClosedError":
