@@ -4,9 +4,44 @@ Owner: read-optimized projections for UI and queries.
 
 **Boundary:** dashboard service, leaderboard service, thesis timeline read queries, optimized read queries and projections for API/bot consumption.
 
-**Contract:** All queries here are read-only. No writes. No business logic. Exposes `DashboardService`, `LeaderboardService`, `ThesisTimelineQuery`. Write-side mutations must go through domain segment services.
+**Contract:** All queries here are read-only. No writes. No business logic. The package exports
+`DashboardService`, `StatsService`, `ThesisQueryService`, `PortfolioQueryService`,
+`BacktestingService`, `ThesisTimelineService`, `TodayLoopQueryService`, `RecentReviewsStore`,
+`DashboardTTLCache`, `CacheSubscriber`, `get_readmodel_cache`; screen queries are imported from
+their modules. Write-side mutations must go through domain segment services.
 
-**Do NOT put here:** write-side business logic, AI calls, market data fetching.
+**Do NOT put here:** write-side business logic, AI calls, broker adapters, service lookup.
+
+## Rules
+
+- Contract `readmodel-read-only` (blocking): no import of `ai.agents`, `ai.client`,
+  `market.adapters` or `platform.bootstrap`. Prices and ticker context come from services the
+  caller **injects** (`quote_service`, `baserate_service`, `session_factory`…), e.g.
+  `BoardScreenQuery(session_factory, quote_service, baserate_service)`; the api route or bot
+  resolves them.
+- One session per request (D-22); a quote fetch never runs inside an open transaction.
+- Each optional source runs inside `session.begin_nested()` (SAVEPOINT, D-21): a failing query
+  on PostgreSQL only loses its own panel, reported as `meta.partial`, never as exception text.
+  Postgres test: `tests/readmodel/test_savepoint_sources.py` (CI job "Characterization
+  (Postgres 16)").
+- Prices: `Quote.settled_price` everywhere (Q5 / D-19).
+- Day buckets use the Asia/Ho_Chi_Minh date (`AccuracyProjection._trend`, D-18);
+  `BacktestingService.get_verdict_accuracy` aggregates in SQL.
+
+## Queries for adapters
+
+- `lookups.py`: small reads for api/bot that must not import repositories
+  (`open_positions`, `thesis_tickers`).
+- `portfolio_history_query.PortfolioHistoryQuery.timeline(user_id, ticker, limit)`: trade
+  timeline for `GET /api/v1/portfolio/trades`.
+- `portfolio_query_service.PortfolioTradesQuery.get(user_id, quote_service)`: trades payload for
+  `GET /api/v1/readmodel/dashboard/portfolio/trades`.
+- `universe_query`: the user's known tickers (portfolio ∪ watchlist ∪ thesis) for the symbol
+  registry, and `eod_capture_tickers` for the EOD close capture job.
+- `derivatives_screen.hedge_view`: hedge plan, shared by `/screens/derivatives` and
+  `/api/v1/derivatives/hedge`.
+- Known gap: `timeline_service` thesis timelines take only `thesis_id`, no `user_id` scope
+  (audit D-32 / A-17).
 
 **Screen queries for `/app` (/api/v2):** `shell_query` — market strip (index quotes, ratios
 not percents) and ticker search (accent-insensitive, the user's known tickers first).
