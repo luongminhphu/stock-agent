@@ -481,7 +481,7 @@ class PortfolioService:
         await self._repo.save_position(position)
 
         auto_note = (
-            f"{'Bonus issue' if reason == 'stock_dividend' else 'Stock split'} "
+            f"{'Stock dividend' if reason == 'stock_dividend' else 'Stock split'} "
             f"{ratio:.0%}: {old_qty:,.0f} → {position.qty:,.0f} cp, "
             f"Avg cost {old_avg:,.0f} → {position.avg_cost:,.0f}"
         )
