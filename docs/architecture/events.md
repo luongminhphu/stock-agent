@@ -70,7 +70,7 @@ transaction.
 | `BriefingReadyEvent` | `briefing/briefing_listener.py` | ✅ | `readmodel.CacheSubscriber` | Xoá cache brief (chỉ trong process bot) |
 | `ProactiveWatchRequestedEvent` | job `proactive_watch.*` | — | `watchlist.ProactiveWatchListener` | Quét, cập nhật alert, commit, phát `AlertFired` ×N |
 | `ProactiveWatchAlertFiredEvent` | `watchlist/proactive_watch_listener.py` | ✅ | `bot.ProactiveWatchSubscriber` | Gom trong 2 giây rồi gửi Discord |
-| `SignalDetectedEvent` | `watchlist/scan_service.py` | ⚠️ | *(không có)* | Bị bỏ, kèm WARNING |
+| ~~`SignalDetectedEvent`~~ | — | — | — | **Đã xoá** (không ai nghe). Tín hiệu vẫn được ghi vào `signal_events`; scan vẫn gửi Discord qua `bot.WatchlistScanScheduler`. |
 | `WatchlistScanCompletedEvent` | `watchlist/scan_service.py` | ⚠️ | `readmodel.CacheSubscriber` | Xoá cache |
 | `PortfolioSnapshotRequestedEvent` | job `portfolio_snapshot.morning` | — | `portfolio.SnapshotListener` | Tính P&L, có thể phát `PositionRisk` |
 | `PortfolioSnapshotReadyEvent` | `portfolio/snapshot_listener.py` | — | *(không có)* | Bị bỏ — job 08:15 không còn tác dụng |
@@ -94,7 +94,6 @@ flowchart LR
     J7[job proactive_watch.*] -->|ProactiveWatchRequested| PWL[watchlist.ProactiveWatchListener]
     PWL -->|AlertFired ✅| PWS[bot.ProactiveWatchSubscriber] --> D
     J6[job watchlist.scan] --> SS[watchlist.ScanService]
-    SS -->|SignalDetected ⚠️| X1((không ai nghe))
     SS -->|ScanCompleted ⚠️| CS
     DS[thesis.DecisionService] -->|ThesisReviewRequested ✅| TRL[thesis.ThesisReviewListener]
     TRL -->|review + outbox, một commit| OB[(outbox)]
@@ -137,8 +136,9 @@ flowchart LR
     embed post-mortem) và AI post-mortem sang outbox. Việc này giải
     quyết chuyện API và bot dùng hai bus khác nhau, và chuyện mất sự kiện khi deploy.
   - Còn lại: job dọn dòng đã gửi quá 30 ngày.
-- **Event không ai nghe:** xoá `SignalDetectedEvent`, hoặc thêm subscriber (gửi alert). Xoá job
-  `portfolio_snapshot.morning`, hoặc thêm consumer cho `PortfolioSnapshotReadyEvent`.
+- **Event không ai nghe:**
+  - ✅ Đã xoá `SignalDetectedEvent` (và `ThesisInvalidatedEvent`, nay đi qua outbox).
+  - Xoá job `portfolio_snapshot.morning`, hoặc thêm consumer cho `PortfolioSnapshotReadyEvent`.
 - **Dedup:** ✅ chỉ ghi dedup sau khi giao thành công; ✅ `dead_letters` có giới hạn; ✅ timeout
   cho từng handler; ✅ log structlog. Còn lại: đưa số dead letter vào `/ready`; tách worker
   riêng cho handler gọi AI (head-of-line blocking).
