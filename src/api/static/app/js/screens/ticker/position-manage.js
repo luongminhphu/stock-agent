@@ -169,7 +169,7 @@ export function openLockDialog({ ticker, position, onSaved = () => {} }) {
   (async () => {
     const cur = form.querySelector('[data-current]');
     try {
-      const res = await get('/api/v1/dashboard/portfolio/trades');
+      const res = await get('/api/v1/readmodel/dashboard/portfolio/trades');
       const p = (res.positions ?? []).find((x) => x.ticker === ticker);
       if (p?.locked_qty > 0) {
         form.elements.locked_qty.value = String(Math.round(p.locked_qty));
