@@ -21,7 +21,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from src.ai.prompts._spec import with_persona
+from src.ai.prompts._spec import data_block, data_inline, with_persona
 
 # ---------------------------------------------------------------------------
 # Structured output schema (Pydantic-compatible TypedDicts kept as dataclasses
@@ -168,10 +168,10 @@ def build_user_prompt(
         f"## Thesis Review Request: {ticker}",
         "",
         f"**Ticker:** {ticker}",
-        f"**Title:** {thesis_title}",
+        f"**Title:** {data_inline(thesis_title)}",
         "",
         "### Thesis Summary",
-        thesis_summary or "(không có tóm tắt)",
+        data_block("thesis_summary", thesis_summary) if thesis_summary else "(không có tóm tắt)",
         "",
     ]
 
@@ -207,7 +207,7 @@ def build_user_prompt(
     if assumptions_with_ids:
         lines.append("### Assumptions (đang theo dõi)")
         for a in assumptions_with_ids:
-            lines.append(f"- [ID {a['id']}] {a['description']}")
+            lines.append(f"- [ID {a['id']}] {data_inline(a['description'])}")
         lines.append("")
     else:
         lines += ["### Assumptions", "(không có assumption nào đang active)", ""]
@@ -216,14 +216,14 @@ def build_user_prompt(
     if catalysts_with_ids:
         lines.append("### Catalysts (chờ xảy ra)")
         for c in catalysts_with_ids:
-            lines.append(f"- [ID {c['id']}] {c['description']}")
+            lines.append(f"- [ID {c['id']}] {data_inline(c['description'])}")
         lines.append("")
 
     # Triggered catalysts
     if triggered_catalysts_with_ids:
         lines.append("### Catalysts đã xảy ra")
         for c in triggered_catalysts_with_ids:
-            lines.append(f"- [ID {c['id']}] {c['description']}")
+            lines.append(f"- [ID {c['id']}] {data_inline(c['description'])}")
         lines.append("")
 
     return "\n".join(lines)
@@ -295,10 +295,10 @@ def build_review_prompt(  # noqa: PLR0913
             f"- Verdict: **{prev_verdict}**  |  Confidence: {conf_str}",
         ]
         if prev_summary:
-            prev_lines.append(f"- Nhận định: {prev_summary}")
+            prev_lines.append(f"- Nhận định: {data_inline(prev_summary)}")
         if prev_risks:
             risks_str = "; ".join(str(r) for r in prev_risks[:3])
-            prev_lines.append(f"- Key risks đã ghi nhận: {risks_str}")
+            prev_lines.append(f"- Key risks đã ghi nhận: {data_inline(risks_str)}")
         prev_lines.append(
             "⚠️ Nếu verdict thay đổi, phải giải thích trigger thay đổi ở đầu trường summary."
         )
@@ -308,7 +308,7 @@ def build_review_prompt(  # noqa: PLR0913
     # Placed here — after previous_review but still before output schema —
     # so LLM reads behavioural context before encountering JSON formatting rules.
     if memory_context:
-        sections.append(f"### Bối cảnh nhà đầu tư (memory)\n{memory_context}")
+        sections.append(f"### Bối cảnh nhà đầu tư (memory)\n{data_block('memory', memory_context)}")
 
     # Section 4: output schema + task instructions (always last)
     sections.append(_OUTPUT_SCHEMA)

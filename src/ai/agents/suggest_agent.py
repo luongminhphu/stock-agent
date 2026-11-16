@@ -24,6 +24,7 @@ from typing import TYPE_CHECKING, Any
 from pydantic import BaseModel, Field
 
 from src.ai.client import AIClient, AIError
+from src.ai.prompts._spec import data_block, data_inline
 from src.ai.schemas import SuggestedAssumption, SuggestedCatalyst, ThesisSuggestionResult
 from src.platform.logging import get_logger
 
@@ -200,14 +201,14 @@ class ThesisSuggestAgent:
         price_line = f"Current price: {current_price:,.0f} VND" if current_price else ""
         user_prompt = (
             f"Ticker: {ticker}\n"
-            f"Company: {company_name or ticker}\n"
+            f"Company: {data_inline(company_name or ticker)}\n"
             f"Sector: {sector or 'Unknown'}\n"
             f"{price_line}\n"
-            f"{('Extra context: ' + extra_context) if extra_context else ''}"
+            f"{('Extra context: ' + data_inline(extra_context)) if extra_context else ''}"
         ).strip()
 
         if investor_profile:
-            user_prompt += f"\n\n{investor_profile}"
+            user_prompt += f"\n\n{data_block('investor_profile', investor_profile)}"
 
         logger.info("thesis_suggest_agent.start", ticker=ticker)
 

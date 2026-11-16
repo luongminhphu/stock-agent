@@ -19,6 +19,7 @@ from tenacity import (
 )
 
 from src.ai.prompt_cache import PromptCache
+from src.ai.prompts._spec import UNTRUSTED_DATA_RULE
 from src.platform.logging import get_logger
 
 logger = get_logger(__name__)
@@ -102,6 +103,20 @@ class _Guard:
         today = datetime.now(_ICT).date()
         if self.day != today:
             self.day, self.calls, self.tokens = today, 0, 0
+
+
+def with_untrusted_data_rule(messages: list[dict[str, str]]) -> list[dict[str, str]]:
+    """Return ``messages`` with UNTRUSTED_DATA_RULE appended to the system prompt (SEC-15).
+
+    Pure (no mutation) so tenacity retries do not append it twice.
+    """
+    out = [dict(m) for m in messages]
+    for m in out:
+        if m.get("role") == "system":
+            if UNTRUSTED_DATA_RULE not in m.get("content", ""):
+                m["content"] = f"{m.get('content', '')}\n\n{UNTRUSTED_DATA_RULE}"
+            return out
+    return [{"role": "system", "content": UNTRUSTED_DATA_RULE}, *out]
 
 
 class AIClient:
@@ -270,7 +285,7 @@ class AIClient:
 
         payload: dict[str, Any] = {
             "model": model or self.DEFAULT_MODEL,
-            "messages": messages,
+            "messages": with_untrusted_data_rule(messages),
             "temperature": temperature,
             "max_tokens": max_tokens,
         }

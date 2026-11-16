@@ -6,6 +6,8 @@ Keep prompts in this file; agent logic stays in agents/briefing.py.
 
 from __future__ import annotations
 
+from src.ai.prompts._spec import data_block
+
 SYSTEM_PROMPT = """Bạn là một nhà đầu tư chứng khoán kỳ cựu với hơn 20 năm kinh nghiệm \
 thực chiến tại HOSE, HNX, UPCoM — đã sống sót và sinh lời qua nhiều chu kỳ thị trường Việt Nam, \
 kể cả các đợt sụp đổ 2008, 2022 và nhiều đợt điều chỉnh mạnh khác.
@@ -138,27 +140,27 @@ def build_morning_prompt(
     prompt = f"""[MORNING BRIEF — Phiên hôm nay]
 
 Dữ liệu thị trường:
-{market_context or "Chưa có dữ liệu pre-market."}
+{data_block("market", market_context) if market_context else "Chưa có dữ liệu pre-market."}
 
 Watchlist cần theo dõi: {ticker_str}
 """
     if investor_profile:
-        prompt += f"\n{investor_profile}\n"
+        prompt += f"\n{data_block('investor_profile', investor_profile)}\n"
 
     if portfolio_context:
-        prompt += f"\nPortfolio hiện tại:\n{portfolio_context}\n"
+        prompt += f"\nPortfolio hiện tại:\n{data_block('portfolio', portfolio_context)}\n"
 
     if thesis_context:
-        prompt += f"\nThesis đang active (dùng để xác định ACT_TODAY):\n{thesis_context}\n"
+        prompt += f"\nThesis đang active (dùng để xác định ACT_TODAY):\n{data_block('thesis', thesis_context)}\n"
 
     if past_lessons:
-        prompt += f"\nLịch sử quyết định của nhà đầu tư này (dùng để cá nhân hóa phân tích):\n{past_lessons}\n"
+        prompt += f"\nLịch sử quyết định của nhà đầu tư này (dùng để cá nhân hóa phân tích):\n{data_block('past_lessons', past_lessons)}\n"
 
     if feedback_summary:
-        prompt += f"\nFeedback lịch sử:\n{feedback_summary}\n"
+        prompt += f"\nFeedback lịch sử:\n{data_block('feedback', feedback_summary)}\n"
 
     if extra_context:
-        prompt += f"\nThông tin bổ sung:\n{extra_context}\n"
+        prompt += f"\nThông tin bổ sung:\n{data_block('extra', extra_context)}\n"
 
     prompt += (
         "\nTạo morning brief theo JSON schema đã được định nghĩa."
@@ -241,27 +243,27 @@ def build_eod_prompt(
     prompt = f"""[EOD BRIEF — Tổng kết phiên]
 
 Diễn biến phiên hôm nay:
-{market_context or "Chưa có dữ liệu EOD."}
+{data_block("market", market_context) if market_context else "Chưa có dữ liệu EOD."}
 
 Watchlist cần review: {ticker_str}
 """
     if investor_profile:
-        prompt += f"\n{investor_profile}\n"
+        prompt += f"\n{data_block('investor_profile', investor_profile)}\n"
 
     if portfolio_context:
-        prompt += f"\nPortfolio hiện tại:\n{portfolio_context}\n"
+        prompt += f"\nPortfolio hiện tại:\n{data_block('portfolio', portfolio_context)}\n"
 
     if thesis_context:
-        prompt += f"\nThesis đang active (dùng để phát hiện risk cho phiên tiếp theo):\n{thesis_context}\n"
+        prompt += f"\nThesis đang active (dùng để phát hiện risk cho phiên tiếp theo):\n{data_block('thesis', thesis_context)}\n"
 
     if past_lessons:
-        prompt += f"\nLịch sử quyết định của nhà đầu tư này (dùng để cá nhân hóa phân tích):\n{past_lessons}\n"
+        prompt += f"\nLịch sử quyết định của nhà đầu tư này (dùng để cá nhân hóa phân tích):\n{data_block('past_lessons', past_lessons)}\n"
 
     if feedback_summary:
-        prompt += f"\nFeedback lịch sử:\n{feedback_summary}\n"
+        prompt += f"\nFeedback lịch sử:\n{data_block('feedback', feedback_summary)}\n"
 
     if extra_context:
-        prompt += f"\nThông tin bổ sung:\n{extra_context}\n"
+        prompt += f"\nThông tin bổ sung:\n{data_block('extra', extra_context)}\n"
 
     prompt += (
         "\nTạo EOD brief theo JSON schema đã được định nghĩa."
