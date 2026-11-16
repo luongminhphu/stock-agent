@@ -5,7 +5,10 @@ Owner: thesis segment.
 Boundary:
   - Subscribes to ThesisReviewRequestedEvent on the global EventBus.
   - Delegates AI review to ReviewService (single source of truth).
-  - Publishes ThesisInvalidatedEvent when invalidation_score >= threshold.
+  - When invalidation_score >= threshold, writes a Discord alert to the outbox
+    (``thesis.notifications.THESIS_INVALIDATED_KIND``) in the SAME transaction as the
+    review, so the alert exists iff the review was committed, and is delivered by the
+    bot process even when the review ran in the API process.
   - NEVER imports bot / scheduler / Discord internals.
   - NEVER holds an open AsyncSession across events — uses session_factory.
 
@@ -21,6 +24,7 @@ Bootstrap contract::
 
 from __future__ import annotations
 
+import datetime as dt
 import logging
 from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
@@ -29,11 +33,13 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.platform.event_bus import get_event_bus
-from src.platform.events import ThesisInvalidatedEvent, ThesisReviewRequestedEvent
+from src.platform.events import ThesisReviewRequestedEvent
+from src.platform.outbox import enqueue_outbox
+from src.thesis.notifications import THESIS_INVALIDATED_KIND, ThesisInvalidatedPayload
 
 logger = logging.getLogger(__name__)
 
-# Score above this threshold triggers ThesisInvalidatedEvent.
+# Score above this threshold enqueues the Discord invalidation alert.
 INVALIDATION_THRESHOLD = 0.75
 
 # ReviewVerdict string values that map to high invalidation scores.
@@ -79,7 +85,8 @@ class ThesisReviewListener:
     --------------
     1. _load_thesis()          — verify thesis exists and is ACTIVE
     2. _run_review()           — delegate to ReviewService (AI + persist + scoring)
-    3. _maybe_invalidate()     — publish ThesisInvalidatedEvent if score >= threshold
+    3. _maybe_invalidate()     — enqueue the outbox alert if score >= threshold,
+                                 then commit review + alert together
     4. (implicit cleanup)      — session closed by context manager
 
     Fault isolation
@@ -129,11 +136,8 @@ class ThesisReviewListener:
             },
         )
 
-        review = await self._run_review(event)
-        if review is None:
-            return  # AI/DB failure already logged inside _run_review
-
-        await self._maybe_invalidate(event, review)
+        # Review, reactor mutations and the invalidation alert commit together.
+        await self._run_review(event)
 
     # ── step 2: run review ────────────────────────────────────────────────────
 
@@ -184,6 +188,7 @@ class ThesisReviewListener:
                     thesis_id=thesis_id_int,
                     user_id=thesis.user_id,
                 )
+                await self._maybe_invalidate(session, event, review)
                 # ReviewService and the repository only flush: this listener owns
                 # the transaction. Without this commit the review, the thesis
                 # status change and the watchlist reactor mutations were rolled
@@ -226,15 +231,18 @@ class ThesisReviewListener:
 
     async def _maybe_invalidate(
         self,
+        session: Any,
         event: ThesisReviewRequestedEvent,
         review: Any,
     ) -> None:
         """
         Compute invalidation_score from (verdict, confidence).
-        If score >= INVALIDATION_THRESHOLD → publish ThesisInvalidatedEvent.
+        If score >= INVALIDATION_THRESHOLD → enqueue the Discord alert in the outbox,
+        inside the caller's (uncommitted) transaction.
 
-        Uses dedup_key=thesis_id so the same thesis won't be re-invalidated
-        within the EventBus default dedup window (60 min).
+        dedup_key = thesis id + UTC hour: at most one alert per thesis per clock hour,
+        close to the old 60-minute in-memory bus window but durable across restarts and
+        shared by the api and bot processes.
         """
         verdict_str: str = (
             review.verdict.value if hasattr(review.verdict, "value") else str(review.verdict)
@@ -260,28 +268,31 @@ class ThesisReviewListener:
             :200
         ].strip() or f"AI verdict: {verdict_str} (score={invalidation_score})"
 
-        invalidated_event = ThesisInvalidatedEvent(
-            thesis_id=event.thesis_id,
-            symbol=event.symbol,
-            trigger_description=trigger_description,
-            invalidation_score=invalidation_score,
+        review_id = getattr(review, "id", None)
+        payload: ThesisInvalidatedPayload = {
+            "thesis_id": str(event.thesis_id),
+            "review_id": int(review_id) if isinstance(review_id, int) else None,
+            "symbol": event.symbol,
+            "trigger_description": trigger_description,
+            "invalidation_score": invalidation_score,
+        }
+        hour = dt.datetime.now(tz=dt.UTC).strftime("%Y-%m-%dT%H")
+        enqueued = await enqueue_outbox(
+            session,
+            THESIS_INVALIDATED_KIND,
+            f"{event.thesis_id}:{hour}",
+            dict(payload),
         )
 
-        bus = get_event_bus()
-        published = await bus.publish(
-            invalidated_event,
-            dedup_key=f"invalidated:{event.thesis_id}",
-        )
-
-        if published:
+        if enqueued:
             logger.warning(
-                "thesis_review_listener.invalidation_published",
+                "thesis_review_listener.invalidation_enqueued",
                 extra={
                     "thesis_id": event.thesis_id,
                     "symbol": event.symbol,
                     "invalidation_score": invalidation_score,
                     "verdict": verdict_str,
-                    "event_id": invalidated_event.event_id,
+                    "review_id": payload["review_id"],
                 },
             )
         else:

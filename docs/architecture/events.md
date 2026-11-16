@@ -23,8 +23,8 @@ Trạng thái ngày 15/11/2026, sau Giai đoạn 2. Nguồn rà soát chi tiết
   - Giao lỗi thì key được nhả ra; lần phát sau được thử lại.
 - **Giao nhận:** tối đa một lần, nằm trong bộ nhớ. Sự kiện còn trong hàng đợi sẽ mất khi
   process tắt.
-  - Side effect quan trọng (Discord, AI tốn tiền) sẽ chuyển sang bảng `outbox`, xem
-    *Việc còn lại*.
+  - Side effect quan trọng (Discord, AI tốn tiền) chuyển dần sang bảng `outbox` (bên dưới).
+    Đã chuyển: cảnh báo thesis bị vô hiệu. Còn lại: xem *Việc còn lại*.
 - **Hai process, hai bus:** process `api` và `bot` không chia sẻ sự kiện với nhau. Sự kiện phát
   trong API thì chỉ subscriber của API nhận được.
 
@@ -46,7 +46,12 @@ Trạng thái ngày 15/11/2026, sau Giai đoạn 2. Nguồn rà soát chi tiết
     `last_error` ngắn, đã che secret. Sau 8 lần thì dừng thử, dòng vẫn nằm lại để xem.
   - Worker chỉ nhận các `kind` có handler trong process đó; `kind` chưa nối dây thì vẫn chờ.
 - **Handler:** segment sở hữu side effect đăng ký bằng
-  `register_outbox_handler(kind, fn)` lúc wiring.
+  `register_outbox_handler(kind, fn)` lúc wiring. Handler phải raise khi gửi không được, để
+  outbox thử lại.
+
+| Kind | Ghi (cùng transaction với) | `dedup_key` | Handler (process bot) | Side effect |
+|---|---|---|---|---|
+| `discord.thesis_invalidated` | `thesis/thesis_review_listener.py`: review AI có `invalidation_score ≥ 0.75` | `{thesis_id}:{giờ UTC}` | `bot.InvalidationSubscriber.deliver` (cần `alert_channel_id`) | Embed Discord “Thesis invalidated”. Review chạy trong API cũng tới được Discord. |
 
 **Phát sau commit** — `publish_after_commit(session, event)`:
 
@@ -72,8 +77,8 @@ transaction.
 | `PositionRiskBreachedEvent` | `portfolio/pnl_service.py` (dedup 6 giờ) | — | `bot.PositionRiskSubscriber` | Gửi Discord (chỉ khi phát trong process bot) |
 | `ThesisClosedEvent` | `thesis/service.py` (`close`, `invalidate`); `watchlist/review_outcome_reactor.py` | ✅ `publish_after_commit` | `thesis.PostMortemService` | AI post-mortem qua `ai.agents.PostMortemAgent`, phát `PostMortemReady` |
 | `ThesisPostMortemReadyEvent` | `thesis/post_mortem_service.py` | — | `ai.MemoryInjectionListener`; `bot.PostMortemSubscriber` | Ghi memory; gửi embed Discord (chỉ khi phát trong bot) |
-| `ThesisReviewRequestedEvent` | `thesis/decision_service.py` | ✅ | `thesis.ThesisReviewListener` | AI review. **Đã commit (S-01)**, sau đó mới phát `ThesisInvalidated`. |
-| `ThesisInvalidatedEvent` | `thesis/thesis_review_listener.py` (dedup 60 phút) | ✅ | `bot.InvalidationSubscriber` | Gửi Discord |
+| `ThesisReviewRequestedEvent` | `thesis/decision_service.py` | ✅ | `thesis.ThesisReviewListener` | AI review. Nếu thesis bị vô hiệu thì ghi outbox `discord.thesis_invalidated` **trong cùng transaction** với review (S-01). |
+| ~~`ThesisInvalidatedEvent`~~ | — | — | — | Không còn phát; cảnh báo Discord đi qua outbox (bảng trên). |
 | `UserActionEvent` | `portfolio/trade_usecase.py` ✅ `publish_after_commit`; `bot/signal_reaction_listener.py` (chỉ owner, `await`) | ✅ | `core.UserActionListener` | Đóng thesis, đổi ưu tiên watchlist, ghi memory |
 | `PretradeAdviceReconciledEvent` | `core/user_action_listener.py` | ✅ | `ai.memory.FeedbackLedger` | Ghi `UserBehaviorLog` |
 | `BriefFeedbackRecordedEvent` | `briefing/service.py` | ✅ `publish_after_commit` | `ai.memory.FeedbackLedger` | Ghi `UserBehaviorLog` |
@@ -92,7 +97,8 @@ flowchart LR
     SS -->|SignalDetected ⚠️| X1((không ai nghe))
     SS -->|ScanCompleted ⚠️| CS
     DS[thesis.DecisionService] -->|ThesisReviewRequested ✅| TRL[thesis.ThesisReviewListener]
-    TRL -->|commit rồi ThesisInvalidated ✅| IS[bot.InvalidationSubscriber] --> D
+    TRL -->|review + outbox, một commit| OB[(outbox)]
+    OB --> OW[bot.OutboxWorker → InvalidationSubscriber] --> D
     TRL -.->|reactor: ThesisClosed ✅| PM
     TS[thesis.ThesisService.close/invalidate] -->|ThesisClosed ✅| PM[thesis.PostMortemService → ai.PostMortemAgent]
     PM -->|PostMortemReady| MIL[ai.MemoryInjectionListener]
@@ -126,7 +132,9 @@ flowchart LR
   - Bỏ `session.rollback()` giữa transaction ở `scan_service.py:598`.
 - **Outbox:**
   - ✅ Bảng `outbox`, `enqueue_outbox`, `run_outbox_once` (`FOR UPDATE SKIP LOCKED`, backoff).
-  - Còn lại: chuyển dần các side effect gửi Discord và AI post-mortem sang outbox. Việc này giải
+  - ✅ Mẫu tham chiếu: cảnh báo thesis bị vô hiệu (`discord.thesis_invalidated`).
+  - Còn lại: chuyển dần các side effect gửi Discord khác (alert proactive watch, position risk,
+    embed post-mortem) và AI post-mortem sang outbox. Việc này giải
     quyết chuyện API và bot dùng hai bus khác nhau, và chuyện mất sự kiện khi deploy.
   - Còn lại: job dọn dòng đã gửi quá 30 ngày.
 - **Event không ai nghe:** xoá `SignalDetectedEvent`, hoặc thêm subscriber (gửi alert). Xoá job
