@@ -5,6 +5,7 @@ import { html, render } from '../../core/escape.js';
 import { createStore } from '../../core/store.js';
 import { renderState } from '../../components/state-view.js';
 import { toast } from '../../components/feedback.js';
+import { aiErrorMessage } from '../../components/form-field.js';
 import { PHASES, phaseNav, todayView } from './view.js';
 
 const VALID = new Set(PHASES.map((p) => p.key));
@@ -21,6 +22,7 @@ export function mount(el) {
   const nav = el.querySelector('[data-nav]');
   const body = el.querySelector('[data-body]');
   let phase = urlPhase();
+  const sent = {}; // brief id → outcome sent this session (feedback is append-only)
 
   const store = createStore((_, signal) => get(`/api/v2/screens/today${phase ? `?phase=${phase}` : ''}`, { signal }), {
     isEmpty: () => false,
@@ -28,7 +30,7 @@ export function mount(el) {
 
   const unsubscribe = store.subscribe((state) => {
     render(nav, phaseNav(state.data?.data?.phase ?? phase));
-    if (!renderState(body, state, { onRetry: () => store.load(), rows: 6 })) render(body, todayView(state.data));
+    if (!renderState(body, state, { onRetry: () => store.load(), rows: 6 })) render(body, todayView(state.data, { sent }));
   });
 
   const onClick = async (e) => {
@@ -40,6 +42,25 @@ export function mount(el) {
       nav.querySelector(`[data-phase="${phase}"]`)?.focus();
       return;
     }
+    const fb = e.target.closest('[data-feedback]');
+    if (fb) {
+      const group = fb.closest('.feedback');
+      group.querySelectorAll('button').forEach((x) => { x.disabled = true; });
+      fb.textContent = 'Đang ghi…';
+      try {
+        await post(`/api/v1/briefing/${fb.dataset.brief}/feedback`, { outcome: fb.dataset.feedback });
+        sent[fb.dataset.brief] = fb.dataset.feedback;
+        toast('Đã ghi nhận phản hồi về brief.');
+        render(body, todayView(store.state.data, { sent }));
+        body.querySelector('.feedback')?.setAttribute('tabindex', '-1');
+        body.querySelector('.feedback')?.focus();
+      } catch (err) {
+        toast(err?.message || 'Không ghi được phản hồi.', { error: true });
+        render(body, todayView(store.state.data, { sent }));
+        body.querySelector(`[data-feedback="${fb.dataset.feedback}"]`)?.focus();
+      }
+      return;
+    }
     const g = e.target.closest('[data-generate]');
     if (g) {
       g.disabled = true;
@@ -49,7 +70,7 @@ export function mount(el) {
         toast('Đã tạo brief.');
         store.load();
       } catch (err) {
-        toast(err?.message || 'Không tạo được brief.', { error: true });
+        toast(aiErrorMessage(err, 'AI viết brief'), { error: true });
         g.disabled = false;
         g.textContent = 'Tạo brief (AI)';
       }

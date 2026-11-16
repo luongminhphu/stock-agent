@@ -351,6 +351,8 @@
   .brief ul { margin: 0; padding-left: var(--s5); display: grid; gap: var(--s1); }
   .brief .ai-note { margin-top: var(--s4); }
   .brief .ai-note a { display: inline-flex; align-items: center; min-height: 32px; }
+  .feedback { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-top: var(--s4); padding-top: var(--s3); border-top: 1px solid var(--rule); font-size: var(--fs-sm); }
+  .feedback:focus { outline: none; }
   .todo { list-style: none; margin: 0; padding: 0; display: grid; }
   .todo li { padding: var(--s3) 0; border-top: 1px solid var(--rule); display: grid; gap: var(--s1); font-size: var(--fs-sm); }
   .todo li:first-child { border-top: 0; padding-top: 0; }
