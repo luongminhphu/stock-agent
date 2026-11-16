@@ -45,13 +45,13 @@ def _normalize(v: object) -> object:
 
 def _check_ticker(v: str) -> str:
     if not _TICKER_RE.match(v):
-        raise ValueError("Mã cổ phiếu không hợp lệ (3–10 chữ in hoa hoặc số, ví dụ FPT).")
+        raise ValueError("Ticker không hợp lệ (3–10 chữ in hoa hoặc số, ví dụ FPT).")
     return v
 
 
 def _check_deriv(v: str) -> str:
     if not _DERIV_RE.match(v):
-        raise ValueError("Mã hợp đồng không hợp lệ (ví dụ VN30F1M, VN30F2612).")
+        raise ValueError("Contract không hợp lệ (ví dụ VN30F1M, VN30F2612).")
     return v
 
 

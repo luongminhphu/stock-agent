@@ -102,7 +102,7 @@ class PositionPreviewResponse(BaseModel):
 def _bad_gateway(exc: Exception) -> HTTPException:
     return HTTPException(
         status_code=status.HTTP_502_BAD_GATEWAY,
-        detail=hide_exc(exc, "Chưa lấy được dữ liệu phái sinh"),
+        detail=hide_exc(exc, "Chưa lấy được dữ liệu Derivatives"),
     )
 
 
@@ -151,19 +151,19 @@ async def get_hedge(
 
     positions = await open_positions(session, user_id)
     if not positions:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Chưa có vị thế mở.")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Chưa có Position mở.")
     try:
         snap = await svc.contracts(_today_ict())
         data = await hedge_view(positions, quote_svc, svc, snap, ratio=ratio, series=series)
     except HedgeUnavailableError as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Chưa có giá HĐ tương lai lẫn mức VN30.",
+            detail="Chưa có giá Futures lẫn mức VN30.",
         ) from exc
     except Exception as exc:
         raise _bad_gateway(exc) from exc
     if data is None:  # unreachable: positions is non-empty
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Chưa có vị thế mở.")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Chưa có Position mở.")
     data["holdings"] = [HedgeHolding(**h) for h in data["holdings"]]
     return HedgeResponse(**data)
 

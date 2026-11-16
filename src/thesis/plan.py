@@ -81,7 +81,7 @@ BELIEF_TEMPLATES: dict[str, BeliefTemplate] = {
         BeliefTemplate(
             "xu_huong_len",
             "Giá đang trong xu hướng đi lên",
-            "Giá nằm trên cả đường trung bình 50 phiên và 200 phiên.",
+            "Giá nằm trên cả MA50 và MA200.",
             _map("trend", {"above_both"}, {"below_both"}),
         ),
         BeliefTemplate(
@@ -93,7 +93,7 @@ BELIEF_TEMPLATES: dict[str, BeliefTemplate] = {
         BeliefTemplate(
             "dong_tien_vao",
             "Dòng tiền đang quan tâm mã này",
-            "Khối lượng giao dịch 20 phiên gần đây cao hơn mức thường ngày.",
+            "Volume 20 phiên gần đây cao hơn mức thường ngày.",
             _map("volume", {"heavy"}, {"dry"}),
         ),
     )
@@ -190,7 +190,7 @@ def evaluate_plan(
 
     if closed:
         ev.light = LIGHT_GREY
-        ev.reasons.append("Kế hoạch đã đóng.")
+        ev.reasons.append("Plan đã đóng.")
         ev.summary = _summary(ev)
         return ev
 
@@ -205,10 +205,10 @@ def evaluate_plan(
     elif wrong:
         yellow.append("Không còn đúng: " + "; ".join(w.text for w in wrong) + ".")
     if price and target_price and price >= target_price:
-        yellow.append(f"Giá đã tới Target {_vnd(target_price)} — chốt lời hay nâng Target?")
+        yellow.append(f"Giá đã tới Target {_vnd(target_price)} — Take-profit hay nâng Target?")
     if ev.days_left is not None:
         if ev.days_left <= 0:
-            yellow.append("Đã tới hạn xem lại kế hoạch.")
+            yellow.append("Đã tới hạn xem lại Plan.")
         elif ev.days_left <= REVIEW_SOON_DAYS:
             yellow.append(f"Còn {ev.days_left} ngày tới hạn xem lại.")
     if stop_price is None:
@@ -219,7 +219,7 @@ def evaluate_plan(
     elif yellow:
         ev.light, ev.reasons = LIGHT_YELLOW, yellow
     else:
-        ev.reasons = ["Mọi thứ vẫn đúng như kế hoạch."]
+        ev.reasons = ["Mọi thứ vẫn đúng như Plan."]
     ev.summary = _summary(ev)
     return ev
 
@@ -277,7 +277,7 @@ def suggest_levels(
         )
     else:
         stop = round_to(entry_price * 0.9)
-        stop_note = "Chưa đủ base rate — tạm đặt Stop-loss thấp hơn Entry 10%."
+        stop_note = "Chưa đủ Base rate — tạm đặt Stop-loss thấp hơn Entry 10%."
     target: float | None = None
     if median_return is not None and median_return > 0:
         target = round_to(entry_price * (1 + median_return))
@@ -289,7 +289,7 @@ def suggest_levels(
             "tốt nhất — cân nhắc kỹ trước khi mua."
         )
     else:
-        target_note = "Chưa đủ base rate để gợi ý Target."
+        target_note = "Chưa đủ Base rate để gợi ý Target."
     return LevelSuggestion(
         stop_price=stop,
         target_price=target,

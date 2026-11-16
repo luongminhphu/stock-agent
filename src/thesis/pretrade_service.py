@@ -155,7 +155,7 @@ class PreTradeService:
         if action in (TradeDecision.SELL, TradeDecision.REDUCE) and position is None:
             self._block(
                 result,
-                f"Không có vị thế {ticker} đang mở trong danh mục — không có gì để "
+                f"Không có Position {ticker} đang mở trong Portfolio — không có gì để "
                 f"{'bán' if action == TradeDecision.SELL else 'giảm'}. "
                 "Nếu đã giao dịch ngoài hệ thống, ghi lệnh mua trước.",
             )
@@ -167,8 +167,8 @@ class PreTradeService:
         ):
             self._block(
                 result,
-                f"Khối lượng giảm {quantity:,} ≥ vị thế {position.qty:,.0f} cp — "
-                "đây là BÁN toàn bộ, không phải giảm tỷ trọng.",
+                f"Qty giảm {quantity:,} ≥ Position {position.qty:,.0f} cp — "
+                "đây là Sell toàn bộ, không phải giảm Weight.",
             )
 
         # 6b. Quantitative sizing gate (Wave 2) — portfolio segment owns the
@@ -193,9 +193,9 @@ class PreTradeService:
             if sizing_result.cap_reason == "averaging_down_blocked":
                 self._block(
                     result,
-                    "Bình quân giá xuống bị chặn: giá hiện tại thấp hơn giá vốn "
-                    "trung bình của vị thế đang mở (Livermore: không mua thêm để "
-                    "cứu một vị thế đang thua).",
+                    "Bình quân giá xuống bị chặn: giá hiện tại thấp hơn Avg cost "
+                    "của Position đang mở (Livermore: không mua thêm để "
+                    "cứu một Position đang thua).",
                 )
                 logger.info(
                     "pretrade_service.averaging_down_override",

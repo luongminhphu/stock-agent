@@ -105,7 +105,7 @@ async def test_create_plan_enforces_stop_below_entry(session) -> None:  # type: 
 
 def test_require_known_ticker() -> None:
     assert require_known_ticker(" hpg ") == "HPG"
-    with pytest.raises(UnknownTickerError, match="Không có mã 'ZZZZZ'."):
+    with pytest.raises(UnknownTickerError, match="Không có Ticker 'ZZZZZ'."):
         require_known_ticker("zzzzz")
 
 
@@ -232,5 +232,5 @@ async def test_explain_plan_without_baserate_and_not_found(session) -> None:  # 
     await explain_plan(svc, p.id, "u1", TODAY, baserate_service=_BadBR(), explainer=ex)
     assert ex.calls[0][1] is None
 
-    with pytest.raises(PlanNotFoundError, match="Không tìm thấy kế hoạch."):
+    with pytest.raises(PlanNotFoundError, match="Không tìm thấy Plan."):
         await explain_plan(svc, 999_999, "u1", TODAY, baserate_service=_BR(), explainer=ex)

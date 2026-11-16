@@ -64,7 +64,7 @@ class PlanError(Exception):
 
 class UnknownTickerError(PlanError):
     def __init__(self, ticker: str) -> None:
-        super().__init__(f"Không có mã '{ticker}'.")
+        super().__init__(f"Không có Ticker '{ticker}'.")
         self.ticker = ticker
 
 
@@ -442,7 +442,7 @@ async def suggest_for_ticker(
 
 class PlanNotFoundError(PlanError):
     def __init__(self, plan_id: int) -> None:
-        super().__init__("Không tìm thấy kế hoạch.")
+        super().__init__("Không tìm thấy Plan.")
         self.plan_id = plan_id
 
 

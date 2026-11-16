@@ -127,7 +127,7 @@ async def test_sell_without_position_is_blocked_and_action_kept():
     result = await svc.check("hpg", "u1", intended_action="SELL", quantity=1000)
     assert str(result.intended_action) == "SELL"
     assert result.proceed_recommendation is False
-    assert any("Không có vị thế" in b for b in result.blocking_issues)
+    assert any("Không có Position" in b for b in result.blocking_issues)
     # Bán không tính sizing
     svc._compute_sizing.assert_not_awaited()
     kwargs = svc._agent.check.await_args.kwargs
@@ -149,7 +149,7 @@ async def test_reduce_full_quantity_is_blocked():
     svc = _p1_service(position=_position(qty=1000), ai_action="REDUCE")
     result = await svc.check("HPG", "u1", intended_action="REDUCE", quantity=1000)
     assert result.proceed_recommendation is False
-    assert any("BÁN toàn bộ" in b for b in result.blocking_issues)
+    assert any("Sell toàn bộ" in b for b in result.blocking_issues)
 
 
 @pytest.mark.asyncio
