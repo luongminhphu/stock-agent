@@ -1,0 +1,111 @@
+"""readmodel.derivatives_screen — book shaping, marks, partial panels."""
+
+from __future__ import annotations
+
+from datetime import date
+from typing import Any
+
+import pytest
+
+from src.readmodel.derivatives_screen import (
+    DerivativesScreenQuery,
+    basis_out,
+    book_row,
+    marks_from,
+)
+
+SNAP = {
+    "as_of": date(2026, 11, 16),
+    "vn30": 1352.1,
+    "contracts": [
+        {
+            "series": "F1M",
+            "code": "VN30F2611",
+            "krx": "41I1GB000",
+            "expiry": date(2026, 11, 19),
+            "days_to_expiry": 3,
+            "price": 1349.8,
+            "basis": -2.3,
+        },
+        {
+            "series": "F2M",
+            "code": "VN30F2612",
+            "krx": "41I1GC000",
+            "expiry": date(2026, 12, 17),
+            "days_to_expiry": 31,
+            "price": None,
+            "basis": None,
+        },
+    ],
+}
+
+
+def test_marks_by_code_and_krx_symbol() -> None:
+    assert marks_from(SNAP) == {"VN30F2611": 1349.8, "41I1GB000": 1349.8}
+    assert marks_from(None) == {}
+
+
+def test_book_row_ratio_and_flags() -> None:
+    r = book_row(
+        {
+            "id": 1,
+            "contract_code": "VN30F2611",
+            "side": "short",
+            "qty": 2,
+            "entry_price": 1360.0,
+            "mark_price": 1349.8,
+            "unrealized_pnl": 2_040_000,
+            "initial_margin": 50_000_000,
+            "pnl_on_margin_pct": 4.08,
+            "days_to_expiry": 3,
+            "roll_warning": True,
+            "purpose": "hedge",
+        }
+    )
+    assert (
+        r["side"] == "SHORT"
+        and r["pnl_on_margin"] == pytest.approx(0.0408)
+        and r["roll_warning"] is True
+    )
+
+
+class FakeDeriv:
+    async def contracts(self, today: date) -> dict[str, Any]:
+        return SNAP
+
+    async def basis_history(self, today: date, days: int) -> Any:
+        raise RuntimeError("secret-token-123")
+
+    async def vn30_baserate(self) -> Any:
+        raise RuntimeError("secret-token-123")
+
+
+class Q(DerivativesScreenQuery):
+    async def _book(self, user_id: str) -> Any:
+        raise RuntimeError("db down")
+
+    async def _stock_positions(self, user_id: str) -> list[Any]:
+        return []
+
+
+async def test_run_partial_panels_and_no_hedge_without_positions() -> None:
+    data, partial = await Q(lambda: None, None, FakeDeriv()).run("u", date(2026, 11, 16))
+    assert partial == ["basis", "vn30", "book"]
+    assert [c["series"] for c in data["contracts"]] == ["F1M", "F2M"]
+    assert data["vn30"] == 1352.1 and data["hedge"] is None and data["book"] == []
+    assert "secret-token" not in repr(data)
+
+
+def test_basis_percentile_becomes_a_fraction() -> None:
+    class St:
+        current, samples, median, p10, p90, percentile_of_current = (
+            -2.3,
+            144,
+            -6.18,
+            -11.05,
+            -1.68,
+            83.3,
+        )
+
+    assert basis_out(St())["percentile_of_current"] == pytest.approx(0.833)  # type: ignore[index]
+    assert basis_out(None) is None

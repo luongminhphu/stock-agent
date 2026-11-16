@@ -24,7 +24,7 @@ from src.api.deps import get_current_user_id, get_db, get_derivatives_service, g
 from src.api.dto.market import BaseRateResponse
 from src.api.errors import hide_exc
 from src.api.routes.market import baserate_response
-from src.market.derivatives import IM_RATE_DEFAULT, hedge_plan, position_view
+from src.market.derivatives import position_view
 from src.market.ohlcv_service import _today_ict
 
 router = APIRouter(prefix="/derivatives", tags=["derivatives"])
@@ -146,46 +146,24 @@ async def get_hedge(
 ) -> HedgeResponse:
     """Phòng hộ danh mục cổ phiếu đang mở bằng Short HĐTL VN30 theo beta 120 phiên."""
     from src.portfolio.repository import PortfolioRepository
+    from src.readmodel.derivatives_screen import HedgeUnavailableError, hedge_view
 
     positions = await PortfolioRepository(session).list_open_positions(user_id)
     if not positions:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Chưa có vị thế mở.")
-    tickers = [p.ticker.upper() for p in positions]
     try:
-        quotes = {q.ticker.upper(): q for q in await quote_svc.get_bulk_quotes(tickers)}
-    except Exception:  # noqa: BLE001 — thiếu giá → dùng giá vốn
-        quotes = {}
-    try:
-        betas = await svc.betas(tickers)
         snap = await svc.contracts(_today_ict())
-    except Exception as exc:
-        raise _bad_gateway(exc) from exc
-
-    holdings = []
-    for p in positions:
-        t = p.ticker.upper()
-        px = quotes[t].settled_price if t in quotes else p.avg_cost
-        holdings.append((t, float(p.qty) * px, betas.get(t)))
-    row = next(c for c in snap["contracts"] if c["series"] == series)
-    proxy = row["price"] is None
-    fut_px = row["price"] if not proxy else snap["vn30"]
-    if not fut_px:
+        data = await hedge_view(positions, quote_svc, svc, snap, ratio=ratio, series=series)
+    except HedgeUnavailableError as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Chưa có giá HĐ tương lai lẫn mức VN30.",
-        )
-    plan = hedge_plan(
-        holdings,
-        fut_px,
-        row["code"],
-        hedge_ratio=ratio,
-        index_level=snap["vn30"],
-        im_rate=IM_RATE_DEFAULT,
-    )
-    data = vars(plan) | {
-        "holdings": [HedgeHolding(**vars(h)) for h in plan.holdings],
-        "price_is_index_proxy": proxy,
-    }
+        ) from exc
+    except Exception as exc:
+        raise _bad_gateway(exc) from exc
+    if data is None:  # unreachable: positions is non-empty
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Chưa có vị thế mở.")
+    data["holdings"] = [HedgeHolding(**h) for h in data["holdings"]]
     return HedgeResponse(**data)
 
 
