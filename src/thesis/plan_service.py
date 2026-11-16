@@ -435,3 +435,42 @@ async def suggest_for_ticker(
             for tpl in BELIEF_TEMPLATES.values()
         ],
     )
+
+
+# ── Giải thích bằng AI (chỉ khi người dùng bấm) ──────────────────────────────
+
+
+class PlanNotFoundError(PlanError):
+    def __init__(self, plan_id: int) -> None:
+        super().__init__("Không tìm thấy kế hoạch.")
+        self.plan_id = plan_id
+
+
+async def explain_plan(
+    check: PlanCheckService,
+    plan_id: int,
+    user_id: str,
+    today: date,
+    *,
+    baserate_service: Any,
+    explainer: Any,
+) -> Any:
+    """Explain one open plan with the AI agent, fed only already computed numbers.
+
+    The plan is evaluated (no DB write) and passed as ``plan_view``; the ticker's base
+    rate goes in as a typed ``BaseRateFacts`` DTO, or is left out (logged) when it is
+    unavailable. Raises PlanNotFoundError; agent errors propagate to the adapter.
+    Returns the agent's ``PlanExplanation``.
+    """
+    from src.ai.agents.plan_explainer import BaseRateFacts  # noqa: PLC0415
+
+    found = await check.evaluate_one(plan_id, user_id, today)
+    if found is None:
+        raise PlanNotFoundError(plan_id)
+    plan = plan_view(*found)
+    baserate: BaseRateFacts | None = None
+    try:
+        baserate = BaseRateFacts.from_report(await baserate_service.analyze(plan["ticker"]))
+    except Exception as exc:  # noqa: BLE001 — the plan part can be explained without it
+        logger.warning("plan.explain.baserate_unavailable", ticker=plan["ticker"], error=str(exc))
+    return await explainer.explain(plan, baserate)

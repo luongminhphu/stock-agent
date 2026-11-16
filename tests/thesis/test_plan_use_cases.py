@@ -187,3 +187,50 @@ async def test_evaluate_open_sorted_puts_red_first(session) -> None:  # type: ig
     rows = await PlanCheckService(session, _Quotes(), None).evaluate_open_sorted(TODAY, "u1")
     assert [p.ticker for p, _, _ in rows][0] == "HPG"
     assert rows[0][1].light == "do"
+
+
+# ── explain_plan ────────────────────────────────────────────────────────────
+
+
+class _Explainer:
+    def __init__(self) -> None:
+        self.calls: list[tuple[dict, object]] = []
+
+    async def explain(self, plan, baserate):  # type: ignore[no-untyped-def]
+        self.calls.append((plan, baserate))
+        return "explained"
+
+
+@pytest.mark.asyncio
+async def test_explain_plan_feeds_view_and_baserate_facts(session) -> None:  # type: ignore[no-untyped-def]
+    from src.ai.agents.plan_explainer import BaseRateFacts
+    from src.thesis.plan_service import explain_plan
+
+    p = await _plan(session, "HPG", 30_000, 27_000)
+    ex = _Explainer()
+    svc = PlanCheckService(session, _Quotes(), None)
+
+    out = await explain_plan(svc, p.id, "u1", TODAY, baserate_service=_BR(), explainer=ex)
+
+    assert out == "explained"
+    [(plan, facts)] = ex.calls
+    assert plan["id"] == p.id and plan["light"] == "do"
+    assert isinstance(facts, BaseRateFacts) and facts.outcomes[0].horizon == 120
+
+
+@pytest.mark.asyncio
+async def test_explain_plan_without_baserate_and_not_found(session) -> None:  # type: ignore[no-untyped-def]
+    from src.thesis.plan_service import PlanNotFoundError, explain_plan
+
+    class _BadBR:
+        async def analyze(self, t: str) -> BaseRateReport:
+            raise RuntimeError("ohlcv down")
+
+    p = await _plan(session, "HPG", 30_000, 27_000)
+    ex = _Explainer()
+    svc = PlanCheckService(session, _Quotes(), None)
+    await explain_plan(svc, p.id, "u1", TODAY, baserate_service=_BadBR(), explainer=ex)
+    assert ex.calls[0][1] is None
+
+    with pytest.raises(PlanNotFoundError, match="Không tìm thấy kế hoạch."):
+        await explain_plan(svc, 999_999, "u1", TODAY, baserate_service=_BR(), explainer=ex)
