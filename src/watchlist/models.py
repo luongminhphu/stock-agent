@@ -318,7 +318,7 @@ class WatchlistScan(Base):
 
 
 class SignalEvent(Base):
-    """Persisted record of a SignalDetectedEvent emitted by ScanService.
+    """Persisted record of an actionable signal detected by ScanService.
 
     Owner: watchlist segment.
     Written by: ScanService (via WatchlistRepository or direct session).

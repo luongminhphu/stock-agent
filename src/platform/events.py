@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import Any, Literal
+from typing import Literal
 from uuid import uuid4
 
 
@@ -23,16 +23,8 @@ class DomainEvent:
 # ─── watchlist / signal ───────────────────────────────────────────────
 
 
-@dataclass(frozen=True)
-class SignalDetectedEvent(DomainEvent):
-    """Emitted by watchlist.signal_engine when a tradeable signal is found."""
-
-    symbol: str = ""
-    signal_type: str = ""  # BREAKOUT | TREND_REVERSAL | THESIS_DIVERGENCE | ...
-    strength: float = 0.0  # 0.0 – 1.0
-    confidence: float = 0.0  # 0.0 – 1.0
-    source: str = ""  # e.g. "technical" | "news" | "combined"
-    metadata: dict[str, Any] = field(default_factory=dict)
+# SignalDetectedEvent was removed: it had no subscriber. Signals are persisted as
+# watchlist.models.SignalEvent rows instead (docs/architecture/events.md).
 
 
 @dataclass(frozen=True)
@@ -115,12 +107,8 @@ class PortfolioSnapshotReadyEvent(DomainEvent):
 # ─── thesis ──────────────────────────────────────────────────────────────────────
 
 
-@dataclass(frozen=True)
-class ThesisInvalidatedEvent(DomainEvent):
-    thesis_id: str = ""
-    symbol: str = ""
-    trigger_description: str = ""
-    invalidation_score: float = 0.0
+# ThesisInvalidatedEvent was removed: the Discord alert now goes through the outbox
+# (kind thesis.notifications.THESIS_INVALIDATED_KIND), written with the review.
 
 
 @dataclass(frozen=True)

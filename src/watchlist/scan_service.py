@@ -13,7 +13,7 @@ Responsibility boundary:
   ReminderService        → owns cooldown logic for ON_SIGNAL reminders
   TickerDirectionQuery   → read active thesis direction per ticker (optional enrichment)
   ThesisScoreQuery       → read thesis health score per ticker (optional enrichment)
-  EventBus               → emit SignalDetectedEvent / WatchlistScanCompletedEvent
+  EventBus               → emit WatchlistScanCompletedEvent (cache invalidation)
                            (ScanService emits; handlers live in other segments)
   SignalEventRepository  → persist SignalEvent rows to signal_events table
                            (DB audit trail, decoupled from bus delivery)
@@ -53,11 +53,12 @@ import time
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from uuid import uuid4
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.platform.event_bus import get_event_bus
-from src.platform.events import SignalDetectedEvent, WatchlistScanCompletedEvent
+from src.platform.events import WatchlistScanCompletedEvent
 from src.platform.logging import get_logger
 from src.watchlist.alert_service import AlertService
 from src.watchlist.models import (
@@ -265,7 +266,7 @@ class ScanService:
     Optionally enriches signals with thesis health scores via ThesisScoreQuery.
 
     V2: After each scan, runs SignalEngine on each ScanSignal and emits
-    SignalDetectedEvent / WatchlistScanCompletedEvent via EventBus.
+    WatchlistScanCompletedEvent via EventBus.
     Each actionable SignalReport is also persisted to signal_events table
     via SignalEventRepository before bus publish.
     Existing ScanResult contract is unchanged.
@@ -529,20 +530,19 @@ class ScanService:
         user_id: str = "",
     ) -> None:
         """
-        V2: Persist SignalEvent to DB + emit domain events after scan completes.
+        V2: Persist SignalEvent rows to DB, then emit WatchlistScanCompletedEvent.
 
-        Order per actionable SignalReport:
-          1. Persist SignalEvent row → signal_events table (audit trail)
-          2. Publish SignalDetectedEvent → EventBus (real-time delivery)
-
-        Both steps are independently fault-tolerant — a persist failure does NOT
-        block bus publish, and vice versa. Scan flow is never interrupted.
+        Each actionable SignalReport becomes a signal_events row (audit trail read by
+        the dashboard and ProactiveAlertAgent). A persist failure is logged and never
+        interrupts the scan. SignalDetectedEvent used to be published here as well but
+        had no subscriber (plan §3.2 / events.md "event không ai nghe"), so it was
+        removed; Discord delivery of scan results stays in bot.WatchlistScanScheduler.
 
         Finally, always emit WatchlistScanCompletedEvent regardless of signals found.
         user_id is forwarded so readmodel.CacheSubscriber can do per-user invalidation.
         """
         bus = get_event_bus()
-        total_signals_emitted = 0
+        total_signals_found = 0
 
         for scan_signal in result.signals:
             for report in scan_signal.signal_reports:
@@ -556,17 +556,8 @@ class ScanService:
                     )
                     continue
 
-                # Build the typed domain event first — shared by both persist + bus
-                event = SignalDetectedEvent(
-                    symbol=report.symbol,
-                    signal_type=report.signal_type,
-                    strength=report.strength,
-                    confidence=report.confidence,
-                    source=report.source,
-                    metadata=report.metadata,
-                )
-
-                # ── Step 1: Persist to signal_events table ──────────────────
+                total_signals_found += 1
+                event_id = str(uuid4())
                 try:
                     signal_event_row = SignalEvent(
                         user_id=user_id,
@@ -576,15 +567,15 @@ class ScanService:
                         confidence=report.confidence,
                         source=report.source,
                         metadata_json=json.dumps(report.metadata or {}),
-                        event_id=event.event_id,
-                        occurred_at=event.occurred_at,
+                        event_id=event_id,
+                        occurred_at=datetime.now(UTC),
                     )
                     await self._signal_event_repo.save(signal_event_row)
                     logger.debug(
                         "scan.signal_event_persisted",
                         symbol=report.symbol,
                         signal_type=report.signal_type,
-                        event_id=event.event_id,
+                        event_id=event_id,
                     )
                 except Exception as exc:
                     logger.warning(
@@ -597,28 +588,6 @@ class ScanService:
                     # session (get_latest_scan, _persist_snapshot) remain usable.
                     await self._session.rollback()
 
-                # ── Step 2: Publish to EventBus ───────────────────────────
-                try:
-                    emitted = await bus.publish(
-                        event,
-                        dedup_key=report.dedup_key,
-                    )
-                    if emitted:
-                        total_signals_emitted += 1
-                        logger.info(
-                            "scan.event_emitted",
-                            symbol=report.symbol,
-                            signal_type=report.signal_type,
-                            strength=report.strength,
-                            confidence=report.confidence,
-                        )
-                except Exception as exc:
-                    logger.warning(
-                        "scan.event_emit_failed",
-                        symbol=report.symbol,
-                        error=str(exc),
-                    )
-
         # Always emit scan-completed summary event.
         # Wave 3: pass user_id so CacheSubscriber can do per-user invalidation.
         try:
@@ -626,7 +595,7 @@ class ScanService:
                 WatchlistScanCompletedEvent(
                     user_id=user_id,
                     symbols_scanned=total_scanned,
-                    signals_found=total_signals_emitted,
+                    signals_found=total_signals_found,
                     duration_seconds=round(duration, 3),
                 )
             )

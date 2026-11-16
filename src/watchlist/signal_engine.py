@@ -6,7 +6,7 @@ Classifies raw ScanSignal into typed SignalReports.
 Does NOT persist anything. Does NOT call AI. Does NOT emit events.
 Pure domain logic — takes ScanSignal (duck-typed), returns list[SignalReport].
 
-Signal taxonomy (aligned with platform.events SignalDetectedEvent):
+Signal taxonomy (persisted as watchlist.models.SignalEvent rows):
   BREAKOUT           — price vượt kháng cự + volume spike
   TREND_REVERSAL     — giá đảo chiều sau chuỗi ngược xu hướng
   STRONG_MOVE        — biến động mạnh đơn thuần (>=3%) không đủ criteria khác
