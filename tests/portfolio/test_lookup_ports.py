@@ -1,4 +1,4 @@
-"""portfolio services talk to thesis only through the injected ThesisLookup port."""
+"""portfolio services reach thesis/watchlist only through the injected ports (portfolio.ports)."""
 
 from __future__ import annotations
 
@@ -93,3 +93,31 @@ async def test_sizing_stop_from_port_and_fallback(session) -> None:
 def test_default_lookup_resolves_without_bootstrap(monkeypatch) -> None:
     monkeypatch.setattr(bootstrap.container, "thesis_lookup", None)
     assert isinstance(bootstrap.get_thesis_lookup(), PortfolioThesisLookup)
+
+
+class FakeSignalLookup:
+    def __init__(self, breakout: bool) -> None:
+        self.breakout = breakout
+        self.calls: list[tuple[str, int, str]] = []
+
+    async def has_recent_breakout(
+        self, session: Any, ticker: str, *, hours: int, user_id: str
+    ) -> bool:
+        self.calls.append((ticker, hours, user_id))
+        return self.breakout
+
+
+async def test_pyramiding_check_uses_signal_port(session) -> None:
+    await PortfolioService(session, thesis_lookup=FakeThesisLookup()).buy(
+        user_id=U, ticker="MWG", qty=100, price=20_000
+    )
+    no_signal = FakeSignalLookup(breakout=False)
+    svc = PositionSizingService(session, signal_lookup=no_signal)
+    note = await svc._check_pyramiding_discipline(user_id=U, ticker="MWG", entry_price=25_000)
+    assert "breakout" in note and no_signal.calls == [("MWG", 48, U)]
+
+    with_signal = PositionSizingService(session, signal_lookup=FakeSignalLookup(breakout=True))
+    assert (
+        await with_signal._check_pyramiding_discipline(user_id=U, ticker="MWG", entry_price=25_000)
+        == ""
+    )

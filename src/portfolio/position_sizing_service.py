@@ -20,8 +20,8 @@ Stop price resolution order:
     2. fallback: entry_price × (1 − default_stop_loss_pct)
 
 Also enforces three Livermore/portfolio-risk invariants (read-only lookups
-against portfolio's own Position table, watchlist's SignalEvent table, and
-market's SymbolRegistry):
+against portfolio's own Position table, watchlist's SignalEvent table via
+the SignalLookup port, and market's SymbolRegistry):
   - Wave 8.2: averaging-down guard — HARD block (max_qty=0) when entry_price
     is below the open position's avg_cost. Never rescue a loser by buying more.
   - Wave 8.3: pyramiding discipline — ADVISORY only (pyramiding_note) when
@@ -54,7 +54,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.platform.config import get_settings
 from src.platform.logging import get_logger
-from src.portfolio.ports import ThesisLookup, default_thesis_lookup
+from src.portfolio.ports import (
+    SignalLookup,
+    ThesisLookup,
+    default_signal_lookup,
+    default_thesis_lookup,
+)
 
 logger = get_logger(__name__)
 
@@ -111,8 +116,9 @@ class SizingResult:
 class PositionSizingService:
     """Compute max position size for a prospective trade.
 
-    Deps: session, plus an optional ThesisLookup port (portfolio.ports) for
-    the active thesis stop_loss; defaults to the one wired in bootstrap.
+    Deps: session, plus optional ports (portfolio.ports): ThesisLookup for the
+    active thesis stop_loss and SignalLookup for the recent-breakout check;
+    each defaults to the one wired in bootstrap.
     """
 
     def __init__(
@@ -120,10 +126,12 @@ class PositionSizingService:
         session: AsyncSession,
         *,
         thesis_lookup: ThesisLookup | None = None,
+        signal_lookup: SignalLookup | None = None,
     ) -> None:
         self._session = session
         # None → resolved from platform.bootstrap at call time (portfolio.ports).
         self._thesis_lookup = thesis_lookup
+        self._signal_lookup = signal_lookup
 
     def _knobs(self) -> tuple[float, float, float, float, float, float]:
         """Read settings at call time (not __init__) so tests and runtime
@@ -357,16 +365,14 @@ class PositionSizingService:
         """
         try:
             from src.portfolio.repository import PortfolioRepository
-            from src.watchlist.repository import SignalEventRepository
-            from src.watchlist.signal_engine import SignalType
 
             position = await PortfolioRepository(self._session).get_open_position(user_id, ticker)
             if position is None or position.avg_cost <= 0 or entry_price <= position.avg_cost:
                 return ""
 
-            # has_recent_signal thuộc SignalEventRepository (bản cũ gọi nhầm WatchlistRepository)
-            has_breakout = await SignalEventRepository(self._session).has_recent_signal(
-                ticker, SignalType.BREAKOUT, hours=48, user_id=user_id
+            signals = self._signal_lookup or default_signal_lookup()
+            has_breakout = await signals.has_recent_breakout(
+                self._session, ticker, hours=48, user_id=user_id
             )
             if has_breakout:
                 return ""

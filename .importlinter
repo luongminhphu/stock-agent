@@ -126,3 +126,16 @@ forbidden_modules =
     src.watchlist
     src.portfolio
     src.briefing
+
+# Graduated from .importlinter-strict (portfolio tra thesis/watchlist qua portfolio.ports).
+[importlinter:contract:portfolio-independent]
+name = portfolio không import thesis/watchlist/briefing/ai (portfolio/README)
+type = forbidden
+allow_indirect_imports = True
+source_modules =
+    src.portfolio
+forbidden_modules =
+    src.thesis
+    src.watchlist
+    src.briefing
+    src.ai
