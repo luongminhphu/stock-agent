@@ -7,6 +7,8 @@ Endpoints (mounted under /api/v2, owner-only):
                          natural frequencies and stored plan lights.
     GET /screens/today?phase=morning|session|eod — "Hôm nay": stored brief, attention,
                          plan lights, today's decisions. No phase → from ICT time.
+    GET /screens/market — "Thị trường": indices, market mood, sector heatmap of followed
+                         tickers, upcoming catalysts (RRG loads lazily elsewhere).
     GET /screens/ticker/{ticker} — "Chi tiết mã": quote, precedents, 120 closes, plan,
                          position, last 10 decisions. Unknown ticker → 404 TICKER_NOT_FOUND.
 """
@@ -26,11 +28,17 @@ from src.api.deps import (
     get_session_factory,
 )
 from src.api.dto.v2 import TICKER_PATTERN, Envelope, Meta
-from src.api.dto.v2.screens import BoardScreenOut, TickerScreenOut, TodayScreenOut
+from src.api.dto.v2.screens import (
+    BoardScreenOut,
+    MarketScreenOut,
+    TickerScreenOut,
+    TodayScreenOut,
+)
 from src.api.errors import api_error
 from src.market.ohlcv_service import _today_ict
 from src.market.registry import registry
 from src.readmodel.board_screen import BoardScreenQuery
+from src.readmodel.market_screen import MarketScreenQuery
 from src.readmodel.ticker_screen import TickerScreenQuery
 from src.readmodel.today_screen import TodayScreenQuery, default_phase
 
@@ -90,4 +98,17 @@ async def get_today_screen(
     return Envelope(
         data=TodayScreenOut.model_validate(data),
         meta=Meta(as_of=_today_ict(), generated_at=now, partial=partial),
+    )
+
+
+@router.get("/market", response_model=Envelope[MarketScreenOut])
+async def get_market_screen(
+    user_id: Annotated[str, Depends(get_current_user_id)],
+    quote_svc: Any = Depends(get_quote_service),
+    session_factory: Any = Depends(get_session_factory),
+) -> Envelope[MarketScreenOut]:
+    data, partial = await MarketScreenQuery(session_factory, quote_svc, registry).run(user_id)
+    return Envelope(
+        data=MarketScreenOut.model_validate(data),
+        meta=Meta(as_of=_today_ict(), generated_at=datetime.now(UTC), partial=partial),
     )

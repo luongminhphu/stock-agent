@@ -18,5 +18,6 @@ Envelope `{data, meta}` and error contract live in `dto/v2/__init__.py`; DTOs in
 | `GET /shell/market-strip` | `routes/v2_shell.py` | `shell_query.market_strip` (provider failure → `meta.partial=["quotes"]`) |
 | `GET /symbols?q=&limit=` | `routes/v2_shell.py` | `shell_query.search_for_user` |
 | `GET /screens/today?phase=` | `routes/v2_screens.py` | `today_screen.TodayScreenQuery` (brief/attention/plans/decisions; phase from ICT time) |
+| `GET /screens/market` | `routes/v2_screens.py` | `market_screen.MarketScreenQuery` (indices, mood, sector heatmap, catalysts; RRG lazy via `/api/v1/rrg/thesis`) |
 | `GET /screens/ticker/{ticker}` | `routes/v2_screens.py` | `ticker_screen.TickerScreenQuery` (6 panels; unknown ticker → 404 `TICKER_NOT_FOUND`) |
 | `GET /screens/board` | `routes/v2_screens.py` | `board_screen.BoardScreenQuery` (panels `board` + `plans`, one session each; `partial`: plans, quotes) |
