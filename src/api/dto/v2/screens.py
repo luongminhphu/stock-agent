@@ -179,3 +179,46 @@ class TickerScreenOut(_Out):
     plan: TickerPlanOut | None
     position: PositionOut | None
     journal: list[JournalItemOut]
+
+
+# ── today screen ─────────────────────────────────────────────────────────────
+
+
+class BriefOut(_Out):
+    id: int | None
+    phase: str | None
+    created_at: datetime | None
+    headline: str
+    summary: str
+    sentiment: str
+    key_movers: list[str]
+    watchlist_alerts: list[str]
+    action_items: list[str]
+
+
+class AttentionOut(_Out):
+    kind: str  # triggered_alert | overdue_review | upcoming_catalyst | stop_loss_*
+    ticker: str
+    message: str
+    urgency: str  # critical | high | medium
+    at: datetime
+
+
+class PlanLightRowOut(_Out):
+    ticker: str
+    id: int
+    light: str | None
+    summary: str | None
+    checked_at: datetime | None
+
+
+class TodayDecisionOut(JournalItemOut):
+    ticker: str
+
+
+class TodayScreenOut(_Out):
+    phase: str  # morning | session | eod
+    brief: BriefOut | None
+    attention: list[AttentionOut]
+    plans: list[PlanLightRowOut]
+    decisions: list[TodayDecisionOut]

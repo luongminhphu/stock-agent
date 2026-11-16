@@ -57,6 +57,24 @@
   .journal li > div { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
   .ticker .card > header .btn { margin-left: auto; }
 
+  /* today — "Hôm nay" (prototype C brief.html) */
+  .phases { display: flex; flex-wrap: wrap; gap: var(--s2); margin-bottom: var(--s2); }
+  .phases .btn { flex-direction: column; gap: 0; min-height: 48px; line-height: 1.2; }
+  .phases .btn small { font-size: var(--fs-xs); color: inherit; opacity: .85; font-weight: 400; }
+  .phases .btn[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
+  .stack { display: grid; gap: var(--s4); align-content: start; }
+  .stack .card { height: auto; }
+  .brief .story { font-size: var(--fs-lg); line-height: 1.6; max-width: 62ch; }
+  .brief h3 { font-size: var(--fs-sm); font-weight: 600; margin: var(--s4) 0 var(--s1); }
+  .brief ul { margin: 0; padding-left: var(--s5); display: grid; gap: var(--s1); }
+  .brief .ai-note { margin-top: var(--s4); }
+  .brief .ai-note a { display: inline-flex; align-items: center; min-height: 32px; }
+  .todo { list-style: none; margin: 0; padding: 0; display: grid; }
+  .todo li { padding: var(--s3) 0; border-top: 1px solid var(--rule); display: grid; gap: var(--s1); font-size: var(--fs-sm); }
+  .todo li:first-child { border-top: 0; padding-top: 0; }
+  .todo li > div { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
+  .today .tk, .journal .tk { font-weight: 700; color: var(--text); text-decoration: none; display: inline-flex; align-items: center; min-height: 32px; }
+
   /* forms (dialogs) */
   .form { display: grid; gap: var(--s4); }
   .field { display: grid; gap: var(--s1); }

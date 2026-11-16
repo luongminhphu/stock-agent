@@ -144,3 +144,16 @@ async def test_ticker_screen_envelope_with_failing_panels(app, client) -> None: 
     assert body["data"]["ticker"] == "FPT" and body["data"]["name"]
     assert body["meta"]["partial"] == ["quote", "evidence", "plan", "position", "journal"]
     assert "secret-token" not in r.text
+
+
+async def test_today_screen_phase_validation_and_envelope(app, bootstrapped_client) -> None:  # type: ignore[no-untyped-def]
+    from src.api.deps import get_current_user_id
+
+    app.dependency_overrides[get_current_user_id] = lambda: "nobody-today-v2"
+    bad = await bootstrapped_client.get("/api/v2/screens/today", params={"phase": "night"})
+    assert bad.status_code == 422
+    r = await bootstrapped_client.get("/api/v2/screens/today", params={"phase": "eod"})
+    assert r.status_code == 200
+    data = r.json()["data"]
+    assert data["phase"] == "eod" and data["brief"] is None
+    assert data["plans"] == [] and data["decisions"] == []
