@@ -4,7 +4,9 @@ Owner: ai segment (ai.memory). Chuyển từ platform ở boundary fix B4: platf
 được import thesis/portfolio models; profile là aggregation phục vụ ContextBuilder.
 Bảng ``investor_profiles`` giữ nguyên tên → không migration.
 
-Builds a daily snapshot from DecisionLog + Thesis + portfolio state.
+Builds a daily snapshot from DecisionLog + Thesis + portfolio state. That data arrives
+through the injected ``DomainContextSources`` ports (``src/ai/context_ports.py``,
+contract ``ai-no-domain``) — this module never imports thesis/portfolio.
 Consumed by ai.ContextBuilder (Wave 2) — not by domain services directly.
 
 Two layers:
@@ -34,6 +36,7 @@ from sqlalchemy import DateTime, Float, Integer, String, Text, select
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.sql import func
 
+from src.ai.context_ports import DomainContextSources, require_sources, resolve_domain_sources
 from src.platform.db import Base
 from src.platform.logging import get_logger
 
@@ -184,11 +187,16 @@ class InvestorProfileService:
         ai.ContextBuilder   — Wave 2: get current snapshot for prompt injection
 
     Never called by domain services (thesis, watchlist, briefing, market).
-    Dependency direction: platform ← thesis/portfolio (read-only imports inside methods).
+    Domain reads go through ``sources`` (injected; defaults to the bootstrap wiring).
     """
 
-    def __init__(self, session: Any) -> None:  # AsyncSession typed loosely to avoid circular import
+    def __init__(
+        self,
+        session: Any,  # AsyncSession typed loosely to avoid circular import
+        sources: DomainContextSources | None = None,
+    ) -> None:
         self._session = session
+        self._sources = sources if sources is not None else resolve_domain_sources()
 
     # ------------------------------------------------------------------
     # Public API
@@ -266,10 +274,10 @@ class InvestorProfileService:
     async def build_snapshot(self, user_id: str) -> InvestorProfileSnapshot:
         """Build today's snapshot from live DB data and persist it.
 
-        Sources (dependency order):
-            1. thesis.models.Thesis      — active thesis count
-            2. thesis.models.DecisionLog — lessons, win rate, avg hold, patterns
-            3. portfolio.models.Position — portfolio sector bias
+        Sources (dependency order, via injected DomainContextSources):
+            1. thesis   — active thesis count
+            2. thesis   — DecisionLog records: lessons, win rate, avg hold, patterns
+            3. portfolio — open-position exposures: portfolio sector bias
 
         Contract:
             - Never calls AI — pure data aggregation.
@@ -322,15 +330,8 @@ class InvestorProfileService:
 
     async def _count_active_theses(self, user_id: str) -> int:
         try:
-            from src.thesis.models import Thesis, ThesisStatus
-
-            result = await self._session.execute(
-                select(Thesis).where(
-                    Thesis.user_id == user_id,
-                    Thesis.status == ThesisStatus.ACTIVE,
-                )
-            )
-            return len(result.scalars().all())
+            thesis_src = require_sources(self._sources).thesis
+            return await thesis_src.count_active_theses(self._session, user_id)
         except Exception as exc:
             logger.warning("ai.investor_profile.thesis_count_failed", error=str(exc))
             return 0
@@ -340,17 +341,11 @@ class InvestorProfileService:
     ) -> tuple[list[str], list[str], list[str], float, float]:
         """Return (lessons, patterns, biases, win_rate_30d, avg_hold_days)."""
         try:
-            from src.thesis.models import DecisionLog, OutcomeVerdict
+            thesis_src = require_sources(self._sources).thesis
 
             cutoff_30d = datetime.datetime.now(datetime.UTC) - datetime.timedelta(days=30)
 
-            result = await self._session.execute(
-                select(DecisionLog)
-                .where(DecisionLog.user_id == user_id)
-                .order_by(DecisionLog.decision_at.desc())
-                .limit(50)
-            )
-            decisions = result.scalars().all()
+            decisions = await thesis_src.recent_decisions(self._session, user_id, limit=50)
 
             # Top lessons (most recent with key_lesson set)
             lessons: list[str] = [
@@ -375,12 +370,10 @@ class InvestorProfileService:
                 for d in decisions
                 if (dec_at := _as_utc(d.decision_at)) is not None
                 and dec_at >= cutoff_30d
-                and d.outcome_verdict is not None
+                and d.has_verdict
             ]
             if recent_evaluated:
-                correct = sum(
-                    1 for d in recent_evaluated if d.outcome_verdict == OutcomeVerdict.CORRECT
-                )
+                correct = sum(1 for d in recent_evaluated if d.is_correct)
                 win_rate = (correct / len(recent_evaluated)) * 100
             else:
                 win_rate = 0.0
@@ -412,30 +405,19 @@ class InvestorProfileService:
     async def _summarize_portfolio_bias(self, user_id: str) -> str:
         """Return short string like 'Banking 42%, Real Estate 18%'.
 
-        Attempts to read from portfolio.models.Position.
+        Reads open-position exposures from the injected portfolio source.
         Returns empty string gracefully if portfolio segment is unavailable.
         """
         try:
-            from src.portfolio.models import Position
-
-            # Position.is_open is a Python @property (closed_at IS NULL AND qty > 0)
-            # — not a mapped column, so it cannot be used in a WHERE clause.
-            # Expand the predicate explicitly using the underlying columns.
-            result = await self._session.execute(
-                select(Position).where(
-                    Position.user_id == user_id,
-                    Position.closed_at.is_(None),
-                    Position.qty > 0,
-                )
-            )
-            positions = result.scalars().all()
+            portfolio_src = require_sources(self._sources).portfolio
+            positions = await portfolio_src.open_position_exposures(self._session, user_id)
             if not positions:
                 return ""
 
             sector_totals: dict[str, float] = {}
             total_value = 0.0
             for pos in positions:
-                sector = getattr(pos, "sector", None) or "Unknown"
+                sector = pos.sector or "Unknown"
                 # Position khong co market_value (gia live thuoc market segment);
                 # dung cost basis qty*avg_cost lam trong so sector exposure.
                 value = float(pos.qty or 0) * float(pos.avg_cost or 0)

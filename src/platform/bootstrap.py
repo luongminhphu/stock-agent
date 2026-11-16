@@ -169,6 +169,10 @@ async def bootstrap() -> None:
         container.pnl_service_class = PnlService
         logger.info("platform.bootstrap.pnl_service_ready")
 
+    if container.ai_context_sources is None:
+        container.ai_context_sources = _build_ai_context_sources()
+        logger.info("platform.bootstrap.ai_context_sources_ready")
+
     if container.investor_profile_service is None:
         from src.ai.memory.investor_profile import InvestorProfileService
         from src.platform.config import settings
@@ -352,6 +356,22 @@ async def bootstrap() -> None:
     logger.info("platform.bootstrap.complete")
 
 
+def _build_ai_context_sources() -> Any:
+    """Wire the domain read-ports the ai segment consumes (contract ``ai-no-domain``).
+
+    ai declares the Protocols (``ai.context_ports``); thesis/portfolio implement them
+    without importing ai. Only bootstrap may know both sides. Providers are stateless.
+    """
+    from src.ai.context_ports import DomainContextSources
+    from src.portfolio.ai_context import PortfolioAIContextSource
+    from src.thesis.ai_context import ThesisAIContextSource
+
+    return DomainContextSources(
+        thesis=ThesisAIContextSource(),
+        portfolio=PortfolioAIContextSource(),
+    )
+
+
 async def _warm_up_persisted_stores(session_factory: Any) -> None:
     """Load all persisted in-memory stores from DB on startup.
 
@@ -494,6 +514,18 @@ def get_investor_profile_service() -> tuple[Any, ...] | None:
     callers must handle the None case gracefully.
     """
     return container.investor_profile_service
+
+
+def get_ai_context_sources() -> Any:
+    """Return the wired ``DomainContextSources``.
+
+    Before ``bootstrap()`` (unit tests, scripts) a fresh default wiring is returned
+    instead of raising — providers are stateless, so nothing is cached here and
+    ``bootstrap()`` stays the only writer of the container.
+    """
+    if container.ai_context_sources is not None:
+        return container.ai_context_sources
+    return _build_ai_context_sources()
 
 
 def get_memory_consolidator() -> Any:
