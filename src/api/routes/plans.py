@@ -30,22 +30,21 @@ from src.api.deps import (
 from src.api.dto.common import MAX_STOCK_PRICE, Ticker, TickerQuery, V1RequestModel
 from src.api.errors import hide_exc
 from src.market.ohlcv_service import _today_ict
-from src.platform.logging import get_logger
 from src.thesis.plan import BELIEF_TEMPLATES
 from src.thesis.plan_service import (
     InvalidPlanLevelsError,
     NewBelief,
     NewEvent,
     PlanCheckService,
+    PlanNotFoundError,
     PlanSourceUnavailableError,
     UnknownTickerError,
     create_plan,
+    explain_plan,
     plan_view,
     require_known_ticker,
     suggest_for_ticker,
 )
-
-logger = get_logger(__name__)
 
 router = APIRouter(prefix="/plans", tags=["plans"])
 
@@ -198,22 +197,20 @@ async def explain(
     ai_client: Any = Depends(get_ai_client),
 ) -> dict[str, Any]:
     """Diễn giải kế hoạch bằng lời. AI chỉ nhận số liệu đã tính — không tự chấm, không đổi gì."""
-    from src.ai.agents.plan_explainer import BaseRateFacts, PlanExplainer  # noqa: PLC0415
+    from src.ai.agents.plan_explainer import PlanExplainer  # noqa: PLC0415
 
     svc = PlanCheckService(session, quote_svc, _state_provider(baserate_svc))
-    found = await svc.evaluate_one(plan_id, user_id, _today_ict())
-    if found is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Không tìm thấy kế hoạch."
+    try:
+        out = await explain_plan(
+            svc,
+            plan_id,
+            user_id,
+            _today_ict(),
+            baserate_service=baserate_svc,
+            explainer=PlanExplainer(ai_client),
         )
-    plan = plan_view(*found)
-    baserate: BaseRateFacts | None = None
-    try:
-        baserate = BaseRateFacts.from_report(await baserate_svc.analyze(plan["ticker"]))
-    except Exception as exc:  # noqa: BLE001 — thiếu tiền lệ vẫn giải thích được phần kế hoạch
-        logger.warning("plans.explain.baserate_unavailable", ticker=plan["ticker"], error=str(exc))
-    try:
-        out = await PlanExplainer(ai_client).explain(plan, baserate)
+    except PlanNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY, detail=hide_exc(exc, "AI chưa giải thích được")
