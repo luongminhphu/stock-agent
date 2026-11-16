@@ -61,6 +61,7 @@ from __future__ import annotations
 
 import asyncio
 import datetime
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 import discord
@@ -369,43 +370,16 @@ class WatchlistScanScheduler:
             )
             return
 
-        # ── Step 0: Reactivate cooled-down alerts (isolated commit) ─────────────────────────────────────────────
-        try:
-            from src.watchlist.alert_service import AlertService
+        from src.watchlist.jobs import reactivate_cooled_down_alerts, scan_watchlist
 
-            async with AsyncSessionLocal() as reactivate_session:
-                alert_svc = AlertService(reactivate_session)
-                reactivated = await alert_svc.reactivate_cooled_down(
-                    str(user_id),
-                    cooldown_hours=settings.alert_reactivate_cooldown_hours,
-                )
-                await reactivate_session.commit()
-            if reactivated:
-                logger.info(
-                    "scheduler.scan.alerts_reactivated",
-                    count=len(reactivated),
-                    tickers=[a.ticker for a in reactivated],
-                )
-        except Exception as exc:
-            logger.warning("scheduler.scan.reactivate_failed", error=str(exc))
+        # ── Step 0: Reactivate cooled-down alerts (isolated commit, never raises) ───────────────────────
+        await reactivate_cooled_down_alerts(
+            str(user_id), cooldown_hours=settings.alert_reactivate_cooldown_hours
+        )
 
         # ── Step 1: Scan ─────────────────────────────────────────────────────────────────────────────────
         try:
-            from src.platform.bootstrap import get_quote_service, get_ticker_context_service
-            from src.thesis.ticker_direction_query import TickerDirectionQuery
-            from src.watchlist.scan_service import ScanService
-            from src.watchlist.thesis_score_query import ThesisScoreQuery
-
-            async with AsyncSessionLocal() as session:
-                svc = ScanService(
-                    session=session,
-                    quote_service=get_quote_service(),
-                    ticker_direction_query=TickerDirectionQuery(session),
-                    thesis_score_query=ThesisScoreQuery(session),
-                    ticker_context_service=get_ticker_context_service(),
-                )
-                result = await svc.scan_user(str(user_id))
-                await session.commit()
+            result = await scan_watchlist(str(user_id))
 
             if not result.signals and not result.on_signal_reminders:
                 await self._monitor.record_success(task_name)
@@ -689,44 +663,40 @@ class ReminderScheduler:
             )
             return
 
+        def open_sender() -> Callable[[str], Awaitable[None]] | None:
+            channel = self._client.get_channel(int(channel_id))
+            if channel is None:
+                logger.warning("scheduler.reminder.channel_not_found", channel_id=channel_id)
+                return None
+
+            ict_time = datetime.datetime.now(
+                tz=datetime.timezone(datetime.timedelta(hours=7))
+            ).strftime("%d/%m/%Y %H:%M")
+            freq_label = "hàng ngày" if frequency == "daily" else "hàng tuần"
+
+            async def send(ticker: str) -> None:
+                embed = build_reminder_embed(ticker, freq_label, ict_time)
+                await channel.send(embed=embed)  # type: ignore[union-attr]
+
+            return send
+
         try:
-            from src.watchlist import ReminderFrequency
-            from src.watchlist.reminder_service import ReminderService
+            from src.watchlist.jobs import deliver_due_reminders
 
-            # mypy M2: trước đây gọi svc.get_due_reminders(...) — method không tồn tại
-            # (ReminderService chỉ có list_due/mark_sent) → job reminder luôn fail âm thầm.
-            async with AsyncSessionLocal() as session:
-                svc = ReminderService(session)
-                due = await svc.list_due(frequencies=[ReminderFrequency(frequency)])
-                reminders = [r for r in due if str(r.user_id) == str(user_id)]
-
-                if not reminders:
-                    await self._monitor.record_success(task_name)
-                    return
-
-                channel = self._client.get_channel(int(channel_id))
-                if channel is None:
-                    logger.warning("scheduler.reminder.channel_not_found", channel_id=channel_id)
-                    await self._monitor.record_failure(
-                        task_name, RuntimeError(f"channel {channel_id} not found")
-                    )
-                    return
-
-                ict_time = datetime.datetime.now(
-                    tz=datetime.timezone(datetime.timedelta(hours=7))
-                ).strftime("%d/%m/%Y %H:%M")
-                freq_label = "hàng ngày" if frequency == "daily" else "hàng tuần"
-                for reminder in reminders:
-                    ticker = getattr(reminder.watchlist_item, "ticker", "?")
-                    embed = build_reminder_embed(str(ticker), freq_label, ict_time)
-                    await channel.send(embed=embed)  # type: ignore[union-attr]
-                    await svc.mark_sent(reminder)
-                await session.commit()
+            sent = await deliver_due_reminders(str(user_id), frequency, open_sender)
+            if sent is None:
+                await self._monitor.record_failure(
+                    task_name, RuntimeError(f"channel {channel_id} not found")
+                )
+                return
+            if not sent:
+                await self._monitor.record_success(task_name)
+                return
 
             logger.info(
                 "scheduler.reminder.notified",
                 frequency=frequency,
-                count=len(reminders),
+                count=sent,
             )
             await self._monitor.record_success(task_name)
 
@@ -1080,9 +1050,8 @@ class ProactiveWatchScheduler:
     # ── shared emit ─────────────────────────────────────────────────────────────────────────────────────
 
     async def _emit(self, phase: str, task_name: str) -> None:
-        """Emit ProactiveWatchRequestedEvent — bot's only responsibility here."""
-        from src.platform.event_bus import get_event_bus
-        from src.platform.events import ProactiveWatchRequestedEvent
+        """Emit ProactiveWatchRequestedEvent (watchlist.jobs) — bot's only responsibility here."""
+        from src.watchlist.jobs import request_proactive_watch
 
         user_id = getattr(settings, "scheduler_user_id", None)
         if not user_id:
@@ -1094,15 +1063,7 @@ class ProactiveWatchScheduler:
             return
 
         try:
-            bus = get_event_bus()
-            await bus.publish(
-                ProactiveWatchRequestedEvent(
-                    user_id=str(user_id),
-                    phase=phase,
-                    triggered_by="scheduler",
-                )
-            )
-            logger.info("scheduler.proactive_watch.event_emitted", phase=phase)
+            await request_proactive_watch(str(user_id), phase)
             await self._monitor.record_success(task_name)
 
         except Exception as exc:
