@@ -1,7 +1,8 @@
 # Event bus — ai phát, ai nghe
 
-Trạng thái ngày 15/11/2026, sau Giai đoạn 2. Nguồn rà soát chi tiết:
-`docs/audit/2026-11-15/scheduler-events.md` §2.
+Trạng thái ngày 16/11/2026, đối chiếu với code sau đợt hoàn tất Giai đoạn 4. Nguồn rà soát ban
+đầu: `docs/audit/2026-11-15/scheduler-events.md` §2. Event được khai báo ở
+`src/platform/events.py`.
 
 ## Cơ chế
 
@@ -66,8 +67,8 @@ transaction.
 
 | Event | Phát | Thời điểm phát | Nghe | Side effect |
 |---|---|---|---|---|
-| `BriefingRequestedEvent` | lệnh thủ công / API | — | `briefing.BriefingListener._handle` | AI brief, commit, gửi Discord, phát `BriefingReady`. **Job lịch** gọi thẳng `briefing.jobs.run_scheduled_brief`, không qua event. |
-| `BriefingReadyEvent` | `briefing/briefing_listener.py` | ✅ | `readmodel.CacheSubscriber` | Xoá cache brief (chỉ trong process bot) |
+| `BriefingRequestedEvent` | **không còn nơi nào phát** | — | `briefing.BriefingListener._handle` | AI brief, commit, gửi Discord, phát `BriefingReady`. Job lịch gọi thẳng `briefing.jobs.run_scheduled_brief` → `BriefingListener.run`; lệnh `/morning_brief`, `/eod_brief` và `POST /api/v1/briefing/{phase}/generate` gọi `BriefingService` trực tiếp. Subscriber còn lại là wiring thừa (xem *Việc còn lại*). |
+| `BriefingReadyEvent` | `briefing/briefing_listener.py` (sau commit và sau khi gửi Discord) | ✅ | `readmodel.CacheSubscriber` | Xoá cache brief (chỉ trong process bot) |
 | `ProactiveWatchRequestedEvent` | job `proactive_watch.*` | — | `watchlist.ProactiveWatchListener` | Quét, cập nhật alert, commit, phát `AlertFired` ×N |
 | `ProactiveWatchAlertFiredEvent` | `watchlist/proactive_watch_listener.py` | ✅ | `bot.ProactiveWatchSubscriber` | Gom trong 2 giây rồi gửi Discord |
 | ~~`SignalDetectedEvent`~~ | — | — | — | **Đã xoá** (không ai nghe). Tín hiệu vẫn được ghi vào `signal_events`; scan vẫn gửi Discord qua `bot.WatchlistScanScheduler`. |
@@ -80,7 +81,7 @@ transaction.
 | ~~`ThesisInvalidatedEvent`~~ | — | — | — | Không còn phát; cảnh báo Discord đi qua outbox (bảng trên). |
 | `UserActionEvent` | `portfolio/trade_usecase.py` ✅ `publish_after_commit`; `bot/signal_reaction_listener.py` (chỉ owner, `await`) | ✅ | `core.UserActionListener`; `readmodel.CacheSubscriber` | Đóng thesis, đổi ưu tiên watchlist, ghi memory; xoá cache `thesis_detail`/`stats`/`attention`/`recent_signals` (D-28) |
 | `PretradeAdviceReconciledEvent` | `core/user_action_listener.py` | ✅ | `ai.memory.FeedbackLedger` | Ghi `UserBehaviorLog` |
-| `BriefFeedbackRecordedEvent` | `briefing/service.py` | ✅ `publish_after_commit` | `ai.memory.FeedbackLedger` | Ghi `UserBehaviorLog` |
+| `BriefFeedbackRecordedEvent` | `briefing/service.py` | ✅ `publish_after_commit` | `ai.memory.FeedbackLedger`; `readmodel.CacheSubscriber` | Ghi `UserBehaviorLog`; xoá cache `brief_latest` của user (D-27) |
 
 ## Sơ đồ
 
@@ -101,7 +102,7 @@ flowchart LR
     TS[thesis.ThesisService.close/invalidate] -->|ThesisClosed ✅| PM[thesis.PostMortemService → ai.PostMortemAgent]
     PM -->|PostMortemReady| MIL[ai.MemoryInjectionListener]
     PM -->|PostMortemReady| PMS[bot.PostMortemSubscriber] --> D
-    TU[portfolio.TradeUseCase / reaction owner] -->|UserAction ⚠️| UAL[core.UserActionListener]
+    TU[portfolio.TradeUseCase / reaction owner] -->|UserAction ✅| UAL[core.UserActionListener]
     UAL -->|PretradeAdviceReconciled ✅| FL[ai.memory.FeedbackLedger]
   end
   subgraph API[process api — bus riêng]
@@ -118,7 +119,10 @@ flowchart LR
 4. Event không có subscriber là lỗi wiring: hoặc xoá event, hoặc thêm subscriber.
 5. Ghi vào bảng ở trên trong cùng PR.
 
-## Việc còn lại (Giai đoạn 3, mỗi mục một PR backend)
+## Việc còn lại (mỗi mục một PR backend)
+
+- **`BriefingRequestedEvent`:** không còn nơi phát. Hoặc xoá event và subscriber
+  `BriefingListener._handle`, hoặc cho lệnh thủ công dùng lại đường này (quy tắc 4).
 
 - **A-02 / S-04:**
   - ✅ `TradeUseCase`: `UserActionEvent` qua `publish_after_commit`; replay sau SELL qua

@@ -56,13 +56,24 @@ src/
 └── watchlist/   # Watchlist service, scans, alerts, reminders
 ```
 
+Ngoài ra còn `core/` (định tuyến `UserActionEvent` sang segment sở hữu). Mỗi segment có
+README riêng trong `src/<segment>/README.md`; tài liệu kiến trúc (event, outbox, ADR) ở
+`docs/architecture/README.md`.
+
 ### Ownership rules (bất biến)
-- **bot** và **api** là adapter mỏng — không chứa domain logic
+- **bot** và **api** là adapter mỏng — chỉ validate, gọi service/readmodel, trả DTO hoặc embed;
+  không import `*.repository` hay `*.models`
 - **thesis rule** → thuộc thesis, không để trong bot/scheduler
 - **watchlist rule** → thuộc watchlist, không để trong AI agent
-- **read/query concern** → đưa sang readmodel
-- **prompt/schema concern** → giữ trong ai
-- Mỗi patch chỉ tác động 1 segment chính + tối đa 1 adapter
+- **read/query concern** → đưa sang readmodel (chỉ đọc, service được inject)
+- **prompt/schema concern** → giữ trong ai; ngữ cảnh domain vào ai qua port (`ai/context_ports.py`)
+- Job định kỳ: logic ở `src/<segment>/jobs.py`, `bot/scheduler.py` chỉ đăng ký giờ
+- Side effect ra ngoài (Discord, AI tốn tiền) chuyển dần sang bảng `outbox`, ghi cùng transaction
+- `.importlinter` có 9 contract, tất cả chặn merge (`PYTHONPATH=. lint-imports --no-cache`)
+- Mỗi PR chạm tối đa 2 segment trong `src/` (`.github/workflows/pr-check.yml`)
+
+Hướng dẫn làm việc cho agent: skill dự án `.claude/skills/stock-backend/` và
+`.claude/skills/stock-ui/`.
 
 ### Tech stack
 
@@ -100,6 +111,9 @@ PERPLEXITY_API_KEY=pplx-xxxxxxxx
 OWNER_USER_ID=your-discord-user-id
 ```
 
+`OWNER_USER_ID` là bắt buộc với bot: bot **từ chối mặc định**. Bỏ trống thì không ai dùng được
+lệnh, nút hay reaction (bot ghi log `bot.access.owner_not_configured` khi khởi động).
+
 ### 2. Chạy với Docker Compose
 
 ```bash
@@ -107,23 +121,34 @@ docker compose up -d
 docker compose logs -f
 ```
 
-Sau khi bot online, kiểm tra `/health` trong Discord.
+Service `migrate` chạy `alembic upgrade heads` một lần rồi thoát; `api` và `bot` chỉ khởi động
+khi migrate thành công. Sau khi bot online, kiểm tra `/health` trong Discord. Giao diện web ở
+`http://127.0.0.1:8000/app` (cổng chỉ mở trên loopback).
 
 ### 3. Chạy local (không Docker)
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev]"
+pip install -e ".[dev]" aiosqlite
 
 # Chạy DB migrations
 alembic upgrade head
 
-# Chạy API
+# Chạy API + giao diện /app
 uvicorn src.api.app:app --reload --port 8000
 
 # Chạy bot (terminal khác)
 python -m src.bot
 ```
+
+### Giao diện web
+
+- Chỉ còn giao diện `/app` (vanilla JS, không build tool JS). Dashboard cũ đã gỡ:
+  `/dashboard` và `/dashboard/login` chuyển hướng 308 sang `/app` và `/app/login`.
+- Đăng nhập ở `/app/login` bằng `DASHBOARD_API_KEY` → cookie HttpOnly. Script gọi API gửi header
+  `X-API-Key`. Khi `DASHBOARD_API_KEY` trống, chỉ client loopback (127.0.0.1/::1) vào được.
+- Sau khi sửa CSS: `python build_bundle.py --target app --no-purge` (tạo `app.bundle.css`), rồi
+  tăng `?v=` trong `src/api/static/app/index.html`.
 
 ---
 
@@ -138,12 +163,21 @@ Tất cả biến môi trường được khai báo trong `.env.example`. Các b
 | `OWNER_USER_ID` | ✅ | Discord User ID của owner (single-user mode) |
 | `DASHBOARD_API_KEY` | ✅ khi truy cập từ xa | Khoá đăng nhập giao diện/API. Trình duyệt đăng nhập ở `/app/login` (cookie HttpOnly); script gửi header `X-API-Key`. Bỏ trống = chỉ truy cập được từ chính máy chủ. |
 | `DATABASE_URL` | ✅ | PostgreSQL, vd `postgresql+asyncpg://user:pass@host/db` |
-| `MORNING_CHANNEL_ID` | — | Channel nhận Morning Brief lúc 08:45 ICT |
-| `EOD_CHANNEL_ID` | — | Channel nhận EOD Brief lúc 15:05 ICT |
-| `DISCORD_ALERT_CHANNEL_ID` | — | Channel nhận watchlist alerts |
+| `ENVIRONMENT` | — | `development` (mặc định) · `test` · `production` (tắt `/docs` và `/openapi.json`) |
+| `MORNING_CHANNEL_ID` | — | Channel nhận Morning Brief lúc 08:30 ICT |
+| `EOD_CHANNEL_ID` | — | Channel nhận EOD Brief lúc 15:00 ICT |
+| `DISCORD_ALERT_CHANNEL_ID` | — | Channel nhận cảnh báo (scan watchlist, proactive watch, thesis bị vô hiệu, rủi ro vị thế, đèn kế hoạch). Bỏ trống = tắt các cảnh báo này, không dồn sang kênh brief. |
+| `DISCORD_DECISION_CHANNEL_ID` | — | Channel nhận post-mortem / replay quyết định; trống thì dùng `MORNING_CHANNEL_ID` |
 | `SCHEDULER_USER_ID` | — | User ID chạy scheduled briefs (thường = OWNER_USER_ID) |
+| `CORS_ORIGINS_RAW` | — | Danh sách origin chính xác, phân cách bằng dấu phẩy. API gửi cookie nên **không chấp nhận `*`** (lỗi khi khởi động). Method cho phép: GET/POST/PUT/PATCH/DELETE; header: `Content-Type`, `X-API-Key`, `X-Request-ID`. |
+| `QUOTE_SHARED_MAX_AGE_SECS` | — | **Mặc định `0` = tắt.** > 0: trong giờ giao dịch, QuoteService dùng lại giá mà process khác (API/bot) đã lưu vào `market_quote_cache` trong N giây thay vì gọi CTCK lần nữa. Khuyến nghị `20` cho cả hai process khi bật (ADR `docs/architecture/adr-0001-shared-quote-store.md`). |
+| `AI_DAILY_BUDGET_CALLS`, `AI_DAILY_BUDGET_TOKENS` | — | Ngân sách AI theo ngày ICT, mỗi process; `0` = không giới hạn |
+| `AI_CIRCUIT_FAILURES`, `AI_CIRCUIT_COOLDOWN_S` | — | Circuit breaker của `AIClient` (mặc định 5 lỗi liên tiếp → nghỉ 60 giây) |
 | `MOCK_MARKET` | — | `true` để bỏ qua market API thật trong dev |
 | `DISCORD_GUILD_ID` | — | Guild ID để sync slash commands nhanh hơn (khuyến nghị) |
+
+`DISCORD_TOKEN`, `PERPLEXITY_API_KEY` và `DASHBOARD_API_KEY` được đọc thành `SecretStr` và bị che
+trong log.
 
 ---
 
@@ -152,14 +186,17 @@ Tất cả biến môi trường được khai báo trong `.env.example`. Các b
 | Command | Mô tả |
 |---------|------|
 | `/watchlist add·remove·list·scan` | Quản lý danh sách theo dõi |
-| `/thesis add·list·close`, `/review_thesis` | Kế hoạch nắm giữ / thesis |
+| `/thesis add·list·close·aggregate`, `/review_thesis`, `/conviction` | Kế hoạch nắm giữ / thesis |
 | `/pretrade <ticker>` | Phân tích trước khi mua/bán |
 | `/buy`, `/sell`, `/correct_trade`, `/dividend` | Ghi giao dịch |
-| `/portfolio`, `/history` | Danh mục, lịch sử giao dịch |
+| `/portfolio`, `/history`, `/link_thesis`, `/position_lock`, `/position_unlock` | Danh mục, lịch sử, gắn thesis, khoá cổ phiếu |
 | `/quote`, `/quote_bulk` | Giá |
 | `/morning_brief`, `/eod_brief` | Gọi brief thủ công |
-| `/log_decision`, `/replay`, `/lessons` | Nhật ký quyết định |
+| `/log_decision`, `/replay`, `/lessons`, `/memory` | Nhật ký quyết định, trí nhớ |
+| `/run_replay_scheduler`, `/run_snapshot` | Chạy tay job replay / snapshot thesis (qua job runner) |
 | `/health`, `/help` | Trạng thái hệ thống, trợ giúp |
+
+Mọi lệnh, nút và reaction chỉ nhận từ `OWNER_USER_ID`.
 
 ---
 
@@ -171,19 +208,29 @@ Tất cả biến môi trường được khai báo trong `.env.example`. Các b
 pytest
 # hoặc với coverage
 pytest --cov=src --cov-report=term-missing
+pytest tests/characterization                    # khoá kết quả tính toán (golden)
+node --test src/api/static/app/tests/*.test.js   # JS của /app
+ruff format --check src tests && ruff check src tests
+PYTHONPATH=. lint-imports --no-cache             # 9 contract ranh giới
 ```
+
+Test chạy trên SQLite in-memory. Riêng characterization và
+`tests/readmodel/test_savepoint_sources.py` còn chạy trên PostgreSQL 16 ở CI (job
+"Characterization (Postgres 16)", `TEST_ON_POSTGRES=1`); phần còn lại của bộ test chưa chạy được
+trên Postgres.
 
 ### Thêm slash command mới
 
-1. Tạo file `src/bot/commands/<tên>.py` với class `<Tên>Cog`
+1. Tạo file `src/bot/commands/<tên>.py` với class `<Tên>Cog`; cog chỉ gọi service/readmodel
 2. Đăng ký trong `src/bot/app.py` → `_register_cogs()`
-3. Bot tự sync tree lên Discord sau khi khởi động lại
+3. Bot tự sync tree lên Discord sau khi khởi động lại (cây lệnh là `OwnerOnlyTree`)
 
 ### Thêm AI agent mới
 
 1. Tạo `src/ai/prompts/<tên>.py` — định nghĩa `SYSTEM_PROMPT`, `SPEC: PromptSpec`, `build_*_prompt()`
 2. Tạo `src/ai/agents/<tên>.py` — sử dụng `AIClient` và `SPEC`
-3. Đăng ký agent trong segment tương ứng (thesis / briefing / watchlist...)
+3. Segment sở hữu gọi agent; chỉ `src/ai/agents/*` được import `src/ai/client.py`
+   (contract `domain-no-ai-client`)
 
 ### Migrations
 
@@ -198,10 +245,31 @@ alembic upgrade head
 alembic downgrade -1
 ```
 
-Lịch sử migration đã được gộp thành một baseline duy nhất `0001_baseline` (sinh từ model hiện tại).
-DB tạo trước khi gộp không nâng cấp tại chỗ được — chạy `scripts/reset_db.sh` (xoá schema `public`,
-dựng lại từ baseline; chặn khi `ENVIRONMENT=production`). CI kiểm tra `alembic check` để model và
-migration không lệch nhau.
+Chuỗi migration hiện tại (một head, tuyến tính):
+
+| Revision | Nội dung |
+|---|---|
+| `0001_baseline` | Baseline gộp, sinh từ model |
+| `0002_drop_daily_agendas` | Bỏ bảng `daily_agendas` |
+| `0003_deriv_sim` | Giả lập phái sinh |
+| `0004_job_runs` | Sổ `job_runs` của job runner |
+| `0005_positions_open_unique` | Một vị thế mở cho mỗi (user, mã) — D-01 |
+| `0006_composite_indexes`, `0007_behavior_log_index` | Index ghép — D-26 |
+| `0008_decision_lesson_status` | Trạng thái bài học replay — S-13 |
+| `0009_decision_source_ref` | Tín hiệu thực thi idempotent theo `source_ref` — A-23 |
+| `0010_thesis_snapshot_date` | Một snapshot mỗi thesis mỗi ngày — S-14 |
+| `0011_decision_thesis_set_null` | Xoá thesis giữ nhật ký quyết định — D-07 |
+| `0012_profile_snapshot_date` | `snapshot_date` hồ sơ nhà đầu tư kiểu Date (ngày ICT) — D-09 |
+| `0013_fk_indexes_alert_dedup` | Index FK, unique dedup cảnh báo đang mở — D-06, D-33 |
+| `0014_outbox` | Bảng `outbox` cho side effect ra ngoài |
+
+Quy ước: revision id ≤ 32 ký tự; index trên bảng đang chạy dùng `CREATE INDEX CONCURRENTLY`
+(trong `autocommit_block`); trước unique index thì kiểm tra trùng và **dừng** kèm danh sách dòng
+trùng (không tự xoá dữ liệu); mọi migration có `downgrade`. CI chạy upgrade, downgrade bản mới
+nhất, kiểm tra một head và `alembic check`.
+
+DB tạo trước khi gộp baseline không nâng cấp tại chỗ được — chạy `scripts/reset_db.sh` (xoá schema
+`public`, dựng lại từ đầu; chặn khi `ENVIRONMENT=production`).
 
 ---
 
@@ -225,6 +293,17 @@ docker compose restart bot
 **Lưu ý production:**
 - Dùng PostgreSQL thay SQLite: `DATABASE_URL=postgresql+asyncpg://...`
 - Set `ENVIRONMENT=production` trong `.env`
+- Đặt `OWNER_USER_ID` (bot từ chối mọi người khi trống) và `DASHBOARD_API_KEY` nếu truy cập
+  `/app` từ máy khác (qua reverse proxy/tunnel; cổng 8000 chỉ mở trên loopback)
+- `CORS_ORIGINS_RAW` chỉ liệt kê origin thật, không dùng `*`
+- Chạy migration trước khi khởi động api/bot (`docker compose up migrate`, hoặc
+  `alembic upgrade head`)
+- Worker outbox chạy trong process bot (mỗi 20 giây): cảnh báo ghi từ API chỉ được gửi khi bot chạy
+- Cache readmodel và event bus nằm trong bộ nhớ từng process. `scripts/entrypoint.sh` hiện chạy
+  uvicorn với `--workers 2`, nên xoá cache sau khi ghi chỉ có tác dụng ở worker xử lý request đó;
+  worker kia có thể cũ tới hết TTL của cache
+- `QUOTE_SHARED_MAX_AGE_SECS` mặc định tắt; bật (vd `20`) trên cả API và bot nếu log còn
+  `http_guard.host_blocked`
 - Đặt `DISCORD_GUILD_ID` để slash commands sync ngay — không đặt thì mất ~1 giờ để propagate toàn cầu
 
 ---
