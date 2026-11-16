@@ -18,12 +18,11 @@ Design rules:
 from __future__ import annotations
 
 import contextlib
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.platform.bootstrap import get_quote_service, get_ticker_context_service
 from src.platform.logging import get_logger
 
 if TYPE_CHECKING:
@@ -38,7 +37,7 @@ MarketContextMap = dict[str, "TickerContext"]
 """ticker -> market.TickerContext (quote + MA/RSI/ATR/vol/52w + trend + source_quality)."""
 
 
-async def build_market_context_map(tickers: list[str]) -> MarketContextMap:
+async def build_market_context_map(tickers: list[str], context_service: Any) -> MarketContextMap:
     """Wave U2a: 1 bulk TickerContext fetch cho projection.
 
     Cung nguon du lieu ma AI review/pretrade/stop-breach dang dung (Wave C) —
@@ -48,7 +47,7 @@ async def build_market_context_map(tickers: list[str]) -> MarketContextMap:
     if not tickers:
         return {}
     try:
-        return await get_ticker_context_service().get_many(tickers)
+        return await context_service.get_many(tickers)
     except Exception as exc:
         if type(exc).__name__ != "MarketClosedError":
             logger.warning(
@@ -64,7 +63,7 @@ def price_map_from_context(context_map: MarketContextMap) -> dict[str, float]:
     return {t: c.price for t, c in context_map.items() if c.price}
 
 
-async def build_price_map(tickers: list[str]) -> dict[str, float]:
+async def build_price_map(tickers: list[str], quote_service: Any) -> dict[str, float]:
     """Fetch gia hien tai cho danh sach tickers tu QuoteService.
 
     Tra {} khi market dong (MarketClosedError) hoac fetch that bai.
@@ -73,8 +72,7 @@ async def build_price_map(tickers: list[str]) -> dict[str, float]:
     if not tickers:
         return {}
     try:
-        quote_svc = get_quote_service()
-        quotes = await quote_svc.get_bulk_quotes(tickers)
+        quotes = await quote_service.get_bulk_quotes(tickers)
         # Q5 / D-19: same price rule as the board and P&L (close once settled).
         return {q.ticker: q.settled_price for q in quotes if q.price}
     except Exception as exc:
@@ -116,6 +114,7 @@ async def fetch_price_and_position(
     session: AsyncSession,
     user_id: str,
     tickers: list[str],
+    quote_service: Any,
 ) -> tuple[dict[str, float], PositionMap]:
     """Sequential fetch: price_map roi position_map.
 
@@ -125,7 +124,7 @@ async def fetch_price_and_position(
     connection tu query truoc cua caller. Hai await chay tuan tu; do tre
     khong dang ke vi build_price_map la network I/O, khong phai DB query.
     """
-    price_map = await build_price_map(tickers)
+    price_map = await build_price_map(tickers, quote_service)
     position_map = await build_position_map(session, user_id)
     return price_map, position_map
 
@@ -134,6 +133,9 @@ async def fetch_market_context_and_position(
     session: AsyncSession,
     user_id: str,
     tickers: list[str],
+    *,
+    context_service: Any,
+    quote_service: Any,
 ) -> tuple[MarketContextMap, dict[str, float], PositionMap]:
     """Wave U2a: (context_map, price_map derive tu context, position_map).
 
@@ -141,10 +143,10 @@ async def fetch_market_context_and_position(
     van co gia — dashboard khong mat gia chi vi thieu OHLCV.
     Sequential nhu fetch_price_and_position (AsyncSession khong concurrent).
     """
-    context_map = await build_market_context_map(tickers)
+    context_map = await build_market_context_map(tickers, context_service)
     price_map = price_map_from_context(context_map)
     if not price_map and tickers:
-        price_map = await build_price_map(tickers)
+        price_map = await build_price_map(tickers, quote_service)
     position_map = await build_position_map(session, user_id)
     return context_map, price_map, position_map
 

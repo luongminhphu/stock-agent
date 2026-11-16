@@ -7,7 +7,7 @@ Kiểm tra pure function `_market_context_fields` (không cần DB) và helper
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -145,8 +145,7 @@ def test_price_map_from_context() -> None:
 async def test_build_market_context_map_uses_get_many() -> None:
     svc = AsyncMock()
     svc.get_many.return_value = {"VNM": _ctx()}
-    with patch("src.readmodel.enrichment.get_ticker_context_service", return_value=svc):
-        out = await build_market_context_map(["VNM"])
+    out = await build_market_context_map(["VNM"], svc)
     assert set(out) == {"VNM"}
     svc.get_many.assert_awaited_once_with(["VNM"])
 
@@ -154,11 +153,10 @@ async def test_build_market_context_map_uses_get_many() -> None:
 async def test_build_market_context_map_empty_on_error() -> None:
     svc = AsyncMock()
     svc.get_many.side_effect = RuntimeError("boom")
-    with patch("src.readmodel.enrichment.get_ticker_context_service", return_value=svc):
-        assert await build_market_context_map(["VNM"]) == {}
+    assert await build_market_context_map(["VNM"], svc) == {}
 
 
 async def test_build_market_context_map_skips_empty_tickers() -> None:
-    with patch("src.readmodel.enrichment.get_ticker_context_service") as gt:
-        assert await build_market_context_map([]) == {}
-        gt.assert_not_called()
+    svc = AsyncMock()
+    assert await build_market_context_map([], svc) == {}
+    svc.get_many.assert_not_called()

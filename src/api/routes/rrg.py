@@ -30,8 +30,8 @@ from src.api.deps import (
 from src.market.ohlcv_service import OHLCVService
 from src.market.rrg_service import RRGService
 from src.readmodel.cache import DashboardTTLCache
+from src.readmodel.lookups import thesis_tickers
 from src.thesis import ThesisStatus
-from src.thesis.repository import ThesisRepository
 
 router = APIRouter(prefix="/rrg", tags=["rrg"])
 
@@ -85,13 +85,11 @@ async def get_rrg_thesis(
         return cached
 
     # 1. Fetch active thesis tickers from DB
-    thesis_tickers = await ThesisRepository(session).list_active_tickers(
-        user_id, statuses=_ACTIVE_STATUSES
-    )
+    active_tickers = await thesis_tickers(session, user_id, _ACTIVE_STATUSES)
 
     # Merge extra tickers — deduplicate, preserve thesis order first
-    seen = set(thesis_tickers)
-    tickers = thesis_tickers + [t for t in extra_tickers if t not in seen]
+    seen = set(active_tickers)
+    tickers = active_tickers + [t for t in extra_tickers if t not in seen]
 
     if not tickers:
         return {

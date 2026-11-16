@@ -27,9 +27,8 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, HTTPException, Query
 
 from src.api.deps import DbSession, UserId
-from src.platform.bootstrap import get_quote_service
+from src.platform.bootstrap import get_quote_service, get_ticker_context_service
 from src.portfolio.eod_snapshot_service import EodSnapshotService
-from src.portfolio.repository import PortfolioRepository
 from src.readmodel.dashboard_service import DashboardService
 from src.readmodel.enrichment import (
     build_price_map,
@@ -38,6 +37,7 @@ from src.readmodel.enrichment import (
     list_thesis_tickers,
     resolve_thesis_ticker,
 )
+from src.readmodel.lookups import open_positions
 from src.readmodel.portfolio_query_service import build_trades_payload
 from src.readmodel.schemas import (
     AttentionPanelResponse,
@@ -118,7 +118,11 @@ async def get_theses_list(
         )
         # Wave U2a: TickerContext (quote + indicator + source_quality) thay quote thuan.
         context_map, price_map, position_map = await fetch_market_context_and_position(
-            session, user_id, tickers
+            session,
+            user_id,
+            tickers,
+            context_service=get_ticker_context_service(),
+            quote_service=get_quote_service(),
         )
 
     items = await DashboardService(session).get_theses_list(
@@ -154,7 +158,9 @@ async def get_thesis_aggregate(
 
     if enrich_prices:
         tickers = await list_thesis_tickers(session, user_id, status="active")
-        price_map, position_map = await fetch_price_and_position(session, user_id, tickers)
+        price_map, position_map = await fetch_price_and_position(
+            session, user_id, tickers, get_quote_service()
+        )
 
     return await DashboardService(session).get_thesis_portfolio_aggregate(
         user_id,
@@ -334,8 +340,7 @@ async def get_portfolio_trades(user_id: UserId, session: DbSession) -> dict[str,
          chưa/miss ghi và loại vị thế đã đóng (snapshot cũ không bao giờ bị xoá).
     """
     quote_svc = get_quote_service()
-    repo = PortfolioRepository(session)
-    live_positions = [p for p in await repo.list_open_positions(user_id) if p.qty > 0]
+    live_positions = [p for p in await open_positions(session, user_id) if p.qty > 0]
 
     if not live_positions:
         return build_trades_payload([], {}, {}, market_open=False)
@@ -350,7 +355,7 @@ async def get_portfolio_trades(user_id: UserId, session: DbSession) -> dict[str,
     # 1 bulk quote call (dung chung build_price_map voi cac route khac);
     # ticker fail/thieu trong batch -> roi ve snapshot close trong builder.
     market_open = quote_svc.is_market_open()
-    price_map = await build_price_map([pos.ticker for pos in live_positions])
+    price_map = await build_price_map([pos.ticker for pos in live_positions], get_quote_service())
 
     return build_trades_payload(live_positions, snap_close, price_map, market_open)
 
@@ -373,7 +378,7 @@ async def get_portfolio(
     price_map: dict[str, float] = {}
     if enrich_prices:
         tickers = await list_thesis_tickers(session, user_id, status="active")
-        price_map = await build_price_map(tickers)
+        price_map = await build_price_map(tickers, get_quote_service())
 
     return await DashboardService(session).get_portfolio(user_id, price_map=price_map)
 
@@ -399,7 +404,7 @@ async def get_attention_needed(
     price_map: dict[str, float] = {}
     if enrich_prices:
         tickers = await list_thesis_tickers(session, user_id, status="active")
-        price_map = await build_price_map(tickers)
+        price_map = await build_price_map(tickers, get_quote_service())
 
     return await DashboardService(session).get_attention_needed(
         user_id, price_map=price_map, limit=limit
@@ -488,7 +493,7 @@ async def get_conviction_timeline(
     if enrich_price:
         ticker = await resolve_thesis_ticker(session, thesis_id)
         if ticker:
-            price_map = await build_price_map([ticker])
+            price_map = await build_price_map([ticker], get_quote_service())
             current_price = price_map.get(ticker)
 
     result = await ThesisTimelineService(session).get_conviction_timeline(
