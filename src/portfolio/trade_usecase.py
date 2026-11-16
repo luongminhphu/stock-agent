@@ -38,7 +38,6 @@ Adding a new channel (mobile app, webhook, scheduled rebalancer …):
 
 from __future__ import annotations
 
-import asyncio
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -325,7 +324,7 @@ class TradeUseCase:
         Trade response is never blocked by this call.
         """
         try:
-            from src.platform.event_bus import get_event_bus  # noqa: PLC0415
+            from src.platform.event_bus import publish_after_commit  # noqa: PLC0415
             from src.platform.events import UserActionEvent  # noqa: PLC0415
 
             event = UserActionEvent(
@@ -335,35 +334,9 @@ class TradeUseCase:
                 thesis_id=thesis_id,
                 price=price,
             )
-
-            async def _publish() -> None:
-                try:
-                    await get_event_bus().publish(event)
-                    logger.info(
-                        "portfolio.user_action_event_published",
-                        action_type=action_type,
-                        user_id=user_id,
-                        ticker=ticker,
-                        thesis_id=thesis_id,
-                    )
-                except Exception as exc:  # noqa: BLE001
-                    logger.warning(
-                        "portfolio.user_action_event_publish_failed",
-                        action_type=action_type,
-                        user_id=user_id,
-                        ticker=ticker,
-                        error=str(exc),
-                    )
-
-            loop = asyncio.get_event_loop()
-            if loop.is_running():
-                asyncio.create_task(_publish())
-            else:
-                logger.debug(
-                    "portfolio.user_action_event_skipped_no_loop",
-                    action_type=action_type,
-                    user_id=user_id,
-                )
+            # A-02: subscribers (SELL → close thesis, BUY → track) must only see a trade that
+            # was committed. Queued on the session; dropped if the caller rolls back.
+            publish_after_commit(self._session, event)
         except Exception as exc:  # noqa: BLE001
             logger.warning(
                 "portfolio.user_action_event_dispatch_failed",
@@ -423,17 +396,14 @@ class TradeUseCase:
         position: Any,
         thesis_id: int | None,
     ) -> None:
-        """Schedule a ReplayAgent review as a fire-and-forget asyncio task.
+        """Schedule a ReplayAgent review of the SELL once the trade is committed.
 
-        Contract:
-          - Uses asyncio.create_task() — non-blocking, runs in the current
-            event loop after execute_sell() returns to caller.
-          - Session is passed directly into ReplayAgent; the task must NOT
-            attempt to open a new session (it does not own the lifecycle).
+        Contract (A-02/S-04):
+          - Starts only after the caller's session commits (``spawn_after_commit``); dropped
+            on rollback, so a rolled-back SELL is never reviewed.
+          - Runs in its own session and commits its memory writes. The request session is
+            not used: it may already be closed when the task runs.
           - Failure is logged as WARNING, never re-raised.
-          - Only dispatched when event loop is running (guard via
-            asyncio.get_event_loop().is_running()). Silent no-op otherwise
-            (e.g. during sync tests).
         """
         try:
             trade_snapshot = {
@@ -453,17 +423,18 @@ class TradeUseCase:
             async def _run() -> None:
                 try:
                     from src.platform.bootstrap import get_replay_agent  # noqa: PLC0415
+                    from src.platform.db import AsyncSessionLocal  # noqa: PLC0415
 
-                    # mypy M2: trước đây gọi ReplayAgent(session=...) — sai chữ ký,
-                    # TypeError bị nuốt → replay sau SELL chưa bao giờ chạy.
-                    # F1: dùng singleton từ bootstrap (ReplayAgent hợp nhất).
+                    # F1: singleton ReplayAgent from bootstrap.
                     agent = get_replay_agent()
-                    await agent.run_for_trade(
-                        self._session,
-                        user_id=user_id,
-                        trade_snapshot=trade_snapshot,
-                        thesis_snapshot=None,  # enriched inside run_for_trade if thesis_id set
-                    )
+                    async with AsyncSessionLocal() as session:
+                        await agent.run_for_trade(
+                            session,
+                            user_id=user_id,
+                            trade_snapshot=trade_snapshot,
+                            thesis_snapshot=None,  # enriched inside run_for_trade
+                        )
+                        await session.commit()
                     logger.info(
                         "portfolio.replay_agent_triggered",
                         user_id=user_id,
@@ -478,14 +449,9 @@ class TradeUseCase:
                         error=str(exc),
                     )
 
-            loop = asyncio.get_event_loop()
-            if loop.is_running():
-                asyncio.create_task(_run())
-            else:
-                logger.debug(
-                    "portfolio.replay_agent_skipped_no_loop",
-                    user_id=user_id,
-                )
+            from src.platform.event_bus import spawn_after_commit  # noqa: PLC0415
+
+            spawn_after_commit(self._session, _run)
 
         except Exception as exc:  # noqa: BLE001
             logger.warning(

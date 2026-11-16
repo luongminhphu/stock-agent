@@ -309,3 +309,39 @@ def publish_after_commit(
 
     sa_event.listen(sync_session, "after_commit", _after_commit)
     sa_event.listen(sync_session, "after_rollback", _after_rollback)
+
+
+_SPAWN_KEY = "_event_bus_spawn_pending"
+_SPAWNED: set[asyncio.Task[Any]] = set()  # strong refs: an unreferenced Task can be GC'd mid-run
+
+
+def spawn_after_commit(session: Any, factory: Callable[[], Coroutine[Any, Any, None]]) -> None:
+    """Start ``factory()`` as a background task only after ``session`` commits.
+
+    For follow-up work that needs the committed rows (e.g. an AI review of a trade). The
+    coroutine must open its **own** session: the caller's session belongs to the request and
+    may already be closed when the task runs. Dropped on rollback or when no loop is running.
+    """
+    from sqlalchemy import event as sa_event
+
+    sync_session = getattr(session, "sync_session", session)
+    sync_session.info.setdefault(_SPAWN_KEY, []).append(factory)
+    if sync_session.info.get(_SPAWN_KEY + "_hooked"):
+        return
+    sync_session.info[_SPAWN_KEY + "_hooked"] = True
+
+    def _after_commit(sess: Any) -> None:
+        for fn in sess.info.pop(_SPAWN_KEY, []):
+            try:
+                task = asyncio.get_running_loop().create_task(fn())
+            except RuntimeError:  # no running loop (sync tests, scripts)
+                logger.debug("spawn_after_commit: no running loop, skipped")
+                continue
+            _SPAWNED.add(task)
+            task.add_done_callback(_SPAWNED.discard)
+
+    def _after_rollback(sess: Any) -> None:
+        sess.info.pop(_SPAWN_KEY, None)
+
+    sa_event.listen(sync_session, "after_commit", _after_commit)
+    sa_event.listen(sync_session, "after_rollback", _after_rollback)
