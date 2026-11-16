@@ -7,7 +7,7 @@ import { mountSearchBox } from './components/search-box.js';
 const placeholder = (title) => () => import('./screens/placeholder.js').then((m) => m.screen(title));
 
 const routes = [
-  { path: '/hom-nay', nav: '/hom-nay', load: placeholder('Hôm nay') },
+  { path: '/hom-nay', nav: '/hom-nay', load: () => import('./screens/today/index.js') },
   { path: '/danh-muc', nav: '/danh-muc', load: () => import('./screens/board/index.js') },
   { path: '/ma/:ticker', nav: '/danh-muc', load: () => import('./screens/ticker/index.js') },
   { path: '/ke-hoach', nav: '/ke-hoach', load: placeholder('Kế hoạch') },

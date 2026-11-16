@@ -14,3 +14,5 @@ not percents) and ticker search (accent-insensitive, the user's known tickers fi
 lights; ratios as fractions; row errors as flags (never exception text).
 `ticker_screen` — "Chi tiết mã": quote, precedents (natural frequency per horizon, episode
 returns, path to Stop/Target), 120 closes, stored plan, position, last 10 decisions.
+`today_screen` — "Hôm nay": stored brief (no AI call), attention items, plan lights, today's
+decisions; phase morning/session/eod from ICT time.
