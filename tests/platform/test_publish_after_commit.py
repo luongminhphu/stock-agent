@@ -55,3 +55,45 @@ async def test_dedup_key_applies_at_commit_time(engine):
         publish_after_commit(session, _event(), dedup_key="t1", bus=bus)
         await session.commit()
     assert bus._queue.qsize() == 1
+
+
+async def test_spawn_after_commit_runs_only_after_commit(engine):
+    import asyncio
+
+    from src.platform.event_bus import spawn_after_commit
+
+    ran: list[str] = []
+
+    async def job() -> None:
+        ran.append("x")
+
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+    async with factory() as session:
+        await session.execute(text("SELECT 1"))
+        spawn_after_commit(session, job)
+        await asyncio.sleep(0)
+        assert ran == []  # not before commit
+        await session.commit()
+    await asyncio.sleep(0)
+    assert ran == ["x"]
+
+
+async def test_spawn_after_commit_dropped_on_rollback(engine):
+    import asyncio
+
+    from src.platform.event_bus import spawn_after_commit
+
+    ran: list[str] = []
+
+    async def job() -> None:
+        ran.append("x")
+
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+    async with factory() as session:
+        await session.execute(text("SELECT 1"))
+        spawn_after_commit(session, job)
+        await session.rollback()
+        await session.execute(text("SELECT 1"))
+        await session.commit()
+    await asyncio.sleep(0)
+    assert ran == []
