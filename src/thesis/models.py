@@ -271,6 +271,9 @@ class ThesisSnapshot(Base):
     # D-26: composite index for the real filter + order pattern (migration 0006).
     __table_args__ = (
         Index("ix_thesis_snapshots_thesis_snapshotted", "thesis_id", "snapshotted_at"),
+        # S-14: one daily price snapshot per thesis per ICT day (migration 0010).
+        # Review snapshots leave snapshot_date NULL and never conflict.
+        Index("uq_thesis_snapshots_thesis_date", "thesis_id", "snapshot_date", unique=True),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
@@ -281,6 +284,9 @@ class ThesisSnapshot(Base):
     snapshotted_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), index=True
     )
+    # S-14: ICT trading date of a daily *price* snapshot (thesis.snapshot job);
+    # NULL on review snapshots written by review_service.
+    snapshot_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     score: Mapped[float | None] = mapped_column(Float, nullable=True)
     verdict: Mapped[str | None] = mapped_column(String(32), nullable=True)
     confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
