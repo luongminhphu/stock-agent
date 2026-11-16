@@ -24,11 +24,12 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import and_, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.ai.prompts.replay import ReplayContext
 from src.platform.logging import get_logger
-from src.thesis.models import DecisionLog, OutcomeVerdict, Thesis
+from src.thesis.models import DecisionLog, DecisionType, OutcomeVerdict, Thesis
 from src.thesis.repository import ThesisRepository
 
 logger = get_logger(__name__)
@@ -151,7 +152,9 @@ class DecisionService:
         reaction was noted but no decision log was created.
 
         source: string label for the originating system (e.g. 'discord_reaction').
-        source_ref: optional reference ID from the source system (e.g. message ID).
+        source_ref: idempotency key from the source system (e.g. "discord:<message_id>").
+            A second signal with the same (user_id, source_ref, action) returns the
+            existing DecisionLog instead of appending another one (A-23).
         """
         action_lower = action.lower().strip()
         decision_type = _EXECUTION_ACTION_MAP.get(action_lower)
@@ -176,17 +179,49 @@ class DecisionService:
             )
             return None
 
+        if source_ref:
+            existing = await self._find_by_source_ref(user_id, source_ref, decision_type)
+            if existing is not None:
+                logger.info(
+                    "decision_service.record_execution_signal.duplicate",
+                    decision_id=existing.id,
+                    source=source,
+                    source_ref=source_ref,
+                )
+                return existing
+
         rationale = f"Confirmed via {source}"
         if source_ref:
             rationale += f" (ref={source_ref})"
 
-        return await self.log_decision(
-            thesis_id=thesis.id,
-            user_id=user_id,
-            decision_type=decision_type,
-            rationale=rationale,
-            active_signal=source,
+        try:
+            return await self.log_decision(
+                thesis_id=thesis.id,
+                user_id=user_id,
+                decision_type=decision_type,
+                rationale=rationale,
+                active_signal=source,
+                source_ref=source_ref,
+            )
+        except IntegrityError:
+            # A concurrent identical signal won the unique (user_id, source_ref, type).
+            await self._session.rollback()
+            if source_ref is None:
+                raise
+            existing = await self._find_by_source_ref(user_id, source_ref, decision_type)
+            if existing is None:
+                raise
+            return existing
+
+    async def _find_by_source_ref(
+        self, user_id: str, source_ref: str, decision_type: str
+    ) -> DecisionLog | None:
+        stmt = select(DecisionLog).where(
+            DecisionLog.user_id == user_id,
+            DecisionLog.source_ref == source_ref,
+            DecisionLog.decision_type == DecisionType(decision_type),
         )
+        return (await self._session.execute(stmt)).scalar_one_or_none()
 
     async def log_pretrade_advice(
         self,
@@ -359,6 +394,7 @@ class DecisionService:
         active_signal: str | None = None,
         review_horizon_days: int = _DEFAULT_REVIEW_HORIZON_DAYS,
         advice_id: int | None = None,
+        source_ref: str | None = None,
     ) -> DecisionLog:
         """Persist one immutable decision with frozen context at decision time.
 
@@ -435,6 +471,7 @@ class DecisionService:
             rationale=rationale,
             review_horizon_days=review_horizon_days,
             advice_id=advice.id if advice else None,
+            source_ref=source_ref,
         )
         self._session.add(row)
         await self._session.flush()

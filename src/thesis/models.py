@@ -348,6 +348,15 @@ class DecisionLog(Base):
     # D-26: composite index for the real filter + order pattern (migration 0006).
     __table_args__ = (
         Index("ix_decision_logs_user_type_at", "user_id", "decision_type", "decision_at"),
+        # A-23: one execution signal per source reference (migration 0009). NULL
+        # source_ref (manual / API decisions) never conflicts.
+        Index(
+            "uq_decision_logs_user_source_ref_type",
+            "user_id",
+            "source_ref",
+            "decision_type",
+            unique=True,
+        ),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
@@ -372,6 +381,8 @@ class DecisionLog(Base):
     thesis_score_at_decision: Mapped[float | None] = mapped_column(Float, nullable=True)
     thesis_health_score_at_decision: Mapped[int | None] = mapped_column(Integer, nullable=True)
     active_signal: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    # A-23: idempotency key of the originating system, e.g. "discord:<message_id>".
+    source_ref: Mapped[str | None] = mapped_column(String(64), nullable=True)
     brief_summary: Mapped[str | None] = mapped_column(Text, nullable=True)
     rationale: Mapped[str] = mapped_column(Text)
     review_horizon_days: Mapped[int] = mapped_column(Integer, default=30)

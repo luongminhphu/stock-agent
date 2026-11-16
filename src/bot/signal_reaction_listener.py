@@ -27,10 +27,10 @@ Wave D addition:
   so that repeated "ignored" reactions on the same alert trigger adaptive
   cooldown escalation.
 
-  Alert ID linkage: the bot embeds alert_id in the message footer as
-  "alert:{id}" when sending scan alerts (see bot/commands/scan.py).
-  This listener parses that footer. If no alert_id is found, the
-  MemoryService log still proceeds — only the cooldown feedback is skipped.
+  Alert ID / ticker linkage (A-23): alert embeds carry structured refs in the
+  footer ("ticker:HPG · alert:42", see bot/embed_refs.py). This listener reads
+  only those refs — no ticker is guessed from free text. Without a ticker ref
+  the execution and ignore steps are skipped; the memory log still proceeds.
 
 Wave E addition:
   For "bought" and "sold" signals, also notifies thesis.DecisionService
@@ -48,13 +48,12 @@ Contract:
 
 from __future__ import annotations
 
-import re
-
 import discord
 from discord.ext import commands
 
 from src.ai.memory.memory_service import MemoryService
 from src.bot.access import is_owner
+from src.bot.embed_refs import refs_from_message
 from src.platform.logging import get_logger
 
 logger = get_logger(__name__)
@@ -70,50 +69,6 @@ EMOJI_SIGNAL_MAP: dict[str, str] = {
 
 # Signals that represent a confirmed position change — forward to DecisionService.
 _EXECUTION_SIGNALS = {"bought", "sold"}
-
-# Pattern for alert_id embedded in message footer by bot/commands/scan.py.
-# Example footer text: "alert:42" or "... | alert:42"
-_ALERT_ID_RE = re.compile(r"alert:(\d+)")
-
-# Common Vietnamese finance / generic terms to exclude from ticker extraction.
-_TICKER_STOP: frozenset[str] = frozenset(
-    {
-        "AI",
-        "OK",
-        "DM",
-        "ID",
-        "API",
-        "BOT",
-        "VND",
-        "USD",
-        "ETF",
-        "TP",
-        "MR",
-        "NN",
-        "SX",
-        "VN",
-        "HN",
-        "PE",
-        "ROE",
-        "EPS",
-        "NW",
-        "PB",
-        "PS",
-        "BUY",
-        "SELL",
-        "HOLD",
-        "SL",
-        "NAV",
-        "TT",
-        "TK",
-        "KL",
-        "GT",
-        "GD",
-        "TC",
-        "CE",
-        "FL",
-    }
-)
 
 
 class SignalReactionListener:
@@ -168,7 +123,10 @@ class SignalReactionListener:
         if message.author.id != self._bot.user.id:  # type: ignore[union-attr]
             return
 
-        ticker = _extract_ticker(message)
+        # A-23: structured footer refs only (bot/embed_refs.py); never guess from text.
+        refs = refs_from_message(message)
+        ticker = refs.ticker
+        alert_id = refs.alert_id
         user_id = str(event.user_id)
 
         # Step 1: log to MemoryService (existing Wave B behaviour).
@@ -196,8 +154,7 @@ class SignalReactionListener:
             )
 
         # Step 2: Wave D — record reaction on the alert for adaptive cooldown.
-        # Parse alert_id from message footer/content. Non-fatal if absent.
-        alert_id = _extract_alert_id(message)
+        # alert_id comes from the footer ref. Non-fatal if absent.
         if alert_id is not None:
             await _record_alert_reaction(user_id=user_id, alert_id=alert_id, signal=signal)
 
@@ -218,60 +175,6 @@ class SignalReactionListener:
         # feedback listener had zero producers — dead wiring.
         if signal == "ignored" and ticker:
             await _emit_ignore_alert_action(user_id=user_id, ticker=ticker, alert_id=alert_id)
-
-
-def _extract_ticker(message: discord.Message) -> str | None:
-    """Extract ticker symbol from a bot message.
-
-    Resolution order (most reliable → least reliable):
-      1. Embed fields whose name contains "ticker", "mã", or "symbol".
-      2. Embed title — tickers often appear as the first ALL-CAPS word.
-      3. Regex on raw message content (fallback, filtered by STOP list).
-    """
-    # 1. Structured embed fields
-    for embed in message.embeds:
-        for field in embed.fields:
-            if field.name and any(kw in field.name.lower() for kw in ("ticker", "mã", "symbol")):
-                value = (field.value or "").strip().upper()
-                if value and value not in _TICKER_STOP:
-                    return value
-
-        # 2. Embed title — first ALL-CAPS token of length 2-5
-        if embed.title:
-            m = re.match(r"^([A-Z]{2,5})\b", embed.title)
-            if m and m.group(1) not in _TICKER_STOP:
-                return m.group(1)
-
-    # 3. Raw content regex fallback
-    matches = re.findall(r"\b([A-Z]{2,5})\b", message.content or "")
-    for candidate in matches:
-        if candidate not in _TICKER_STOP:
-            return candidate
-
-    return None
-
-
-def _extract_alert_id(message: discord.Message) -> int | None:
-    """Parse alert_id from message embeds footer or raw content.
-
-    Bot commands/scan.py embeds alert_id in the footer as "alert:{id}".
-    Falls back to searching message.content so plain-text scan messages
-    also work.
-    """
-    # Check embed footers first (structured)
-    for embed in message.embeds:
-        if embed.footer and embed.footer.text:
-            m = _ALERT_ID_RE.search(embed.footer.text)
-            if m:
-                return int(m.group(1))
-
-    # Fallback: raw content
-    if message.content:
-        m = _ALERT_ID_RE.search(message.content)
-        if m:
-            return int(m.group(1))
-
-    return None
 
 
 async def _record_alert_reaction(user_id: str, alert_id: int, signal: str) -> None:
@@ -345,7 +248,8 @@ async def _forward_execution_to_thesis(
                 ticker=ticker,
                 action=action,
                 source="discord_reaction",
-                source_ref=str(source_message_id),
+                # Idempotency key: re-adding the same reaction never appends a row.
+                source_ref=f"discord:{source_message_id}",
             )
             await session.commit()
 
