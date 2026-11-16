@@ -16,8 +16,8 @@ state; delegates AI narrative to `ai.agents.BriefingAgent`. Delivery to Discord 
 
 - `platform.bootstrap.build_briefing_service(session, full_context=...)` is the shared
   composition root. `full_context=True` adds P&L, thesis, lessons and investor-profile sources;
-  the API (`api/deps.get_briefing_service`) uses `full_context=False`, the reduced wiring it has
-  always had, until the owner approves the brief-content change (Q6 / audit A-22).
+  the API (`api/deps.get_briefing_service`) uses the full context since the owner approved
+  Q6 / audit A-22, so a brief generated from /app has the same sources as `/morning_brief`.
 - `bot/commands/briefing.py` and `briefing_listener.py` still construct `BriefingService` by
   hand.
 

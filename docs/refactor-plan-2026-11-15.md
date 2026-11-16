@@ -786,7 +786,7 @@ docs/design/redesign/_shots/*.png          (bản mẫu desktop + 390 px)
 **Còn mở:**
 
 - Characterization test chạy trên Postgres: conftest hiện chỉ cho phép SQLite. Cần một job CI
-  riêng.
+  riêng. *(Đã xong ở #102: job "Characterization (Postgres 16)", `TEST_ON_POSTGRES=1`.)*
 - PurgeCSS chưa được cài trong môi trường này: bundle của `/app` đang ở dạng `--no-purge`.
 
 ## Trạng thái Giai đoạn 3 (cập nhật 16/11/2026)
@@ -801,9 +801,165 @@ Mỗi màn một PR (readmodel + api), đọc qua đúng một lệnh `/api/v2/s
 | 4. Hôm nay | #88 | `#/hom-nay` — `/screens/today` |
 | 5. Thị trường | #89 | `#/thi-truong` — `/screens/market` (RRG lazy) |
 | 6. Phái sinh | #90 | `#/phai-sinh` — `/screens/derivatives` |
-| 7. Kế hoạch, Kiểm chứng, Giả lập | PR này | `#/ke-hoach{,/nhat-ky,/kiem-chung}` — `/screens/plans`; `#/phai-sinh/gia-lap` |
+| 7. Kế hoạch, Kiểm chứng, Giả lập | #91 | `#/ke-hoach{,/nhat-ky,/kiem-chung}` — `/screens/plans`; `#/phai-sinh/gia-lap` |
 
-**Còn ở dashboard cũ (lệnh ghi):** mua/bán vào danh mục, tạo/sửa kế hoạch, mở/đóng vị thế
-phái sinh, điều khiển giả lập. **Còn mở:** route `/api/v2/market/rrg`, trail RRG, chia đôi
+**Lệnh ghi (đã xong):** mua/bán từ chi tiết mã, có "Hỏi AI trước" (#92); lập, sửa, đóng kế
+hoạch (#93); mở/đóng vị thế phái sinh và điều khiển giả lập (#94); thêm mã theo dõi (#95).
+`/app` đủ mọi thao tác nên dashboard cũ đã gỡ; `/dashboard` chuyển hướng 308 sang `/app`, đăng
+nhập ở `/app/login` (#112). **Còn mở:** route `/api/v2/market/rrg`, trail RRG, chia đôi
 bảng–chi tiết ở màn rộng, cảnh báo gần mức sai trong "Việc cần làm".
+
+## Trạng thái Giai đoạn 4 / đợt hoàn tất (16/11/2026)
+
+Đối chiếu với code ở nhánh tích hợp. Số PR lấy từ hậu tố "(#NN)" trong `git log`; các commit
+chưa có số PR (chưa merge lên `main`) ghi theo SHA ngắn.
+
+### Đã xong
+
+**Đúng kết quả và side effect**
+
+| Mã | Việc | PR / commit |
+|---|---|---|
+| A-02 / S-04 | `UserActionEvent` và replay sau SELL chỉ chạy sau commit (`publish_after_commit`, `spawn_after_commit`) | #97 |
+| D-24 | Ghi nến + coverage trong một transaction | #98 |
+| D-01 | Một vị thế mở cho mỗi mã (partial unique index, migration `0005`) + `FOR UPDATE` khi mua/bán | #99 |
+| S-05 | Tắt bot thật sự dừng scheduler, xả event bus, đóng AI client | #100 |
+| A-01 / A-25 | GET không còn quét watchlist hay gọi AI; tạo brief là `POST` | #101 |
+| D-21, D-27, D-13, Q5 / D-19 | SAVEPOINT cho mỗi nguồn tuỳ chọn của readmodel; sửa khoá xoá cache brief; job CI characterization trên Postgres 16; một quy tắc giá `Quote.settled_price` cho mọi panel | #102 |
+| S-03 | Event bus: dedup ghi sau khi giao, dead-letter giới hạn 200, timeout từng handler | `2a87bdb` |
+| §3.2 outbox | Bảng `outbox` (migration `0014`), `enqueue_outbox` trong transaction, worker SKIP LOCKED + backoff trong process bot (20 giây); cảnh báo thesis bị vô hiệu đi qua outbox, `ThesisInvalidatedEvent` bỏ | `41879cf`, `e303574`, `abf98fe` |
+| S-17 | Xoá job `portfolio_snapshot.morning`, `PortfolioSnapshotListener`, `PortfolioSnapshotRequested/ReadyEvent`; xoá `SignalDetectedEvent` không ai nghe | `3335ea8`, `929e266`, `505fb84` |
+| S-13 | Replay nhận việc theo `lesson_status` (migration `0008`), không gọi AI hai lần; trigger tay qua `run_job` | `b75f461` |
+| A-23 | Reaction đọc ref có cấu trúc ở footer; tín hiệu thực thi idempotent theo `source_ref` (migration `0009`) | `454e106` |
+| S-14 | Snapshot thesis qua job runner, chỉ ngày giao dịch, một dòng mỗi thesis mỗi ngày (migration `0010`) | `96925c8` |
+| D-07 | Xoá thesis giữ nhật ký quyết định (`ON DELETE SET NULL`, migration `0011`) | `2ba0816` |
+| D-09 | `snapshot_date` hồ sơ nhà đầu tư là ngày ICT kiểu Date (migration `0012`); sửa annotation snapshot portfolio | `ce71f7e` |
+| D-06 / D-33 | Index FK `position_edits`/`reminders`, unique dedup cảnh báo đang mở (migration `0013`, kiểm tra trùng thì dừng) | `598cbf7` |
+| D-18 | Kiểm chứng gom theo ngày giờ VN; độ chính xác verdict tổng hợp bằng SQL (đổi output đã duyệt) | `42357e4` |
+| S-23, S-25 | Bảo trì thesis 08:25 trước brief 08:30; điền outcome chạy sau khi chụp giá đóng cửa 15:05 thành công; docstring scheduler liệt kê mọi JobSpec (có test) | `ca87d92` |
+
+**Ranh giới (4 contract ownership của Giai đoạn 2 nay đều chặn merge — tổng 9 contract)**
+
+| Mã / contract | Việc | PR / commit |
+|---|---|---|
+| `readmodel-read-only` | readmodel nhận quote/context service được inject, không gọi service locator; api không import repository | #103 |
+| A-37 / `adapters-no-repository` | `/memory` qua `MemoryService` (#104, #105); `/link_thesis` qua `PortfolioService.link_thesis` (`020c6a7`); `/thesis aggregate`, `/conviction` qua `ThesisService` (`2e83424`); universe chụp giá qua `readmodel.universe_query` (`92e90c8`); catalyst bảo trì qua readmodel (`9a7b8d8`); contract chuyển sang blocking, bỏ `.importlinter-strict` | `8ae8ba5` |
+| `ai-no-domain` | Ngữ cảnh vào ai qua `ai/context_ports.py`, provider ở thesis/portfolio, wire ở `platform.bootstrap` | #106, #107 |
+| `portfolio-independent` | portfolio tra thesis/watchlist qua `portfolio/ports.py` (`ThesisLookup`, `SignalLookup`) | #108, #109, #110 |
+| Job theo segment (§3.3) | `thesis/jobs.py` (`dcef1ec`), `watchlist/jobs.py` (`6d9273c`), `portfolio/jobs.py` (`56f1ba6`), `market/jobs.py` (`7054000`), `ai/memory/jobs.py` (`d34a7c8`); `briefing/jobs.py` từ Giai đoạn 2. `bot/scheduler.py` chỉ còn JobSpec, giờ và gửi Discord | — |
+
+**Hiệu năng và truy vấn**
+
+| Mã | Việc | PR / commit |
+|---|---|---|
+| D-20 | Lọc tín hiệu cũ trong SQL trước LIMIT | `b63f3d3` |
+| D-22 | Một session mỗi request, không giữ transaction qua lệnh lấy giá | `8424537` |
+| D-25 | `get_stats` gộp 8 truy vấn đếm thành 2 | `942c12f` |
+| D-26 | Index ghép (migration `0006`, `0007`) | #106, #107 |
+| D-28 / A-24 | Xoá cache màn hình sau commit (`invalidate_after_commit`); giao dịch và quyết định cũng xoá cache | `8f29c3d` |
+| D-30 | Cache nến và báo cáo baserate là LRU có giới hạn | `5ecc74c` |
+| D-31 | Bỏ N+1 ở scan, P&L, snapshot EOD, kích hoạt lại cảnh báo | `d0f5e6c` |
+| S-21 | `QuoteService` dùng chung `market_quote_cache` giữa API và bot (ADR 0001). **Mặc định tắt** (`QUOTE_SHARED_MAX_AGE_SECS=0`) | `2460207` |
+
+**Bảo mật**
+
+| Mã | Việc | PR / commit |
+|---|---|---|
+| SEC-08 / 09 / 10 | DTO v1 kế thừa `V1RequestModel` (`extra="forbid"`), kiểu `Ticker`/`DerivCode`, giới hạn độ dài và giá trị; ticker trong path/query có pattern | `7a52b71` |
+| SEC-04 | CORS từ chối origin `*`, liệt kê method/header cụ thể | `672b55d` |
+| SEC-14 / S-24 | `SecretStr` cho token Discord và key Perplexity; bot từ chối mặc định khi `OWNER_USER_ID` trống | `ca87d92` |
+| SEC-15 | Bọc dữ liệu không tin cậy trong prompt (`<data>`), tắt mention trên Discord | `48eff49` |
+
+**Adapter mỏng — bảng di chuyển §3.1 (A-03…A-12)**
+
+| Từ | Về | Trạng thái |
+|---|---|---|
+| `/link_thesis` | `PortfolioService.link_thesis` + lỗi có kiểu | ✅ `020c6a7` |
+| refresh snapshot ở api | hook `TradeUseCase.after_commit` → `refresh_snapshot_after_commit` | ✅ `089f4ed` |
+| dòng thời gian giao dịch | `readmodel.portfolio_history_query.PortfolioHistoryQuery.timeline` | ✅ `d232aba` |
+| payload giao dịch danh mục | `readmodel.portfolio_query_service.PortfolioTradesQuery.get` | ✅ `27bae8d` |
+| RRG | `market.RRGService` | ⏭ route vẫn gộp mã, tính trail và cache; rule tín hiệu vẫn ở `ai/agents/rrg_rotation.py` (A-34) |
+| derivatives: sổ vị thế, hedge | `DerivativePositionService.book_view` (A-26); hedge ở `readmodel.derivatives_screen.hedge_view` (thay cho `HedgeService.plan`) | ✅ `5837871`, #90 |
+| plans | `thesis.plan_service` (gợi ý, kiểm tra, `validate_plan_levels`), `thesis.explain_plan` → `ai.PlanExplainer` nhận DTO có kiểu | ✅ `8179168`, `572535b`, `2cccb66` |
+| thesis | `SuggestService` (A-15), `ThesisService.get_with_health` (A-16) | ✅ `cfc7cb9` |
+| memory | `MemoryService` | ✅ #104, #105 |
+| `/thesis aggregate` | readmodel | ⏭ một phần: tickers qua `ThesisService`, nhưng cog vẫn tự lấy giá và vị thế (A-21) |
+| briefing | `platform.bootstrap.build_briefing_service` | ⏭ một phần: api dùng factory (ngữ cảnh đầy đủ, Q6 đã duyệt); cog và `BriefingListener` còn tự wire (A-22) |
+| reaction listener | ref có cấu trúc, dedup `source_ref` | ✅ A-23 |
+
+**Giai đoạn 4 (tài liệu)**
+
+- Skill dự án `.claude/skills/stock-ui/SKILL.md` và `.claude/skills/stock-backend/SKILL.md`.
+- README gốc (chỉ `/app`, `/app/login`, biến môi trường mới, CORS, `OWNER_USER_ID` bắt buộc cho
+  bot, migration tới `0014`), README của từng segment, `docs/architecture/README.md`,
+  `events.md` đối chiếu lại với code.
+
+### Còn mở
+
+**Chờ chủ dự án**
+
+- **Q4 Decimal:** hoãn; tiền và giá vẫn là `Float`.
+
+**Đã chốt (2026-11-16)**
+
+- **Q6 / A-22:** brief tạo qua API dùng ngữ cảnh đầy đủ (P&L, thesis, bài học, hồ sơ nhà đầu tư),
+  giống `/morning_brief`.
+- **Luật Target > Entry** (`thesis.plan_service.validate_plan_levels`, 422): giữ.
+
+**Side effect và vận hành**
+
+- Các side effect Discord khác vẫn đi qua event bus trong bộ nhớ, chưa qua outbox: proactive
+  watch, rủi ro vị thế, embed post-mortem (và AI post-mortem).
+- Job dọn dòng outbox đã gửi (vd quá 30 ngày).
+- `BriefingRequestedEvent` không còn nơi phát (subscriber thừa) — xoá hoặc dùng lại.
+- S-10: worker bus chạy tuần tự các handler; handler gọi AI có thể chặn cảnh báo.
+- S-16: cache readmodel theo process; bot ghi không xoá cache của API. `scripts/entrypoint.sh`
+  chạy uvicorn `--workers 2` trong khi readmodel giả định một worker.
+- S-11: tín hiệu `strong_move` chưa dedup theo ngày; chưa CAS trạng thái cảnh báo.
+- S-12: nhắc lịch gửi xong mới commit một lần ở cuối.
+- S-18 (phần còn lại): task nền không giữ tham chiếu ở `ai/agents/replay.py`,
+  `ai/memory/memory_service.py`, `market/quote_service.py`.
+- S-09 (phần còn lại): logger stdlib ở `thesis/thesis_review_listener.py`,
+  `market/rrg_service.py`, `ai/agents/rrg_rotation.py`, `bot/discord_helper.py`,
+  `bot/commands/thesis_embeds.py`.
+
+**Schema và truy vấn**
+
+- D-04: cột kiểu enum chưa có CHECK.
+- D-05: `alerts.thesis_id` là `String(64)`, không FK; chưa có job kiểm tra mồ côi.
+- D-08: `brief_snapshots.tickers` lưu CSV; JSON trong cột Text.
+- D-10: độ dài cột ticker chưa thống nhất (`String(10)` ở portfolio/watchlist).
+- D-17: `list_reviews_batch` cắt trong Python.
+- D-32 / A-17: dòng thời gian thesis không lọc theo `user_id`; hai endpoint conviction trùng.
+- D-18 (phần còn lại): giới hạn keyset cho timeline; `limit=10_000` ở
+  `portfolio/repository.py`.
+- D-26 (phần còn lại): bỏ index đơn cột `thesis_id` thừa khi index ghép đã được dùng.
+
+**Adapter và ranh giới**
+
+- A-14: `evaluate_outcome(decision_id)` không kiểm tra chủ sở hữu.
+- A-20: luật "ngày mở khoá ở tương lai" chỉ có ở bot.
+- A-21, A-22: xem bảng di chuyển ở trên.
+- A-27: route import `_today_ict` riêng tư; `derivatives.py` import route `market`.
+- A-28: DTO định nghĩa ngay trong file route (`portfolio`, `derivatives`, `plans`, `decisions`,
+  `pretrade`).
+- A-29: route sizing tự quyết định lấy giá live.
+- A-34: rule tín hiệu RRG nằm trong agent AI.
+- A-36: `thesis/pretrade_service.py` import repository của watchlist, portfolio, briefing.
+
+**Giao diện:** xem "Còn mở" của Giai đoạn 3 ở trên.
+
+**Kỹ thuật chung**
+
+- Tách file trên 600 dòng (§3.1): còn 17 file `.py` trong `src/`, lớn nhất `bot/scheduler.py` (1 490 dòng),
+  `thesis/decision_service.py` (953), `market/baserate.py` (888), `thesis/review_service.py`
+  (824), `readmodel/thesis_query_service.py` (819), `bot/commands/portfolio.py` (814),
+  `api/routes/thesis.py` (809), `readmodel/dashboard_service.py` (807).
+- Bộ test chung chưa chạy được trên Postgres: CI Postgres chỉ chạy `tests/characterization` và
+  `tests/readmodel/test_savepoint_sources.py`.
+- `/claude-security` mức vừa (mục cuối của Giai đoạn 4 trong §5): chưa có kết quả ghi trong repo.
+- PR chỉ sửa tài liệu nhưng chạm `src/*/README.md` của nhiều segment sẽ bị `pr-check.yml` tính
+  là nhiều segment.
+
+Không cần làm: D-29 (dashboard cũ đã gỡ), SEC-16.
 

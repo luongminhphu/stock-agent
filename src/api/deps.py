@@ -245,10 +245,8 @@ async def get_briefing_service(
 ) -> BriefingService:  # type: ignore[name-defined]  # noqa: F821
     from src.platform.bootstrap import build_briefing_service
 
-    # Reduced wiring kept on purpose (no behaviour change); see build_briefing_service.
-    return build_briefing_service(
-        session, quote_service=quote_svc, briefing_agent=briefing_agent, full_context=False
-    )
+    # Full context (Q6, owner-approved): same sources as the bot's /morning_brief.
+    return build_briefing_service(session, quote_service=quote_svc, briefing_agent=briefing_agent)
 
 
 async def get_scan_service(
