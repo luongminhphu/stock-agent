@@ -8,20 +8,20 @@ import { toast } from '../../components/feedback.js';
 import { field, formDialog, parseNumber, pending, showFieldErrors, wireSummary } from '../../components/form-field.js';
 import { SERIES } from './view.js';
 
-const SIDE_LABEL = { LONG: 'Mua (Long)', SHORT: 'Bán (Short)' };
+const SIDE_LABEL = { LONG: 'Long', SHORT: 'Short' };
 const signed = (v) => `${v > 0 ? '+' : ''}${fmtPrice(v)}`;
 
 /** Pure: validate and build POST /positions. `codes` = contract codes currently listed. */
 export function buildOpen({ contract, side, qty, price, purpose, note }, codes = []) {
   const errors = {};
-  if (!contract || (codes.length && !codes.includes(contract))) errors.contract = 'Chọn hợp đồng.';
-  if (!SIDE_LABEL[side]) errors.side = 'Chọn Mua hoặc Bán.';
+  if (!contract || (codes.length && !codes.includes(contract))) errors.contract = 'Chọn Contract.';
+  if (!SIDE_LABEL[side]) errors.side = 'Chọn Long hoặc Short.';
   const q = parseNumber(qty);
-  if (q === null) errors.qty = 'Nhập số hợp đồng.';
-  else if (!(Number.isInteger(q) && q >= 1 && q <= 10000)) errors.qty = 'Số hợp đồng là số nguyên từ 1 đến 10.000.';
+  if (q === null) errors.qty = 'Nhập số Contract.';
+  else if (!(Number.isInteger(q) && q >= 1 && q <= 10000)) errors.qty = 'Số Contract là số nguyên từ 1 đến 10.000.';
   const p = parseNumber(price);
-  if (p === null) errors.price = 'Nhập giá vào (điểm).';
-  else if (!(p > 0)) errors.price = 'Giá vào phải là số dương, ví dụ 1348,5.';
+  if (p === null) errors.price = 'Nhập Entry (điểm).';
+  else if (!(p > 0)) errors.price = 'Entry phải là số dương, ví dụ 1348,5.';
   const n = (note ?? '').trim();
   if (n.length > 1000) errors.note = 'Ghi chú dài quá 1.000 ký tự.';
   if (Object.keys(errors).length) return { errors };
@@ -47,29 +47,29 @@ export function openPositionDialog({ contracts, hedge = null, onSaved = () => {}
   const codes = contracts.map((c) => c.code);
   const first = contracts[0];
   const priceOf = (code) => contracts.find((c) => c.code === code)?.price;
-  const d = formDialog(P, 'Mở vị thế phái sinh', html`<form class="in form" novalidate>
+  const d = formDialog(P, 'Mở Position Derivatives', html`<form class="in form" novalidate>
     <div class="error-summary" role="alert" tabindex="-1" hidden></div>
-    ${hedge?.contracts_to_short > 0 ? html`<p class="hint">Kế hoạch phòng hộ hiện tại: Bán ${hedge.contracts_to_short} HĐ ${hedge.contract_code}.
-      <button class="btn" type="button" data-hedge>Điền theo kế hoạch phòng hộ</button></p>` : ''}
-    ${field(P, 'contract', 'Hợp đồng', html`<select id="${P}-contract" name="contract" aria-describedby="${P}-contract-err">${contracts.map((c) =>
+    ${hedge?.contracts_to_short > 0 ? html`<p class="hint">Hedge gợi ý hiện tại: Short ${hedge.contracts_to_short} HĐ ${hedge.contract_code}.
+      <button class="btn" type="button" data-hedge>Điền theo Hedge gợi ý</button></p>` : ''}
+    ${field(P, 'contract', 'Contract', html`<select id="${P}-contract" name="contract" aria-describedby="${P}-contract-err">${contracts.map((c) =>
       html`<option value="${c.code}">${c.code} · ${SERIES[c.series] ?? c.series}${c.price != null ? ` · ${fmtNumber(c.price, 1)}` : ''}</option>`)}</select>`)}
     <fieldset class="field" data-field="side"><legend>Chiều</legend>
       <div class="segmented">
-        <label><input type="radio" name="side" value="LONG" checked> <span aria-hidden="true">▲</span> Mua (Long)</label>
-        <label><input type="radio" name="side" value="SHORT"> <span aria-hidden="true">▼</span> Bán (Short)</label>
+        <label><input type="radio" name="side" value="LONG" checked> <span aria-hidden="true">▲</span> Long</label>
+        <label><input type="radio" name="side" value="SHORT"> <span aria-hidden="true">▼</span> Short</label>
       </div><p class="field-error" id="${P}-side-err" hidden></p></fieldset>
     <div class="field-row">
-      ${field(P, 'qty', 'Số hợp đồng', html`<input id="${P}-qty" name="qty" inputmode="numeric" autocomplete="off" value="1" aria-describedby="${P}-qty-err">`)}
-      ${field(P, 'price', 'Giá vào (điểm)', html`<input id="${P}-price" name="price" inputmode="decimal" autocomplete="off"
-        value="${first?.price != null ? String(first.price).replace('.', ',') : ''}" aria-describedby="${P}-price-hint ${P}-price-err">`, 'Mặc định là giá hợp đồng mới nhất — sửa theo giá khớp thật.')}
+      ${field(P, 'qty', 'Số Contract', html`<input id="${P}-qty" name="qty" inputmode="numeric" autocomplete="off" value="1" aria-describedby="${P}-qty-err">`)}
+      ${field(P, 'price', 'Entry (điểm)', html`<input id="${P}-price" name="price" inputmode="decimal" autocomplete="off"
+        value="${first?.price != null ? String(first.price).replace('.', ',') : ''}" aria-describedby="${P}-price-hint ${P}-price-err">`, 'Mặc định là giá Contract mới nhất — sửa theo Fill price thật.')}
     </div>
     <fieldset class="field" data-field="purpose"><legend>Mục đích</legend>
       <div class="segmented">
         <label><input type="radio" name="purpose" value="trade" checked> Giao dịch</label>
-        <label><input type="radio" name="purpose" value="hedge"> Phòng hộ</label>
+        <label><input type="radio" name="purpose" value="hedge"> Hedge</label>
       </div></fieldset>
     ${field(P, 'note', 'Ghi chú (tuỳ chọn)', html`<textarea id="${P}-note" name="note" rows="2" maxlength="1000" aria-describedby="${P}-note-err"></textarea>`)}
-    <div class="form-actions"><button class="btn btn--primary" type="submit">Ghi vị thế</button></div>
+    <div class="form-actions"><button class="btn btn--primary" type="submit">Ghi Position</button></div>
   </form>`);
   const form = d.querySelector('form');
   const summary = d.querySelector('.error-summary');
@@ -97,10 +97,10 @@ export function openPositionDialog({ contracts, hedge = null, onSaved = () => {}
     try {
       await post('/api/v1/derivatives/positions', body);
       d.close();
-      toast(`Đã ghi ${SIDE_LABEL[body.side].toLowerCase()} ${body.qty} HĐ ${body.contract_code} @ ${fmtNumber(body.entry_price, 1)}.`);
+      toast(`Đã ghi ${SIDE_LABEL[body.side]} ${body.qty} HĐ ${body.contract_code} @ ${fmtNumber(body.entry_price, 1)}.`);
       onSaved();
     } catch (err) {
-      showFieldErrors(form, summary, P, { price: err?.message || 'Không ghi được vị thế, thử lại sau.' });
+      showFieldErrors(form, summary, P, { price: err?.message || 'Không ghi được Position, thử lại sau.' });
     } finally { restore(); }
   });
   d.showModal();
@@ -110,13 +110,13 @@ export function openPositionDialog({ contracts, hedge = null, onSaved = () => {}
 /** row: a book row (id, contract_code, side, qty, entry_price, mark_price, unrealized_pnl). */
 export function openCloseDialog({ row, onSaved = () => {} }) {
   const P = 'dvc';
-  const d = formDialog(P, `Đóng vị thế ${row.contract_code}?`, html`<form class="in form" novalidate>
+  const d = formDialog(P, `Đóng Position ${row.contract_code}?`, html`<form class="in form" novalidate>
     <div class="error-summary" role="alert" tabindex="-1" hidden></div>
-    <p>${SIDE_LABEL[row.side] ?? row.side} · ${row.qty} HĐ · giá vào ${fmtNumber(row.entry_price, 1)}${
-      row.unrealized_pnl != null ? html` · lãi/lỗ tạm tính <span class="chg ${row.unrealized_pnl > 0 ? 'up' : row.unrealized_pnl < 0 ? 'down' : 'ref'}">${signed(row.unrealized_pnl)} đ</span>` : ''}</p>
+    <p>${SIDE_LABEL[row.side] ?? row.side} · ${row.qty} HĐ · Entry ${fmtNumber(row.entry_price, 1)}${
+      row.unrealized_pnl != null ? html` · Unrealized P&L <span class="chg ${row.unrealized_pnl > 0 ? 'up' : row.unrealized_pnl < 0 ? 'down' : 'ref'}">${signed(row.unrealized_pnl)} đ</span>` : ''}</p>
     ${field(P, 'price', 'Giá đóng (điểm)', html`<input id="${P}-price" name="price" inputmode="decimal" autocomplete="off"
-      value="${row.mark_price != null ? String(row.mark_price).replace('.', ',') : ''}" aria-describedby="${P}-price-hint ${P}-price-err">`, 'Mặc định là giá hợp đồng mới nhất — sửa theo giá khớp thật.')}
-    <div class="form-actions"><button class="btn btn--danger" type="submit">Đóng vị thế</button></div>
+      value="${row.mark_price != null ? String(row.mark_price).replace('.', ',') : ''}" aria-describedby="${P}-price-hint ${P}-price-err">`, 'Mặc định là giá Contract mới nhất — sửa theo Fill price thật.')}
+    <div class="form-actions"><button class="btn btn--danger" type="submit">Đóng Position</button></div>
   </form>`);
   const form = d.querySelector('form');
   const summary = d.querySelector('.error-summary');
@@ -131,10 +131,10 @@ export function openCloseDialog({ row, onSaved = () => {} }) {
     try {
       const res = await post(`/api/v1/derivatives/positions/${row.id}/close`, body);
       d.close();
-      toast(`Đã đóng ${row.contract_code} @ ${fmtNumber(body.exit_price, 1)}${res?.realized_pnl != null ? ` · lãi/lỗ ${signed(res.realized_pnl)} đ` : ''}.`);
+      toast(`Đã đóng ${row.contract_code} @ ${fmtNumber(body.exit_price, 1)}${res?.realized_pnl != null ? ` · Realized P&L ${signed(res.realized_pnl)} đ` : ''}.`);
       onSaved();
     } catch (err) {
-      showFieldErrors(form, summary, P, { price: err?.message || 'Không đóng được vị thế, thử lại sau.' });
+      showFieldErrors(form, summary, P, { price: err?.message || 'Không đóng được Position, thử lại sau.' });
     } finally { restore(); }
   });
   d.showModal();

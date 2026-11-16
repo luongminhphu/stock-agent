@@ -14,20 +14,20 @@ const JOURNAL = [{ id: 1, ticker: 'FPT', type: 'BUY', at: '2026-10-01T03:00:00Z'
 
 test('sub navigation marks the current section', () => {
   const out = String(subNav('kiem-chung'));
-  assert.match(out, /href="#\/ke-hoach\/kiem-chung" aria-current="page">Kiểm chứng/);
+  assert.match(out, /href="#\/ke-hoach\/kiem-chung" aria-current="page">Accuracy/);
   assert.doesNotMatch(out, /href="#\/ke-hoach" aria-current/);
 });
 
 test('plans list: light, reasons, levels; empty state', () => {
   const out = String(plansList(PLANS));
-  assert.match(out, /HPG[\s\S]*Kế hoạch sai[\s\S]*xem lại trước 01\/03\/2027[\s\S]*Giá dưới 24\.500[\s\S]*Mức chấp nhận sai<\/dt><dd>24\.500/);
+  assert.match(out, /HPG[\s\S]*Plan sai[\s\S]*xem lại trước 01\/03\/2027[\s\S]*Giá dưới 24\.500[\s\S]*Stop-loss<\/dt><dd>24\.500/);
   assert.match(out, /VNM[\s\S]*Chưa kiểm tra/);
-  assert.match(String(plansList([])), /Chưa có kế hoạch nào đang mở/);
+  assert.match(String(plansList([])), /Chưa có Plan nào đang mở/);
 });
 
 test('journal: verdict chips, pending, AI lesson, escaping', () => {
   const out = String(journalList(JOURNAL));
-  assert.match(out, /<b>Mua<\/b>[\s\S]*Đúng \+5,5%/);
+  assert.match(out, /<b>Buy<\/b>[\s\S]*Đúng \+5,5%/);
   assert.match(out, /Vào &lt;theo&gt; kế hoạch/);
   assert.match(out, /class="ai-note lesson">Bài học: Chờ nến xác nhận/);
   assert.match(out, /Chưa có kết quả/);
@@ -54,11 +54,11 @@ test('sim: status, natural frequency of trades, trades table', () => {
   const out = String(simView({ config: { active: true, series: 'F1M', qty: 1, mode: 'follow', stop_points: 15, target_points: 30, last_run_at: null },
     stats: { trades: 12, wins: 7, losses: 5, total_pnl: 4200000, max_drawdown: -1800000, profit_factor: 1.6 }, open: null,
     trades: [{ id: 1, contract_code: 'VN30F2611', side: 'SHORT', qty: 1, entry_price: 1360, exit_price: 1345, entry_at: '2026-11-14T02:30:00Z', exit_reason: 'target', realized_pnl: 1460000 }] }));
-  assert.match(out, /Đang chạy[\s\S]*F1M · 1 HĐ · Cắt lỗ 15 điểm · Chốt lời 30 điểm · sổ chính: Theo tín hiệu/);
-  assert.match(out, /data-sim-toggle>Tắt giả lập/);
-  assert.match(out, /Chốt lời<\/td>/);
+  assert.match(out, /Đang chạy[\s\S]*F1M · 1 HĐ · Stop-loss 15 điểm · Take-profit 30 điểm · Book chính: Theo Signal/);
+  assert.match(out, /data-sim-toggle>Tắt Simulator/);
+  assert.match(out, /Take-profit<\/td>/);
   assert.doesNotMatch(out, /dashboard/);
   assert.match(out, /7\/12[\s\S]*lệnh có lãi/);
-  assert.match(out, /Không có vị thế giả lập nào đang mở/);
-  assert.match(out, /▼<\/span> Bán · 1 HĐ[\s\S]*1\.360,0 → 1\.345,0[\s\S]*1\.460\.000/);
+  assert.match(out, /Không có Position Simulator nào đang mở/);
+  assert.match(out, /▼<\/span> Short · 1 HĐ[\s\S]*1\.360,0 → 1\.345,0[\s\S]*1\.460\.000/);
 });

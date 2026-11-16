@@ -18,7 +18,7 @@ function currentFilter() {
 
 export function mount(el) {
   render(el, html`<section class="board">
-    <h1 class="page-title" tabindex="-1">Danh mục</h1>
+    <h1 class="page-title" tabindex="-1">Portfolio</h1>
     <div data-body></div></section>`);
   const body = el.querySelector('[data-body]');
   let filter = currentFilter();
@@ -29,8 +29,8 @@ export function mount(el) {
 
   const draw = (state) => {
     const handled = renderState(body, state, {
-      empty: 'Chưa có mã nào đang nắm hay đang theo dõi.',
-      emptyAction: html`<button class="btn btn--primary" type="button" data-watch-add>Thêm mã theo dõi</button>`,
+      empty: 'Chưa có mã nào Holding hay trong Watchlist.',
+      emptyAction: html`<button class="btn btn--primary" type="button" data-watch-add>Thêm mã vào Watchlist</button>`,
       onRetry: () => store.load(),
       rows: 6,
     });

@@ -9,7 +9,7 @@ import { marketView, rrgTable } from './view.js';
 
 export function mount(el) {
   render(el, html`<section class="market">
-    <h1 class="page-title" tabindex="-1">Thị trường</h1><div data-body></div></section>`);
+    <h1 class="page-title" tabindex="-1">Market</h1><div data-body></div></section>`);
   const body = el.querySelector('[data-body]');
   let disposeRrg = null;
   let rrgController = null;
@@ -28,7 +28,7 @@ export function mount(el) {
       const res = await get('/api/v1/rrg/thesis?lookback_weeks=26', { signal: rrgController.signal });
       const points = (res.tickers ?? []).filter((t) => !t.error);
       render(slot, html`<figure><div data-chart="rrg"></div>
-        <figcaption>${points.length} mã · so với ${res.benchmark} · ${res.lookback_weeks} tuần. Phải-trên: dẫn đầu; phải-dưới: suy yếu; trái-dưới: tụt hậu; trái-trên: cải thiện.</figcaption>
+        <figcaption>${points.length} mã · so với ${res.benchmark} · ${res.lookback_weeks} tuần. Phải-trên: Leading; phải-dưới: Weakening; trái-dưới: Lagging; trái-trên: Improving.</figcaption>
         <details class="chart-table"><summary>Xem dạng bảng</summary>${rrgTable(res)}</details></figure>`);
       const host = slot.querySelector('[data-chart="rrg"]');
       if (points.length) disposeRrg = rrgChart(host, { points });

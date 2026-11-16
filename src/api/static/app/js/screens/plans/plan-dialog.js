@@ -17,8 +17,8 @@ function levelErrors(entry, stop, target) {
   for (const [k, v] of [['entry', entry], ['stop', stop], ['target', target]]) {
     if (Number.isNaN(v) || (v !== null && !(v > 0))) errors[k] = 'Phải là số dương, ví dụ 124600.';
   }
-  if (!errors.stop && !errors.entry && stop && entry && stop >= entry) errors.stop = 'Mức chấp nhận sai phải thấp hơn giá vào.';
-  if (!errors.target && !errors.entry && target && entry && target <= entry) errors.target = 'Mục tiêu phải cao hơn giá vào.';
+  if (!errors.stop && !errors.entry && stop && entry && stop >= entry) errors.stop = 'Stop-loss phải thấp hơn Entry.';
+  if (!errors.target && !errors.entry && target && entry && target <= entry) errors.target = 'Target phải cao hơn Entry.';
   return errors;
 }
 
@@ -27,11 +27,11 @@ export function buildPlan(v) {
   const ticker = String(v.ticker ?? '').trim().toUpperCase();
   const entry = parseNumber(v.entry), stop = parseNumber(v.stop), target = parseNumber(v.target);
   const errors = levelErrors(entry, stop, target);
-  if (!TICKER_RE.test(ticker)) errors.ticker = 'Nhập mã cổ phiếu, ví dụ FPT.';
+  if (!TICKER_RE.test(ticker)) errors.ticker = 'Nhập Ticker, ví dụ FPT.';
   if (v.review_by && !/^\d{4}-\d{2}-\d{2}$/.test(v.review_by)) errors.review_by = 'Chọn ngày hợp lệ.';
   const free = String(v.belief ?? '').trim();
   const eventText = String(v.event ?? '').trim();
-  if (v.event_date && !eventText) errors.event = 'Ghi sự kiện cho ngày đã chọn.';
+  if (v.event_date && !eventText) errors.event = 'Ghi Catalyst cho ngày đã chọn.';
   if (Object.keys(errors).length) return { errors };
   const beliefs = [...(v.checks ?? []).map((k) => ({ text: '', check_key: k })), ...(free ? [{ text: free, check_key: null }] : [])];
   const body = { ticker, beliefs, events: eventText ? [{ text: eventText, expected_date: v.event_date || null }] : [] };
@@ -49,7 +49,7 @@ export function buildPlanPatch(v, plan) {
   const entry = parseNumber(v.entry), stop = parseNumber(v.stop), target = parseNumber(v.target);
   const errors = levelErrors(entry, stop, target);
   const title = String(v.title ?? '').trim();
-  if (!title) errors.title = 'Kế hoạch cần có tên.';
+  if (!title) errors.title = 'Plan cần có tên.';
   if (Object.keys(errors).length) return { errors };
   const body = {};
   if (title !== (plan.title ?? '')) body.title = title;
@@ -62,13 +62,13 @@ export function buildPlanPatch(v, plan) {
 const shell = (title, inner) => formDialog(P, title, inner);
 
 const levelFields = (v = {}) => html`<div class="field-row three">
-  ${field(P, 'entry', 'Giá vào', html`<input id="${P}-entry" name="entry" inputmode="decimal" autocomplete="off" value="${v.entry ?? ''}" aria-describedby="${P}-entry-err">`)}
-  ${field(P, 'stop', 'Mức chấp nhận sai', html`<input id="${P}-stop" name="stop" inputmode="decimal" autocomplete="off" value="${v.stop ?? ''}" aria-describedby="${P}-stop-hint ${P}-stop-err">`, v.stopNote ?? '')}
-  ${field(P, 'target', 'Mục tiêu', html`<input id="${P}-target" name="target" inputmode="decimal" autocomplete="off" value="${v.target ?? ''}" aria-describedby="${P}-target-hint ${P}-target-err">`, v.targetNote ?? '')}
+  ${field(P, 'entry', 'Entry', html`<input id="${P}-entry" name="entry" inputmode="decimal" autocomplete="off" value="${v.entry ?? ''}" aria-describedby="${P}-entry-err">`)}
+  ${field(P, 'stop', 'Stop-loss', html`<input id="${P}-stop" name="stop" inputmode="decimal" autocomplete="off" value="${v.stop ?? ''}" aria-describedby="${P}-stop-hint ${P}-stop-err">`, v.stopNote ?? '')}
+  ${field(P, 'target', 'Target', html`<input id="${P}-target" name="target" inputmode="decimal" autocomplete="off" value="${v.target ?? ''}" aria-describedby="${P}-target-hint ${P}-target-err">`, v.targetNote ?? '')}
 </div>`;
 
 export function suggestionView(s) {
-  return html`<p class="footnote">Gợi ý từ ${s.episodes} đợt tiền lệ của ${s.ticker} — sửa thoải mái.</p>
+  return html`<p class="footnote">Gợi ý từ ${s.episodes} đợt Base rate của ${s.ticker} — sửa thoải mái.</p>
     ${levelFields({ entry: Math.round(s.entry_price), stop: s.stop_price ? Math.round(s.stop_price) : '', target: s.target_price ? Math.round(s.target_price) : '',
       stopNote: s.stop_note ?? '', targetNote: s.target_note ?? '' })}
     ${field(P, 'review_by', 'Xem lại trước ngày', html`<input id="${P}-review_by" name="review_by" type="date" value="${s.review_by ?? ''}" aria-describedby="${P}-review_by-err">`)}
@@ -78,21 +78,21 @@ export function suggestionView(s) {
     </fieldset>
     ${field(P, 'belief', 'Điều tôi tin khác (tự kiểm)', html`<input id="${P}-belief" name="belief" maxlength="500" autocomplete="off" aria-describedby="${P}-belief-err">`)}
     <div class="field-row">
-      ${field(P, 'event', 'Sự kiện đang chờ', html`<input id="${P}-event" name="event" maxlength="500" autocomplete="off" aria-describedby="${P}-event-err">`)}
+      ${field(P, 'event', 'Catalyst đang chờ', html`<input id="${P}-event" name="event" maxlength="500" autocomplete="off" aria-describedby="${P}-event-err">`)}
       ${field(P, 'event_date', 'Ngày dự kiến', html`<input id="${P}-event_date" name="event_date" type="date" aria-describedby="${P}-event_date-err">`)}
     </div>
-    ${field(P, 'title', 'Tên kế hoạch (tuỳ chọn)', html`<input id="${P}-title" name="title" maxlength="255" autocomplete="off" placeholder="Kế hoạch nắm giữ ${s.ticker}" aria-describedby="${P}-title-err">`)}`;
+    ${field(P, 'title', 'Tên Plan (tuỳ chọn)', html`<input id="${P}-title" name="title" maxlength="255" autocomplete="off" placeholder="Plan ${s.ticker}" aria-describedby="${P}-title-err">`)}`;
 }
 
 /** Create a plan. `ticker` prefilled from the ticker screen; empty from the plans screen. */
 export function openPlanCreate({ ticker = '', onSaved = () => {} } = {}) {
-  const d = shell('Lập kế hoạch nắm giữ', html`<form class="in form" novalidate>
+  const d = shell('Lập Plan', html`<form class="in form" novalidate>
     <div class="error-summary" role="alert" tabindex="-1" hidden></div>
-    <div class="field-row">${field(P, 'ticker', 'Mã', html`<input id="${P}-ticker" name="ticker" value="${ticker}" autocapitalize="characters" autocomplete="off"
+    <div class="field-row">${field(P, 'ticker', 'Ticker', html`<input id="${P}-ticker" name="ticker" value="${ticker}" autocapitalize="characters" autocomplete="off"
       spellcheck="false" required aria-describedby="${P}-ticker-err">`)}
       <div class="field suggest-btn"><button class="btn" type="button" data-suggest>Lấy gợi ý</button></div></div>
-    <div class="form-section" data-rest><p class="muted">Bấm “Lấy gợi ý” để điền sẵn các mức từ tiền lệ của chính mã.</p></div>
-    <div class="form-actions"><button class="btn btn--primary" type="submit" disabled>Lưu kế hoạch</button></div></form>`);
+    <div class="form-section" data-rest><p class="muted">Bấm “Lấy gợi ý” để điền sẵn các mức từ Base rate của chính mã.</p></div>
+    <div class="form-actions"><button class="btn btn--primary" type="submit" disabled>Lưu Plan</button></div></form>`);
   const form = d.querySelector('form');
   const summary = d.querySelector('.error-summary');
   const submit = form.querySelector('[type="submit"]');
@@ -100,7 +100,7 @@ export function openPlanCreate({ ticker = '', onSaved = () => {} } = {}) {
 
   async function loadSuggest(btn) {
     const t = form.ticker.value.trim().toUpperCase();
-    if (!TICKER_RE.test(t)) { showFieldErrors(form, summary, P, { ticker: 'Nhập mã cổ phiếu, ví dụ FPT.' }); return; }
+    if (!TICKER_RE.test(t)) { showFieldErrors(form, summary, P, { ticker: 'Nhập Ticker, ví dụ FPT.' }); return; }
     showFieldErrors(form, summary, P, {});
     const restore = pending(btn, 'Đang lấy…');
     try {
@@ -126,10 +126,10 @@ export function openPlanCreate({ ticker = '', onSaved = () => {} } = {}) {
     try {
       const res = await post('/api/v1/plans', body);
       d.close();
-      toast(`Đã lập kế hoạch ${res.ticker}${res.review_by ? `, xem lại trước ${fmtDate(res.review_by)}` : ''}.`);
+      toast(`Đã lập Plan ${res.ticker}${res.review_by ? `, xem lại trước ${fmtDate(res.review_by)}` : ''}.`);
       onSaved(res);
     } catch (err) {
-      showFieldErrors(form, summary, P, { [err?.status === 422 ? 'stop' : 'ticker']: err?.message || 'Không lưu được kế hoạch.' });
+      showFieldErrors(form, summary, P, { [err?.status === 422 ? 'stop' : 'ticker']: err?.message || 'Không lưu được Plan.' });
     } finally { restore(); }
   });
   d.showModal();
@@ -140,11 +140,11 @@ export function openPlanCreate({ ticker = '', onSaved = () => {} } = {}) {
 /** Edit a plan's name and levels. `plan` = {id, ticker, title, entry_price, stop_price, target_price}. */
 export function openPlanEdit({ plan, onSaved = () => {} }) {
   const r = (x) => (x ? String(Math.round(x)) : '');
-  const d = shell(`Sửa kế hoạch · ${plan.ticker}`, html`<form class="in form" novalidate>
+  const d = shell(`Sửa Plan · ${plan.ticker}`, html`<form class="in form" novalidate>
     <div class="error-summary" role="alert" tabindex="-1" hidden></div>
-    ${field(P, 'title', 'Tên kế hoạch', html`<input id="${P}-title" name="title" maxlength="255" value="${plan.title ?? ''}" required aria-describedby="${P}-title-err">`)}
+    ${field(P, 'title', 'Tên Plan', html`<input id="${P}-title" name="title" maxlength="255" value="${plan.title ?? ''}" required aria-describedby="${P}-title-err">`)}
     ${levelFields({ entry: r(plan.entry_price), stop: r(plan.stop_price), target: r(plan.target_price) })}
-    <p class="footnote">Đèn kế hoạch được tính lại ở lần kiểm tra sau đóng cửa.</p>
+    <p class="footnote">Plan status được tính lại ở lần kiểm tra sau đóng cửa.</p>
     <div class="form-actions"><button class="btn btn--primary" type="submit">Lưu thay đổi</button></div></form>`);
   const form = d.querySelector('form');
   const summary = d.querySelector('.error-summary');
@@ -159,7 +159,7 @@ export function openPlanEdit({ plan, onSaved = () => {} }) {
     try {
       await request(`/api/v1/thesis/${plan.id}`, { method: 'PATCH', body });
       d.close();
-      toast(`Đã cập nhật kế hoạch ${plan.ticker}.`);
+      toast(`Đã cập nhật Plan ${plan.ticker}.`);
       onSaved();
     } catch (err) {
       showFieldErrors(form, summary, P, { title: err?.message || 'Không lưu được thay đổi.' });
@@ -171,23 +171,23 @@ export function openPlanEdit({ plan, onSaved = () => {} }) {
 
 /** Close a plan after an explicit confirmation (destructive: daily checks stop). */
 export function openPlanClose({ plan, onSaved = () => {} }) {
-  const d = shell(`Đóng kế hoạch · ${plan.ticker}?`, html`<div class="in form">
-    <p>Kế hoạch sẽ ngừng được kiểm tra hằng ngày. Nhật ký quyết định và bài học vẫn được giữ.</p>
-    ${plan.stop_price || plan.target_price ? html`<p class="muted">Mức sai ${fmtPrice(plan.stop_price)} · mục tiêu ${fmtPrice(plan.target_price)}</p>` : ''}
+  const d = shell(`Đóng Plan · ${plan.ticker}?`, html`<div class="in form">
+    <p>Plan sẽ ngừng được kiểm tra hằng ngày. Nhật ký quyết định và bài học vẫn được giữ.</p>
+    ${plan.stop_price || plan.target_price ? html`<p class="muted">Stop-loss ${fmtPrice(plan.stop_price)} · Target ${fmtPrice(plan.target_price)}</p>` : ''}
     <p class="field-error" role="alert" hidden data-err></p>
-    <div class="form-actions"><button class="btn btn--danger" type="button" data-confirm>Đóng kế hoạch</button></div></div>`);
+    <div class="form-actions"><button class="btn btn--danger" type="button" data-confirm>Đóng Plan</button></div></div>`);
   const btn = d.querySelector('[data-confirm]');
   btn.addEventListener('click', async () => {
     const restore = pending(btn, 'Đang đóng…');
     try {
       await post(`/api/v1/thesis/${plan.id}/close`);
       d.close();
-      toast(`Đã đóng kế hoạch ${plan.ticker}.`);
+      toast(`Đã đóng Plan ${plan.ticker}.`);
       onSaved();
     } catch (err) {
       const p = d.querySelector('[data-err]');
       p.hidden = false;
-      p.textContent = err?.message || 'Không đóng được kế hoạch.';
+      p.textContent = err?.message || 'Không đóng được Plan.';
     } finally { restore(); }
   });
   d.showModal();

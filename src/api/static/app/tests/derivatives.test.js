@@ -20,27 +20,27 @@ test('contracts: series names, near-expiry emphasis, missing price', () => {
 
 test('book: side as shape + text, P&L on margin, roll warning', () => {
   const out = String(bookView(BOOK));
-  assert.match(out, /▼<\/span> Bán \(Short\) · 2 HĐ/);
-  assert.match(out, /class="chg up">2\.040\.000[\s\S]*\+4,1% trên ký quỹ/);
+  assert.match(out, /▼<\/span> Short · 2 HĐ/);
+  assert.match(out, /class="chg up">2\.040\.000[\s\S]*\+4,1% trên Margin/);
   assert.match(out, /Còn 3 ngày — cân nhắc chuyển kỳ/);
-  assert.match(String(bookView([])), /Chưa có vị thế phái sinh/);
+  assert.match(String(bookView([])), /Chưa có Position Derivatives/);
 });
 
 test('hedge, basis, VN30 precedents', () => {
   const h = String(hedgeView(HEDGE));
-  assert.match(h, /cần <b>Bán 2 HĐ VN30F2611<\/b>/);
+  assert.match(h, /cần <b>Short 2 HĐ VN30F2611<\/b>/);
   assert.match(h, /beta = 1/);
-  assert.match(String(hedgeView(null)), /Chưa có vị thế cổ phiếu/);
+  assert.match(String(hedgeView(null)), /Chưa có Position cổ phiếu/);
   assert.match(String(basisView({ current: -2.3, samples: 480, median: 1.2, p10: -6.5, p90: 5.1, percentile_of_current: 0.28 })),
     /−2,3[\s\S]*cao hơn <b>28%<\/b>[\s\S]*−6,5 … \+5,1/);
   const v = String(vn30View({ horizons: [{ horizon: 20, episodes: 19, wins: 12, win_prob: 0.61, base_win: 0.55 }, { horizon: 60, episodes: 4, wins: 3 }] }));
-  assert.match(v, /Sau 20 phiên[\s\S]*<b>12\/19<\/b> đợt tăng · xác suất 61% \(nền 55%\)/);
+  assert.match(v, /Sau 20 phiên[\s\S]*<b>12\/19<\/b> đợt tăng · Probability 61% \(nền 55%\)/);
   assert.match(v, /Sau 60 phiên[\s\S]*4 đợt — chưa đủ để kết luận/);
 });
 
 test('screen: partial notices', () => {
   const out = String(derivativesView({ data: { vn30: 1352.1, contracts: CONTRACTS, basis: null, vn30_evidence: null, book: [], book_unrealized_pnl: 0, book_margin: 0, hedge: null },
     meta: { partial: ['basis', 'hedge'] } }));
-  assert.match(out, /Chưa tính được basis lịch sử[\s\S]*Chưa tính được kế hoạch phòng hộ/);
+  assert.match(out, /Chưa tính được Basis lịch sử[\s\S]*Chưa tính được Hedge/);
   assert.match(out, /1\.352,10/);
 });

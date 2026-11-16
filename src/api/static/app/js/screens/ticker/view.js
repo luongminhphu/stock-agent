@@ -8,10 +8,10 @@ import { chartFigure, lossMark, winMark } from '../../components/chart-figure.js
 import { MIN_EPISODES } from '../../components/evidence.js';
 
 export const FEATURE_TITLES = {
-  trend: 'Xu hướng', range_52w: 'Biên 52 tuần', momentum_3m: 'Động lượng 3 tháng', volume: 'Khối lượng',
-  valuation: 'Định giá', market: 'Thị trường chung', earnings: 'Lợi nhuận',
+  trend: 'Xu hướng', range_52w: 'Biên 52 tuần', momentum_3m: 'Động lượng 3 tháng', volume: 'Volume',
+  valuation: 'Định giá', market: 'Market', earnings: 'Lợi nhuận',
 };
-export const DECISION_LABELS = { BUY: 'Mua', SELL: 'Bán', HOLD: 'Giữ', ADD: 'Mua thêm', REDUCE: 'Bán bớt' };
+export const DECISION_LABELS = { BUY: 'Buy', SELL: 'Sell', HOLD: 'Giữ', ADD: 'Mua thêm', REDUCE: 'Bán bớt' };
 const VERDICT = { CORRECT: ['chip--ok', 'Đúng'], INCORRECT: ['chip--bad', 'Sai'], MIXED: ['chip--warn', 'Một phần'] };
 
 export const mainHorizon = (ev) => ev?.horizons?.find((h) => h.horizon === 120) ?? null;
@@ -19,30 +19,30 @@ export const mainHorizon = (ev) => ev?.horizons?.find((h) => h.horizon === 120) 
 export function headerView(t, d) {
   const q = d.quote;
   const tone = q ? priceTone(q.price, { ref: q.ref, ceil: q.ceiling, floor: q.floor }) : '';
-  const word = tone === 'ceil' ? ' trần' : tone === 'floor' ? ' sàn' : '';
+  const word = tone === 'ceil' ? ' Ceiling' : tone === 'floor' ? ' Floor' : '';
   const pos = d.position;
   return html`<div class="tk-top">
-      <p class="muted">${[d.name, d.exchange].filter(Boolean).join(' · ') || 'Mã cổ phiếu'}</p>
+      <p class="muted">${[d.name, d.exchange].filter(Boolean).join(' · ') || 'Ticker'}</p>
       <div class="tk-px">${q ? html`<span class="num big">${fmtPrice(q.price)}</span>
           <span class="chg ${tone} num">${fmtPct(q.change_ratio, { digits: 2 })}${word}</span>
           <small class="muted">số liệu lúc <time datetime="${q.at}">${fmtTime(q.at)}</time></small>`
         : html`<span class="muted">Chưa có giá.</span>`}</div>
     </div>
     <div class="tk-actions"><button class="btn btn--primary" type="button" data-trade="BUY">Mua</button>
-      <button class="btn" type="button" data-trade="SELL"${pos?.qty > 0 ? '' : html` disabled title="Chưa nắm mã này"`}>Bán</button></div>
-    ${pos ? html`<p class="tk-pos">Đang nắm <b class="num">${fmtPrice(pos.qty)}</b> cp · giá vốn <span class="num">${fmtPrice(pos.avg_cost)}</span>${
+      <button class="btn" type="button" data-trade="SELL"${pos?.qty > 0 ? '' : html` disabled title="Chưa nắm mã này"`}>Sell</button></div>
+    ${pos ? html`<p class="tk-pos">Holding <b class="num">${fmtPrice(pos.qty)}</b> cp · Avg cost <span class="num">${fmtPrice(pos.avg_cost)}</span>${
       pos.pnl != null ? html` · <span class="chg ${pos.pnl > 0 ? 'up' : pos.pnl < 0 ? 'down' : 'ref'} num">${fmtPct(pos.pnl, { digits: 2 })}</span>` : ''}</p>
-    <div class="pos-actions" role="group" aria-label="Điều chỉnh vị thế ${t}">
-      <button class="btn btn--quiet" type="button" data-pos="adjust">Cổ tức cổ phiếu / tách</button>
-      <button class="btn btn--quiet" type="button" data-pos="edit">Sửa vị thế</button>
-      <button class="btn btn--quiet" type="button" data-pos="lock">Khoá bán</button>
+    <div class="pos-actions" role="group" aria-label="Điều chỉnh Position ${t}">
+      <button class="btn btn--quiet" type="button" data-pos="adjust">Stock dividend / Stock split</button>
+      <button class="btn btn--quiet" type="button" data-pos="edit">Sửa Position</button>
+      <button class="btn btn--quiet" type="button" data-pos="lock">Locked qty</button>
       <button class="btn btn--quiet" type="button" data-pos="history">Lịch sử giao dịch</button></div>` : ''}`;
 }
 
 export function answerView(t, ev) {
   const h = mainHorizon(ev);
   if (!ev || !h) {
-    return html`<div class="card"><div class="in"><p class="answer">Chưa tính được tiền lệ cho ${t}.</p></div></div>`;
+    return html`<div class="card"><div class="in"><p class="answer">Chưa tính được Base rate cho ${t}.</p></div></div>`;
   }
   const enough = h.episodes >= MIN_EPISODES && h.wins != null;
   const sentence = enough
@@ -50,16 +50,16 @@ export function answerView(t, ev) {
     : html`${t} mới có <b>${h.episodes}</b> lần ở trạng thái tương tự — chưa đủ để kết luận.`;
   const others = ev.horizons.filter((x) => x.horizon !== 120 && x.wins != null && x.episodes >= MIN_EPISODES);
   return html`<div class="card"><header><h2 id="h-ans">Lịch sử của chính ${t} nói gì</h2>
-      <span class="meta">tiền lệ tới phiên ${fmtDate(ev.as_of)}</span></header>
+      <span class="meta">Base rate tới phiên ${fmtDate(ev.as_of)}</span></header>
     <div class="in answer-grid">
       <p class="answer">${sentence}</p>
       ${tally(h.wins ?? 0, h.episodes, { large: true })}
       ${enough ? html`<dl class="kv">
-        <dt>Xác suất lãi (đã điều chỉnh về nền)</dt><dd>${fmtPct(h.win_prob, { sign: false, digits: 0 })} <small>khoảng ${fmtPct(h.prob_low, { sign: false, digits: 0 })}–${fmtPct(h.prob_high, { sign: false, digits: 0 })}</small></dd>
+        <dt>Probability lãi (đã điều chỉnh về nền)</dt><dd>${fmtPct(h.win_prob, { sign: false, digits: 0 })} <small>khoảng ${fmtPct(h.prob_low, { sign: false, digits: 0 })}–${fmtPct(h.prob_high, { sign: false, digits: 0 })}</small></dd>
         <dt>Mức nền của ${t} (mọi phiên)</dt><dd>${fmtPct(h.base_win, { sign: false, digits: 0 })}</dd>
         <dt>Kết quả 10%–90%</dt><dd>${fmtPct(h.p10, { digits: 0 })} … ${fmtPct(h.p90, { digits: 0 })} · trung vị ${fmtPct(h.median)}</dd>
         <dt>Mức sụt thường gặp trong kỳ</dt><dd>${fmtPct(h.typical_drawdown)}</dd>
-        <dt>Độ tin cậy</dt><dd>${confidenceLabel(h.episodes)} (${h.episodes} đợt độc lập)</dd>
+        <dt>Confidence</dt><dd>${confidenceLabel(h.episodes)} (${h.episodes} đợt độc lập)</dd>
         ${others.map((o) => html`<dt>Sau ${o.horizon} phiên</dt><dd>${o.wins}/${o.episodes} đợt có lãi</dd>`)}
       </dl>
       ${rangeBar({ p10: h.p10, p90: h.p90, median: h.median }, rangeDomain([h]))}` : ''}
@@ -87,8 +87,8 @@ export function priceFigure(t, d) {
     summary: `${t}: ${fmtPrice(first.close)} (${fmtDate(first.date)}) → ${fmtPrice(last.close)} (${fmtDate(last.date)})${
       levels.length ? ` · ${levels.map((l) => `${l.label} ${fmtPrice(l.value)}`).join(' · ')}` : ''}.`,
     table: {
-      caption: `Giá đóng cửa ${t}`,
-      columns: [{ key: 'd', label: 'Phiên', cell: (c) => fmtDate(c.date) }, { key: 'c', label: 'Giá đóng cửa', align: 'r', cell: (c) => fmtPrice(c.close) }],
+      caption: `Close ${t}`,
+      columns: [{ key: 'd', label: 'Session', cell: (c) => fmtDate(c.date) }, { key: 'c', label: 'Close', align: 'r', cell: (c) => fmtPrice(c.close) }],
       rows: d.candles.slice().reverse(),
     },
   })}</div></div>`;
@@ -97,9 +97,9 @@ export function priceFigure(t, d) {
 export function planLevels(plan) {
   if (!plan) return [];
   return [
-    plan.stop_price && { value: plan.stop_price, label: 'Mức sai', tone: 'down' },
-    plan.target_price && { value: plan.target_price, label: 'Mục tiêu', tone: 'up' },
-    plan.entry_price && { value: plan.entry_price, label: 'Giá vào', tone: 'text-muted' },
+    plan.stop_price && { value: plan.stop_price, label: 'Stop-loss', tone: 'down' },
+    plan.target_price && { value: plan.target_price, label: 'Target', tone: 'up' },
+    plan.entry_price && { value: plan.entry_price, label: 'Entry', tone: 'text-muted' },
   ].filter(Boolean);
 }
 
@@ -111,7 +111,7 @@ export function episodesFigure(ev) {
     id: 'episodes',
     summary: html`${winMark}lãi ${lossMark}lỗ · ${wins}/${ev.episodes.length} đợt trên biểu đồ có lãi · trung vị ${fmtPct(h.median)}`,
     table: {
-      caption: 'Kết quả từng đợt tiền lệ',
+      caption: 'Kết quả từng đợt Base rate',
       columns: [{ key: 'd', label: 'Ngày vào', cell: (e) => fmtDate(e.entry_date) }, { key: 'r', label: 'Sau 120 phiên', align: 'r', cell: (e) => fmtPct(e.ret) }],
       rows: ev.episodes,
     },
@@ -121,26 +121,26 @@ export function episodesFigure(ev) {
 export function planView(t, d) {
   const p = d.plan;
   if (!p) {
-    return html`<div class="card"><header><h2 id="h-plan">Kế hoạch</h2></header><div class="in">
-      <p class="muted">Chưa có kế hoạch cho ${t}.</p>
-      <p><button class="btn btn--primary" type="button" data-plan-new>Lập kế hoạch</button></p></div></div>`;
+    return html`<div class="card"><header><h2 id="h-plan">Plan</h2></header><div class="in">
+      <p class="muted">Chưa có Plan cho ${t}.</p>
+      <p><button class="btn btn--primary" type="button" data-plan-new>Lập Plan</button></p></div></div>`;
   }
   const path = d.evidence?.path;
-  return html`<div class="card"><header><h2 id="h-plan">Kế hoạch</h2>${planChip(p.light ?? 'unchecked')}
+  return html`<div class="card"><header><h2 id="h-plan">Plan</h2>${planChip(p.light ?? 'unchecked')}
       ${p.checked_at ? html`<span class="meta">kiểm tra lúc ${fmtDate(p.checked_at)}</span>` : ''}</header><div class="in">
     <div class="plan-actions"><button class="btn" type="button" data-plan-detail>Chi tiết</button>
       <button class="btn" type="button" data-plan-edit>Sửa mức giá</button>
-      <button class="btn" type="button" data-plan-close>Đóng kế hoạch</button></div>
+      <button class="btn" type="button" data-plan-close>Đóng Plan</button></div>
     ${p.summary ? html`<p>${p.summary}</p>` : ''}
     ${p.reasons.length ? html`<ul class="notes">${p.reasons.map((r) => html`<li>${r}</li>`)}</ul>` : ''}
     <dl class="kv">
-      ${p.entry_price ? html`<dt>Giá vào</dt><dd>${fmtPrice(p.entry_price)}</dd>` : ''}
-      ${p.stop_price ? html`<dt>Mức chấp nhận sai</dt><dd>${fmtPrice(p.stop_price)}</dd>` : ''}
-      ${p.target_price ? html`<dt>Mục tiêu</dt><dd>${fmtPrice(p.target_price)}</dd>` : ''}
+      ${p.entry_price ? html`<dt>Entry</dt><dd>${fmtPrice(p.entry_price)}</dd>` : ''}
+      ${p.stop_price ? html`<dt>Stop-loss</dt><dd>${fmtPrice(p.stop_price)}</dd>` : ''}
+      ${p.target_price ? html`<dt>Target</dt><dd>${fmtPrice(p.target_price)}</dd>` : ''}
       ${p.review_by ? html`<dt>Xem lại trước</dt><dd>${fmtDate(p.review_by)}</dd>` : ''}
     </dl>
-    ${path && path.episodes >= MIN_EPISODES && path.target_first != null ? html`<p class="footnote">Trong ${path.episodes} đợt tiền lệ, giá chạm mục tiêu trước
-      ${fmtPct(path.target_first, { sign: false, digits: 0 })}, chạm mức sai trước ${fmtPct(path.stop_first, { sign: false, digits: 0 })}${
+    ${path && path.episodes >= MIN_EPISODES && path.target_first != null ? html`<p class="footnote">Trong ${path.episodes} đợt Base rate, giá chạm Target trước
+      ${fmtPct(path.target_first, { sign: false, digits: 0 })}, chạm Stop-loss trước ${fmtPct(path.stop_first, { sign: false, digits: 0 })}${
       path.neither != null ? `, chưa chạm mức nào ${fmtPct(path.neither, { sign: false, digits: 0 })}` : ''}.</p>` : ''}
   </div></div>`;
 }
@@ -160,8 +160,8 @@ export function journalView(t, d) {
 }
 
 const PARTIAL = {
-  quote: 'Chưa lấy được giá mới.', evidence: 'Chưa tính được tiền lệ.', candles: 'Chưa tải được biểu đồ giá.',
-  plan: 'Chưa tải được kế hoạch.', position: 'Chưa tải được vị thế.', journal: 'Chưa tải được nhật ký.',
+  quote: 'Chưa lấy được giá mới.', evidence: 'Chưa tính được Base rate.', candles: 'Chưa tải được biểu đồ giá.',
+  plan: 'Chưa tải được Plan.', position: 'Chưa tải được Position.', journal: 'Chưa tải được nhật ký.',
 };
 
 export function tickerView(t, { data, meta }) {

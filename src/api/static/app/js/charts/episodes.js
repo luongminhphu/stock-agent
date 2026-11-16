@@ -8,7 +8,7 @@ import { FONT, autoRender, linear, svgEl, token } from './core.js';
  * @param {HTMLElement} host
  * @param {{returns: number[], median?: number|null, height?: number, label?: string}} opts  ratios (0.07 = +7%)
  */
-export function episodesChart(host, { returns, median = null, height = 104, label = 'Kết quả từng đợt tiền lệ' }) {
+export function episodesChart(host, { returns, median = null, height = 104, label = 'Kết quả từng đợt Base rate' }) {
   const draw = () => {
     const vals = returns.map((r) => r * 100).sort((a, b) => a - b);
     const W = host.clientWidth || 480, H = height;

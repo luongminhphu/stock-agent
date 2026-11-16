@@ -16,7 +16,7 @@ test('open position: valid body, decimal comma, purpose defaults to trade', () =
 test('open position: errors next to the right fields', () => {
   const { errors } = buildOpen({ contract: 'XYZ', side: 'FLAT', qty: '1.5', price: '-1' }, CODES);
   assert.deepEqual(Object.keys(errors).sort(), ['contract', 'price', 'qty', 'side']);
-  assert.match(buildOpen({ contract: 'VN30F2611', side: 'LONG', qty: '', price: '' }, CODES).errors.qty, /Nhập số hợp đồng/);
+  assert.match(buildOpen({ contract: 'VN30F2611', side: 'LONG', qty: '', price: '' }, CODES).errors.qty, /Nhập số Contract/);
 });
 
 test('close position: exit price required and positive', () => {
@@ -27,7 +27,7 @@ test('close position: exit price required and positive', () => {
 
 test('book rows carry a labelled close button', () => {
   const out = String(bookView([{ id: 7, contract_code: 'VN30F2611', side: 'LONG', qty: 1, entry_price: 1340, mark_price: 1350, unrealized_pnl: 1000000, days_to_expiry: 10 }]));
-  assert.match(out, /data-pos-close="7" aria-label="Đóng vị thế VN30F2611 Mua \(Long\)"/);
+  assert.match(out, /data-pos-close="7" aria-label="Đóng Position VN30F2611 Long"/);
 });
 
 const CFG = { series: 'F1M', qty: 1, mode: 'follow', stop_points: 15, target_points: 30, stop_atr: null, target_atr: null, crowd_atr: 0.8, alert_margin_pct: null, avoid_round: true };
@@ -48,5 +48,5 @@ test('sim config: range errors', () => {
 });
 
 test('sim rules text: ATR wins over points, off when neither', () => {
-  assert.equal(rulesText({ stop_points: 15, stop_atr: 1.5, target_points: null }), 'Cắt lỗ 1,5×ATR · Chốt lời tắt');
+  assert.equal(rulesText({ stop_points: 15, stop_atr: 1.5, target_points: null }), 'Stop-loss 1,5×ATR · Take-profit tắt');
 });

@@ -19,7 +19,7 @@ export function buildDecision({ ticker, planId, type, rationale, price, quantity
   const px = num(price);
   if (px !== null && !(px > 0)) errors.price = 'Giá phải là số dương, ví dụ 124600.';
   const qty = num(quantity);
-  if (qty !== null && !(Number.isInteger(qty) && qty > 0)) errors.quantity = 'Khối lượng phải là số nguyên dương.';
+  if (qty !== null && !(Number.isInteger(qty) && qty > 0)) errors.quantity = 'Qty phải là số nguyên dương.';
   if (Object.keys(errors).length) return { errors };
   const body = { ticker, decision_type: type, rationale: why };
   if (planId) body.thesis_id = planId;
@@ -44,9 +44,9 @@ export function openDecisionDialog({ ticker, planId = null, price = null, onSave
       ${field('rationale', 'Lý do', html`<textarea id="dec-rationale" name="rationale" rows="4" maxlength="2000" required
         aria-describedby="dec-rationale-hint dec-rationale-err"></textarea>`, 'Điều bạn thấy lúc này, để sau đối chiếu với kết quả.')}
       <div class="field-row">
-        ${field('price', 'Giá thực hiện', html`<input id="dec-price" name="price" inputmode="decimal" autocomplete="off"
+        ${field('price', 'Fill price', html`<input id="dec-price" name="price" inputmode="decimal" autocomplete="off"
           placeholder="${price ? String(Math.round(price)) : ''}" aria-describedby="dec-price-hint dec-price-err">`, 'Bỏ trống → dùng giá hiện tại.')}
-        ${field('quantity', 'Khối lượng (cp)', html`<input id="dec-quantity" name="quantity" inputmode="numeric" autocomplete="off"
+        ${field('quantity', 'Qty (cp)', html`<input id="dec-quantity" name="quantity" inputmode="numeric" autocomplete="off"
           aria-describedby="dec-quantity-err">`)}
       </div>
       <div class="form-actions"><button class="btn btn--primary" type="submit">Lưu quyết định</button></div>
@@ -68,7 +68,7 @@ export function openDecisionDialog({ ticker, planId = null, price = null, onSave
     try {
       await post('/api/v1/decisions', body);
       d.close();
-      toast(`Đã ghi quyết định ${DECISION_LABELS[body.decision_type].toLowerCase()} ${ticker}.`);
+      toast(`Đã ghi quyết định ${DECISION_LABELS[body.decision_type]} ${ticker}.`);
       onSaved();
     } catch (err) {
       showErrors({ rationale: err?.message || 'Không lưu được, thử lại sau.' });

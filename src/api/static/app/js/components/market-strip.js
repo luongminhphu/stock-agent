@@ -18,7 +18,7 @@ export function inSession(now = new Date()) {
 const tone = (change) => (change > 0 ? 'up' : change < 0 ? 'down' : 'ref');
 
 export function stripView({ items = [], as_of_time: asOf = null } = {}) {
-  if (!items.length) return html`<span class="muted">Chưa có số liệu thị trường.</span>`;
+  if (!items.length) return html`<span class="muted">Chưa có số liệu Market.</span>`;
   return html`${items.map((i) => html`<span class="strip-item"><b>${i.label}</b>
       <span>${fmtNumber(i.price, i.symbol === 'VN30F1M' ? 1 : 2)}</span>
       <span class="chg ${tone(i.change)}">${fmtPct(i.change_ratio, { digits: 2 })}</span></span>`)}
@@ -39,7 +39,7 @@ export function mountMarketStrip(el) {
     } catch (e) {
       if (e?.name === 'AbortError') return;
       // Keep the last good numbers; the time stamp tells the user how old they are.
-      if (!el.childElementCount) render(el, html`<span class="muted">Chưa tải được số liệu thị trường.</span>`);
+      if (!el.childElementCount) render(el, html`<span class="muted">Chưa tải được số liệu Market.</span>`);
     }
   }
 

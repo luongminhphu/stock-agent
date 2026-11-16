@@ -13,11 +13,11 @@ export const PHASES = [
 
 const URGENCY = { critical: ['chip--bad', 'Làm ngay'], high: ['chip--warn', 'Trong ngày'], medium: ['chip--none', 'Theo dõi'] };
 const KIND = {
-  triggered_alert: 'Cảnh báo đã kích hoạt',
+  triggered_alert: 'Alert đã kích hoạt',
   overdue_review: 'Quá hạn xem lại',
-  upcoming_catalyst: 'Sự kiện sắp tới',
-  stop_loss_proximity: 'Gần mức chấp nhận sai',
-  stop_loss_breach: 'Đã thủng mức chấp nhận sai',
+  upcoming_catalyst: 'Catalyst sắp tới',
+  stop_loss_proximity: 'Gần Stop-loss',
+  stop_loss_breach: 'Đã thủng Stop-loss',
 };
 
 export function phaseNav(current) {
@@ -55,7 +55,7 @@ export function briefView(brief, phase, { sent = null } = {}) {
     <div class="in">
       ${brief.summary ? html`<p class="story">${brief.summary}</p>` : ''}
       ${list('Mã đáng chú ý', brief.key_movers)}
-      ${list('Cảnh báo trong danh sách theo dõi', brief.watchlist_alerts)}
+      ${list('Alert trong Watchlist', brief.watchlist_alerts)}
       ${list('Việc nên làm', brief.action_items)}
       <p class="ai-note"><a href="#/danh-muc">xem số liệu</a></p>
       ${feedbackView(brief.id, sent)}
@@ -74,13 +74,13 @@ export function plansView(plans, { all = false } = {}) {
   const watch = plans.filter((p) => p.light === 'do' || p.light === 'vang' || p.light == null);
   const rows = all ? plans : watch;
   const ok = plans.length - watch.length;
-  return html`<div class="card"><header><h2 id="h-plans">${all ? 'Đèn kế hoạch' : 'Kế hoạch cần xem'}</h2>
-      <span class="meta">${plans.length} kế hoạch đang mở</span></header><div class="in">
+  return html`<div class="card"><header><h2 id="h-plans">${all ? 'Plan status' : 'Plan cần xem'}</h2>
+      <span class="meta">${plans.length} Plan đang mở</span></header><div class="in">
     ${rows.length ? html`<ul class="todo">${rows.map((p) => html`<li>
         <div><a class="tk" href="#/ma/${p.ticker}">${p.ticker}</a> ${planChip(p.light ?? 'unchecked')}</div>
         ${p.summary ? html`<p>${p.summary}</p>` : ''}</li>`)}</ul>`
-      : html`<p class="muted">${plans.length ? 'Mọi kế hoạch đang đúng hướng.' : 'Chưa có kế hoạch nào đang mở.'}</p>`}
-    ${!all && ok ? html`<p class="footnote">${ok} kế hoạch khác đang đúng kế hoạch.</p>` : ''}</div></div>`;
+      : html`<p class="muted">${plans.length ? 'Mọi Plan đang đúng hướng.' : 'Chưa có Plan nào đang mở.'}</p>`}
+    ${!all && ok ? html`<p class="footnote">${ok} Plan khác đang đúng Plan.</p>` : ''}</div></div>`;
 }
 
 export function decisionsView(decisions) {
@@ -92,7 +92,7 @@ export function decisionsView(decisions) {
       : html`<p class="muted">Hôm nay chưa ghi quyết định nào. Ghi từ trang chi tiết của mỗi mã.</p>`}</div></div>`;
 }
 
-const PARTIAL = { brief: 'Chưa tải được brief.', attention: 'Chưa tải được việc cần làm.', plans: 'Chưa tải được kế hoạch.', decisions: 'Chưa tải được quyết định hôm nay.' };
+const PARTIAL = { brief: 'Chưa tải được brief.', attention: 'Chưa tải được việc cần làm.', plans: 'Chưa tải được Plan.', decisions: 'Chưa tải được quyết định hôm nay.' };
 
 export function todayView({ data, meta }, { sent = {} } = {}) {
   const p = data.phase;

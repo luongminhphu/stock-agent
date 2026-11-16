@@ -5,40 +5,40 @@ import { planChip } from '../../components/evidence.js';
 import { DECISION_LABELS } from '../ticker/view.js';
 
 export const SECTIONS = [
-  { key: 'ke-hoach', path: '/ke-hoach', label: 'Kế hoạch' },
+  { key: 'ke-hoach', path: '/ke-hoach', label: 'Plan' },
   { key: 'nhat-ky', path: '/ke-hoach/nhat-ky', label: 'Nhật ký' },
-  { key: 'kiem-chung', path: '/ke-hoach/kiem-chung', label: 'Kiểm chứng' },
+  { key: 'kiem-chung', path: '/ke-hoach/kiem-chung', label: 'Accuracy' },
 ];
 const VERDICT = { CORRECT: ['chip--ok', 'Đúng'], INCORRECT: ['chip--bad', 'Sai'], MIXED: ['chip--warn', 'Một phần'] };
 const MIN_EVALUATED = 5;
 
 export function subNav(current) {
-  return html`<nav class="subnav" aria-label="Mục trong Kế hoạch">${SECTIONS.map((s) => html`<a href="#${s.path}"${
+  return html`<nav class="subnav" aria-label="Mục trong Plan">${SECTIONS.map((s) => html`<a href="#${s.path}"${
     s.key === current ? html` aria-current="page"` : ''}>${s.label}</a>`)}</nav>`;
 }
 
 export function plansList(plans) {
   if (!plans.length) {
-    return html`<div class="state"><strong>Chưa có kế hoạch nào đang mở.</strong>
-      <button class="btn btn--primary" type="button" data-plan-new>Lập kế hoạch</button>
-      <button class="btn" type="button" data-plan-closed>Kế hoạch đã đóng</button></div>`;
+    return html`<div class="state"><strong>Chưa có Plan nào đang mở.</strong>
+      <button class="btn btn--primary" type="button" data-plan-new>Lập Plan</button>
+      <button class="btn" type="button" data-plan-closed>Plan đã đóng</button></div>`;
   }
-  return html`<p class="plan-toolbar"><button class="btn btn--primary" type="button" data-plan-new>Lập kế hoạch mới</button>
-    <button class="btn" type="button" data-plan-check>Kiểm tra đèn ngay</button>
-    <button class="btn" type="button" data-plan-closed>Kế hoạch đã đóng</button></p>
+  return html`<p class="plan-toolbar"><button class="btn btn--primary" type="button" data-plan-new>Lập Plan mới</button>
+    <button class="btn" type="button" data-plan-check>Kiểm tra Plan status ngay</button>
+    <button class="btn" type="button" data-plan-closed>Plan đã đóng</button></p>
   <ul class="plan-list">${plans.map((p) => html`<li class="card"><div class="in">
     <div class="plan-head"><a class="tk" href="#/ma/${p.ticker}">${p.ticker}</a>${planChip(p.light ?? 'unchecked')}
       ${p.review_by ? html`<span class="meta">xem lại trước ${fmtDate(p.review_by)}</span>` : ''}</div>
     ${p.summary ? html`<p>${p.summary}</p>` : ''}
     ${p.reasons.length ? html`<ul class="notes">${p.reasons.map((r) => html`<li>${r}</li>`)}</ul>` : ''}
     <dl class="kv">
-      ${p.entry_price ? html`<dt>Giá vào</dt><dd>${fmtPrice(p.entry_price)}</dd>` : ''}
-      ${p.stop_price ? html`<dt>Mức chấp nhận sai</dt><dd>${fmtPrice(p.stop_price)}</dd>` : ''}
-      ${p.target_price ? html`<dt>Mục tiêu</dt><dd>${fmtPrice(p.target_price)}</dd>` : ''}
+      ${p.entry_price ? html`<dt>Entry</dt><dd>${fmtPrice(p.entry_price)}</dd>` : ''}
+      ${p.stop_price ? html`<dt>Stop-loss</dt><dd>${fmtPrice(p.stop_price)}</dd>` : ''}
+      ${p.target_price ? html`<dt>Target</dt><dd>${fmtPrice(p.target_price)}</dd>` : ''}
     </dl>
-    <div class="plan-actions"><button class="btn" type="button" data-plan-detail="${p.id}" aria-label="Chi tiết kế hoạch ${p.ticker}">Chi tiết</button>
-      <button class="btn" type="button" data-plan-edit="${p.id}" aria-label="Sửa kế hoạch ${p.ticker}">Sửa</button>
-      <button class="btn" type="button" data-plan-close="${p.id}" aria-label="Đóng kế hoạch ${p.ticker}">Đóng</button></div></div></li>`)}</ul>`;
+    <div class="plan-actions"><button class="btn" type="button" data-plan-detail="${p.id}" aria-label="Chi tiết Plan ${p.ticker}">Chi tiết</button>
+      <button class="btn" type="button" data-plan-edit="${p.id}" aria-label="Sửa Plan ${p.ticker}">Sửa</button>
+      <button class="btn" type="button" data-plan-close="${p.id}" aria-label="Đóng Plan ${p.ticker}">Đóng</button></div></div></li>`)}</ul>`;
 }
 
 export function journalList(journal) {
@@ -68,12 +68,12 @@ export function verifyView(tally, accuracy) {
     <div class="span-5"><div class="card"><header><h2 id="h-acc">Đối chiếu với lời khuyên AI</h2>
       ${accuracy?.days ? html`<span class="meta">${accuracy.days} ngày gần nhất</span>` : ''}</header><div class="in">
       ${accuracy ? html`<p><b>${accuracy.headline}</b></p><p class="muted">${accuracy.detail}</p>
-        ${accuracy.pretrade_evaluated != null ? html`<p class="footnote">${accuracy.pretrade_evaluated} lời khuyên trước lệnh đã có kết quả · làm theo ${accuracy.pretrade_followed ?? 0} · bỏ qua ${accuracy.pretrade_ignored ?? 0}.</p>` : ''}`
+        ${accuracy.pretrade_evaluated != null ? html`<p class="footnote">${accuracy.pretrade_evaluated} lời khuyên Pre-trade check đã có kết quả · làm theo ${accuracy.pretrade_followed ?? 0} · bỏ qua ${accuracy.pretrade_ignored ?? 0}.</p>` : ''}`
         : html`<p class="muted">Chưa tải được sổ đối chiếu.</p>`}
     </div></div></div></div>`;
 }
 
-const PARTIAL = { plans: 'Chưa tải được kế hoạch.', journal: 'Chưa tải được nhật ký.', accuracy: 'Chưa tải được sổ đối chiếu.' };
+const PARTIAL = { plans: 'Chưa tải được Plan.', journal: 'Chưa tải được nhật ký.', accuracy: 'Chưa tải được sổ đối chiếu.' };
 
 export function plansView({ data, meta }, section) {
   const notices = (meta.partial ?? []).map((k) => html`<p class="notice" role="status">${PARTIAL[k] ?? 'Một phần số liệu chưa tải được.'}</p>`);

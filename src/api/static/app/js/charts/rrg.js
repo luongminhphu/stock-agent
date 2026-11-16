@@ -4,8 +4,8 @@
 import { FONT, autoRender, linear, svgEl, token } from './core.js';
 
 const CORNERS = [
-  ['Cải thiện', 'start', 'top-left'], ['Dẫn đầu', 'end', 'top-right'],
-  ['Tụt hậu', 'start', 'bottom-left'], ['Suy yếu', 'end', 'bottom-right'],
+  ['Improving', 'start', 'top-left'], ['Leading', 'end', 'top-right'],
+  ['Lagging', 'start', 'bottom-left'], ['Weakening', 'end', 'bottom-right'],
 ];
 
 export function rrgChart(host, { points, label = 'Biểu đồ xoay vòng so với VN-Index', height = 320 }) {

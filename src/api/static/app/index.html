@@ -7,7 +7,7 @@
 <script>try{document.querySelector('meta[name="color-scheme"]').content=localStorage.getItem("color-scheme")||"light dark"}catch(e){}</script>
 <title>stock-agent</title>
 <link rel="preload" href="/app/fonts/be-vietnam-pro-vietnamese-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/app/app.bundle.css?v=15">
+<link rel="stylesheet" href="/app/app.bundle.css?v=16">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" hidden>
@@ -27,31 +27,31 @@
   <div class="top-in">
     <a class="brand" href="#/hom-nay">stock-agent</a>
     <nav class="tabs" aria-label="Điều hướng chính" data-nav>
-      <a href="#/hom-nay">Hôm nay</a><a href="#/danh-muc">Danh mục</a><a href="#/ke-hoach">Kế hoạch</a><a href="#/thi-truong">Thị trường</a><a href="#/phai-sinh">Phái sinh</a>
+      <a href="#/hom-nay">Hôm nay</a><a href="#/danh-muc">Portfolio</a><a href="#/ke-hoach">Plan</a><a href="#/thi-truong">Market</a><a href="#/phai-sinh">Derivatives</a>
     </nav>
     <div class="search" role="search">
       <svg class="icon" aria-hidden="true"><use href="#i-magnifying-glass"></use></svg>
-      <label for="search" class="sr-only">Tìm mã cổ phiếu</label>
-      <input id="search" type="search" placeholder="Tìm mã…" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go"
+      <label for="search" class="sr-only">Tìm Ticker</label>
+      <input id="search" type="search" placeholder="Tìm Ticker…" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go"
         role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="search-list" aria-keyshortcuts="/ Control+K Meta+K">
       <kbd aria-hidden="true">/</kbd>
-      <ul id="search-list" class="search-list" role="listbox" aria-label="Mã gợi ý" hidden></ul>
+      <ul id="search-list" class="search-list" role="listbox" aria-label="Ticker gợi ý" hidden></ul>
     </div>
     <div class="scheme" role="group" aria-label="Giao diện">
       <button type="button" data-scheme="light dark">Tự động</button><button type="button" data-scheme="light">Sáng</button><button type="button" data-scheme="dark">Tối</button>
     </div>
     <button class="scheme-toggle" type="button" data-scheme-toggle><svg class="icon" aria-hidden="true"><use href="#i-circle-half"></use></svg><span class="sr-only" data-scheme-label>Đổi giao diện</span></button>
   </div>
-  <div class="strip num" aria-label="Chỉ số thị trường" id="strip"></div>
+  <div class="strip num" aria-label="Index Market" id="strip"></div>
 </header>
 <main id="screen" tabindex="-1"></main>
 <nav class="bottom" aria-label="Điều hướng chính" data-nav>
   <a href="#/hom-nay"><svg class="icon icon--nav" aria-hidden="true"><use href="#i-sun-horizon"></use></svg><span>Hôm nay</span></a>
-  <a href="#/danh-muc"><svg class="icon icon--nav" aria-hidden="true"><use href="#i-briefcase"></use></svg><span>Danh mục</span></a>
-  <a href="#/ke-hoach"><svg class="icon icon--nav" aria-hidden="true"><use href="#i-clipboard-text"></use></svg><span>Kế hoạch</span></a>
-  <a href="#/thi-truong"><svg class="icon icon--nav" aria-hidden="true"><use href="#i-chart-line"></use></svg><span>Thị trường</span></a>
-  <a href="#/phai-sinh"><svg class="icon icon--nav" aria-hidden="true"><use href="#i-arrows-left-right"></use></svg><span>Phái sinh</span></a>
+  <a href="#/danh-muc"><svg class="icon icon--nav" aria-hidden="true"><use href="#i-briefcase"></use></svg><span>Portfolio</span></a>
+  <a href="#/ke-hoach"><svg class="icon icon--nav" aria-hidden="true"><use href="#i-clipboard-text"></use></svg><span>Plan</span></a>
+  <a href="#/thi-truong"><svg class="icon icon--nav" aria-hidden="true"><use href="#i-chart-line"></use></svg><span>Market</span></a>
+  <a href="#/phai-sinh"><svg class="icon icon--nav" aria-hidden="true"><use href="#i-arrows-left-right"></use></svg><span>Derivatives</span></a>
 </nav>
-<script type="module" src="/app/js/main.js?v=15"></script>
+<script type="module" src="/app/js/main.js?v=16"></script>
 </body>
 </html>

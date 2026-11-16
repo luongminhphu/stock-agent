@@ -16,7 +16,7 @@ test('buildPlan: body with levels, chosen beliefs, free belief, event', () => {
 test('buildPlan: stop below entry, target above entry, valid ticker, event text', () => {
   const e = buildPlan({ ticker: 'FPT CORP', entry: '100', stop: '120', target: '90', event_date: '2026-11-18', checks: [] }).errors;
   assert.deepEqual(Object.keys(e).sort(), ['event', 'stop', 'target', 'ticker']);
-  assert.match(e.stop, /thấp hơn giá vào/);
+  assert.match(e.stop, /thấp hơn Entry/);
   assert.ok(buildPlan({ ticker: 'FPT', entry: '-5', checks: [] }).errors.entry);
 });
 
@@ -32,7 +32,7 @@ test('suggestion view: prefilled levels, notes, belief status chips', () => {
   const out = String(suggestionView({ ticker: 'FPT', entry_price: 124600, stop_price: 107300, stop_note: 'sâu hơn mức sụt <thường gặp> 20%',
     target_price: 136100, target_note: 'trung vị tiền lệ', review_by: '2027-05-16', episodes: 14,
     templates: [{ key: 'trend_up', label: 'Xu hướng còn đi lên', explain: 'Giá trên MA50', now: 'sai' }, { key: 'x', label: 'Khác', explain: '', now: 'tu_kiem' }] }));
-  assert.match(out, /Gợi ý từ 14 đợt tiền lệ của FPT/);
+  assert.match(out, /Gợi ý từ 14 đợt Base rate của FPT/);
   assert.match(out, /name="entry"[^>]*value="124600"/);
   assert.match(out, /sâu hơn mức sụt &lt;thường gặp&gt; 20%/);
   assert.match(out, /Xu hướng còn đi lên[\s\S]*chip--bad">đang sai/);

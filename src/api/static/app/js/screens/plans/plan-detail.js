@@ -20,7 +20,7 @@ export const BELIEF_STATUS = {
 export const EVENT_STATUS = {
   pending: ['chip--none', 'Đang chờ'], triggered: ['chip--ok', 'Đã xảy ra'], expired: ['chip--warn', 'Quá hạn'], cancelled: ['chip--bad', 'Đã huỷ'],
 };
-const VERDICT = { BULLISH: 'Nghiêng tích cực', BEARISH: 'Nghiêng tiêu cực', NEUTRAL: 'Trung tính', WATCHLIST: 'Chỉ theo dõi' };
+const VERDICT = { BULLISH: 'Positive', BEARISH: 'Negative', NEUTRAL: 'Neutral', WATCHLIST: 'Chỉ theo dõi' };
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const chip = (map, k) => html`<span class="chip ${(map[k] ?? map.pending)[0]}">${(map[k] ?? map.pending)[1]}</span>`;
 
@@ -76,19 +76,19 @@ export function beliefsView(items) {
 }
 
 export function eventsView(items) {
-  return html`<section class="detail-sec" aria-labelledby="pd-events"><header><h3 id="pd-events">Sự kiện đang chờ</h3>
-      <button class="btn" type="button" data-add="event">Thêm sự kiện</button></header>
+  return html`<section class="detail-sec" aria-labelledby="pd-events"><header><h3 id="pd-events">Catalyst đang chờ</h3>
+      <button class="btn" type="button" data-add="event">Thêm Catalyst</button></header>
     ${items.length ? html`<ul class="todo">${items.map((c) => html`<li><div>${chip(EVENT_STATUS, c.status)}<span>${c.description}</span>
           ${c.expected_date ? html`<span class="muted">dự kiến ${fmtDate(c.expected_date)}</span>` : ''}</div>
         ${c.note ? html`<p class="muted">${c.note}</p>` : ''}
         <div class="row-actions"><button class="btn btn--quiet" type="button" data-edit-event="${c.id}">Sửa</button>
-          <button class="btn btn--quiet" type="button" data-del-event="${c.id}" aria-label="Xoá sự kiện: ${c.description}">Xoá</button></div></li>`)}</ul>`
-      : html`<p class="muted">Chưa có sự kiện nào.</p>`}</section>`;
+          <button class="btn btn--quiet" type="button" data-del-event="${c.id}" aria-label="Xoá Catalyst: ${c.description}">Xoá</button></div></li>`)}</ul>`
+      : html`<p class="muted">Chưa có Catalyst nào.</p>`}</section>`;
 }
 
 export function explainView(d) {
   const list = (title, xs) => (xs?.length ? html`<h4>${title}</h4><ul class="notes">${xs.map((x) => html`<li>${x}</li>`)}</ul>` : '');
-  return html`<div class="advice"><p class="ai-note">AI đọc các số liệu đã tính của kế hoạch</p>
+  return html`<div class="advice"><p class="ai-note">AI đọc các số liệu đã tính của Plan</p>
     ${d.tom_tat ? html`<p>${d.tom_tat}</p>` : ''}${list('Vì sao', d.vi_sao)}${list('Điều nên xem', d.dieu_can_xem)}
     <p class="footnote">${d.luu_y || 'AI chỉ diễn giải số liệu đã tính, không phải lời khuyên mua bán.'}</p></div>`;
 }
@@ -99,8 +99,8 @@ export function reviewView(r, recs = []) {
   return html`<div class="advice"><p class="ai-note">${VERDICT[r.verdict] ?? r.verdict} · lúc ${fmtDate(r.reviewed_at)}${
       r.reviewed_price ? ` · giá ${fmtPrice(r.reviewed_price)}` : ''}</p>
     <p>${r.reasoning}</p>
-    ${list('Tín hiệu rủi ro', r.risk_signals)}${list('Cần theo dõi tiếp', r.next_watch_items)}
-    ${r.confidence != null ? html`<p class="footnote">Độ chắc do AI tự chấm: ${fmtPct(r.confidence, { sign: false, digits: 0 })} — không phải xác suất từ tiền lệ.</p>` : ''}
+    ${list('Signal rủi ro', r.risk_signals)}${list('Cần theo dõi tiếp', r.next_watch_items)}
+    ${r.confidence != null ? html`<p class="footnote">Độ chắc do AI tự chấm: ${fmtPct(r.confidence, { sign: false, digits: 0 })} — không phải Probability từ Base rate.</p>` : ''}
     ${recs.length ? html`<h4>AI đề xuất đổi trạng thái</h4><ul class="todo">${recs.map((x) => html`<li>
       <div><span>${x.target_description}</span> → ${chip(x.target_type === 'catalyst' ? EVENT_STATUS : BELIEF_STATUS, x.recommended_status)}</div>
       <p class="muted">${x.reason}</p>
@@ -111,23 +111,23 @@ export function reviewView(r, recs = []) {
 export function detailView(t, { review = null, recs = [] } = {}) {
   return html`<div class="detail">
     <dl class="kv">
-      ${t.entry_price ? html`<dt>Giá vào</dt><dd>${fmtPrice(t.entry_price)}</dd>` : ''}
-      ${t.stop_loss ? html`<dt>Mức chấp nhận sai</dt><dd>${fmtPrice(t.stop_loss)}</dd>` : ''}
-      ${t.target_price ? html`<dt>Mục tiêu</dt><dd>${fmtPrice(t.target_price)}</dd>` : ''}
+      ${t.entry_price ? html`<dt>Entry</dt><dd>${fmtPrice(t.entry_price)}</dd>` : ''}
+      ${t.stop_loss ? html`<dt>Stop-loss</dt><dd>${fmtPrice(t.stop_loss)}</dd>` : ''}
+      ${t.target_price ? html`<dt>Target</dt><dd>${fmtPrice(t.target_price)}</dd>` : ''}
       <dt>Lập ngày</dt><dd>${fmtDate(t.created_at)}</dd>
     </dl>
     ${beliefsView(t.assumptions ?? [])}
     ${eventsView(t.catalysts ?? [])}
     <section class="detail-sec" aria-labelledby="pd-ai"><header><h3 id="pd-ai">AI diễn giải</h3></header>
-      <p class="muted">Chỉ chạy khi bấm; mỗi lần tốn một lượt gọi AI. AI không đổi số liệu hay kế hoạch.</p>
-      <div class="row-actions"><button class="btn" type="button" data-ai="explain">Giải thích kế hoạch (AI)</button>
-        <button class="btn" type="button" data-ai="review">AI xem lại kế hoạch</button></div>
+      <p class="muted">Chỉ chạy khi bấm; mỗi lần tốn một lượt gọi AI. AI không đổi số liệu hay Plan.</p>
+      <div class="row-actions"><button class="btn" type="button" data-ai="explain">Giải thích Plan (AI)</button>
+        <button class="btn" type="button" data-ai="review">AI xem lại Plan</button></div>
       <div data-ai-out aria-live="polite"></div>
       <h4>Lần AI xem lại gần nhất</h4><div data-review>${reviewView(review, recs)}</div></section>
-    <section class="detail-sec" aria-labelledby="pd-status"><header><h3 id="pd-status">Kết thúc kế hoạch</h3></header>
-      <div class="row-actions"><button class="btn" type="button" data-status="invalidate">Đánh dấu kế hoạch đã sai</button>
-        <button class="btn btn--danger" type="button" data-status="delete">Xoá kế hoạch</button></div>
-      <p class="footnote">“Đóng kế hoạch” nằm ở thẻ kế hoạch. Xoá sẽ xoá luôn điều tôi tin, sự kiện và các lần AI xem lại.</p></section>
+    <section class="detail-sec" aria-labelledby="pd-status"><header><h3 id="pd-status">Kết thúc Plan</h3></header>
+      <div class="row-actions"><button class="btn" type="button" data-status="invalidate">Đánh dấu Plan đã sai</button>
+        <button class="btn btn--danger" type="button" data-status="delete">Xoá Plan</button></div>
+      <p class="footnote">“Đóng Plan” nằm ở thẻ Plan. Xoá sẽ xoá luôn điều tôi tin, Catalyst và các lần AI xem lại.</p></section>
   </div>`;
 }
 
@@ -137,10 +137,10 @@ function itemDialog({ kind, thesisId, current = null, onSaved }) {
   const isBelief = kind === 'belief';
   const P = isBelief ? 'pdb' : 'pde';
   const map = isBelief ? BELIEF_STATUS : EVENT_STATUS;
-  const what = isBelief ? 'điều tôi tin' : 'sự kiện';
+  const what = isBelief ? 'điều tôi tin' : 'Catalyst';
   const d = formDialog(P, `${current ? 'Sửa' : 'Thêm'} ${what}`, html`<form class="in form" novalidate>
     <div class="error-summary" role="alert" tabindex="-1" hidden></div>
-    ${field(P, 'description', isBelief ? 'Điều tôi tin' : 'Sự kiện', html`<textarea id="${P}-description" name="description" rows="2" maxlength="1000" required
+    ${field(P, 'description', isBelief ? 'Điều tôi tin' : 'Catalyst', html`<textarea id="${P}-description" name="description" rows="2" maxlength="1000" required
       aria-describedby="${P}-description-err">${current?.description ?? ''}</textarea>`)}
     <div class="field-row">
       ${field(P, 'status', 'Trạng thái', html`<select id="${P}-status" name="status" aria-describedby="${P}-status-err">${Object.entries(map).map(([k, [, label]]) => html`<option value="${k}"${
@@ -182,7 +182,7 @@ function itemDialog({ kind, thesisId, current = null, onSaved }) {
 export function openPlanDetail({ plan, onChanged = () => {} }) {
   let changed = false;
   let thesis = null;
-  const drawer = openDialog({ title: `Chi tiết kế hoạch · ${plan.ticker}`, body: html`<div data-detail><div class="skeleton" role="status"><span class="sr-only">Đang tải…</span><i></i><i></i><i></i></div></div>`, drawer: true });
+  const drawer = openDialog({ title: `Chi tiết Plan · ${plan.ticker}`, body: html`<div data-detail><div class="skeleton" role="status"><span class="sr-only">Đang tải…</span><i></i><i></i><i></i></div></div>`, drawer: true });
   drawer.setAttribute('closedby', 'closerequest');
   const box = drawer.querySelector('[data-detail]');
   drawer.addEventListener('close', () => { if (changed) onChanged(); });
@@ -198,7 +198,7 @@ export function openPlanDetail({ plan, onChanged = () => {} }) {
       render(box, detailView(t, { review, recs }));
       if (focusSel) (box.querySelector(focusSel) ?? drawer.querySelector('[data-close]'))?.focus();
     } catch (err) {
-      render(box, html`<div class="state state--error" role="alert"><strong>Không tải được chi tiết kế hoạch.</strong><span>${err?.message ?? ''}</span>
+      render(box, html`<div class="state state--error" role="alert"><strong>Không tải được chi tiết Plan.</strong><span>${err?.message ?? ''}</span>
         <button class="btn" type="button" data-retry>Thử lại</button></div>`);
     }
   }
@@ -215,9 +215,9 @@ export function openPlanDetail({ plan, onChanged = () => {} }) {
     const delB = b.dataset.delBelief, delE = b.dataset.delEvent;
     if (delB || delE) {
       const item = delB ? find('assumptions', delB) : find('catalysts', delE);
-      const what = delB ? 'điều tôi tin' : 'sự kiện';
+      const what = delB ? 'điều tôi tin' : 'Catalyst';
       confirmDialog({
-        prefix: 'pdx', title: `Xoá ${what}?`, body: html`<p>“${item?.description ?? ''}” sẽ bị xoá khỏi kế hoạch ${plan.ticker}.</p>`,
+        prefix: 'pdx', title: `Xoá ${what}?`, body: html`<p>“${item?.description ?? ''}” sẽ bị xoá khỏi Plan ${plan.ticker}.</p>`,
         confirmLabel: `Xoá ${what}`, pendingLabel: 'Đang xoá…',
         onConfirm: async () => {
           await request(`/api/v1/thesis/${plan.id}/${delB ? 'assumptions' : 'catalysts'}/${delB || delE}`, { method: 'DELETE' });
@@ -236,7 +236,7 @@ export function openPlanDetail({ plan, onChanged = () => {} }) {
         } else {
           await post(`/api/v1/thesis/${plan.id}/review`);
           changed = true;
-          toast('AI đã xem lại kế hoạch.');
+          toast('AI đã xem lại Plan.');
           restore();
           await load('[data-ai="review"]');
           return;
@@ -260,13 +260,13 @@ export function openPlanDetail({ plan, onChanged = () => {} }) {
     }
     if (b.dataset.status === 'invalidate') {
       confirmDialog({
-        prefix: 'pdi', title: `Đánh dấu kế hoạch ${plan.ticker} đã sai?`,
-        body: html`<p>Kế hoạch chuyển sang “đã sai” và ngừng kiểm tra hằng ngày. Nhật ký và bài học vẫn được giữ; có thể mở lại sau.</p>`,
+        prefix: 'pdi', title: `Đánh dấu Plan ${plan.ticker} đã sai?`,
+        body: html`<p>Plan chuyển sang “đã sai” và ngừng kiểm tra hằng ngày. Nhật ký và bài học vẫn được giữ; có thể mở lại sau.</p>`,
         confirmLabel: 'Đánh dấu đã sai', pendingLabel: 'Đang lưu…',
         onConfirm: async () => {
           await post(`/api/v1/thesis/${plan.id}/invalidate`);
           changed = true;
-          toast(`Đã đánh dấu kế hoạch ${plan.ticker} là đã sai.`);
+          toast(`Đã đánh dấu Plan ${plan.ticker} là đã sai.`);
           drawer.close();
         },
       });
@@ -274,14 +274,14 @@ export function openPlanDetail({ plan, onChanged = () => {} }) {
     }
     if (b.dataset.status === 'delete') {
       confirmDialog({
-        prefix: 'pdd', title: `Xoá hẳn kế hoạch ${plan.ticker}?`,
-        body: html`<p>Kế hoạch, điều tôi tin, sự kiện và các lần AI xem lại sẽ bị xoá vĩnh viễn. Không hoàn tác được.</p>
-          <p class="muted">Nếu chỉ muốn ngừng theo dõi, dùng “Đóng kế hoạch”.</p>`,
+        prefix: 'pdd', title: `Xoá hẳn Plan ${plan.ticker}?`,
+        body: html`<p>Plan, điều tôi tin, Catalyst và các lần AI xem lại sẽ bị xoá vĩnh viễn. Không hoàn tác được.</p>
+          <p class="muted">Nếu chỉ muốn ngừng theo dõi, dùng “Đóng Plan”.</p>`,
         confirmLabel: 'Xoá vĩnh viễn', pendingLabel: 'Đang xoá…',
         onConfirm: async () => {
           await request(`/api/v1/thesis/${plan.id}`, { method: 'DELETE' });
           changed = true;
-          toast(`Đã xoá kế hoạch ${plan.ticker}.`);
+          toast(`Đã xoá Plan ${plan.ticker}.`);
           drawer.close();
         },
       });
@@ -296,13 +296,13 @@ export function openPlanDetail({ plan, onChanged = () => {} }) {
 const CLOSED_LABEL = { closed: 'Đã đóng', invalidated: 'Đã sai', paused: 'Tạm dừng' };
 
 export function closedListView(items) {
-  if (!items.length) return html`<p class="muted">Chưa có kế hoạch nào đã đóng.</p>`;
+  if (!items.length) return html`<p class="muted">Chưa có Plan nào đã đóng.</p>`;
   return html`<ul class="todo">${items.map((t) => html`<li><div><a class="tk" href="#/ma/${t.ticker}">${t.ticker}</a>
       <span class="chip chip--none">${CLOSED_LABEL[t.status] ?? t.status}</span>
       ${t.closed_at ? html`<span class="muted">${fmtDate(t.closed_at)}</span>` : ''}</div>
     ${t.title ? html`<p>${t.title}</p>` : ''}
-    <div class="row-actions"><button class="btn btn--quiet" type="button" data-reopen="${t.id}" aria-label="Mở lại kế hoạch ${t.ticker}">Mở lại</button>
-      <button class="btn btn--quiet" type="button" data-purge="${t.id}" aria-label="Xoá kế hoạch ${t.ticker}">Xoá</button></div></li>`)}</ul>`;
+    <div class="row-actions"><button class="btn btn--quiet" type="button" data-reopen="${t.id}" aria-label="Mở lại Plan ${t.ticker}">Mở lại</button>
+      <button class="btn btn--quiet" type="button" data-purge="${t.id}" aria-label="Xoá Plan ${t.ticker}">Xoá</button></div></li>`)}</ul>`;
 }
 
 export async function openClosedPlans(button, { onChanged = () => {} } = {}) {
@@ -312,11 +312,11 @@ export async function openClosedPlans(button, { onChanged = () => {} } = {}) {
     const lists = await Promise.all(['closed', 'invalidated', 'paused'].map((s) => get(`/api/v1/thesis?status=${s}`).then((r) => r.items ?? [])));
     items = lists.flat().sort((a, b) => String(b.closed_at ?? b.updated_at).localeCompare(String(a.closed_at ?? a.updated_at)));
   } catch (err) {
-    toast(err?.message || 'Không tải được kế hoạch đã đóng.', { error: true });
+    toast(err?.message || 'Không tải được Plan đã đóng.', { error: true });
     return;
   } finally { restore(); }
   let changed = false;
-  const drawer = openDialog({ title: 'Kế hoạch đã đóng', body: html`<div data-closed>${closedListView(items)}</div>`, drawer: true });
+  const drawer = openDialog({ title: 'Plan đã đóng', body: html`<div data-closed>${closedListView(items)}</div>`, drawer: true });
   const box = drawer.querySelector('[data-closed]');
   drawer.addEventListener('close', () => { if (changed) onChanged(); });
   const drop = (id) => { items = items.filter((t) => String(t.id) !== id); render(box, closedListView(items)); drawer.querySelector('[data-close]').focus(); };
@@ -327,24 +327,24 @@ export async function openClosedPlans(button, { onChanged = () => {} } = {}) {
     const t = items.find((x) => String(x.id) === id);
     if (b.dataset.reopen) {
       confirmDialog({
-        prefix: 'pdr', title: `Mở lại kế hoạch ${t.ticker}?`, danger: false,
-        body: html`<p>Kế hoạch quay lại trạng thái đang mở và được kiểm tra hằng ngày; lịch sử được giữ nguyên.</p>`,
+        prefix: 'pdr', title: `Mở lại Plan ${t.ticker}?`, danger: false,
+        body: html`<p>Plan quay lại trạng thái đang mở và được kiểm tra hằng ngày; lịch sử được giữ nguyên.</p>`,
         confirmLabel: 'Mở lại', pendingLabel: 'Đang mở…',
         onConfirm: async () => {
           await post(`/api/v1/thesis/${id}/reactivate`);
           changed = true;
-          toast(`Đã mở lại kế hoạch ${t.ticker}.`);
+          toast(`Đã mở lại Plan ${t.ticker}.`);
           drop(id);
         },
       });
     } else {
       confirmDialog({
-        prefix: 'pdp', title: `Xoá hẳn kế hoạch ${t.ticker}?`,
-        body: html`<p>Kế hoạch và mọi dữ liệu kèm theo sẽ bị xoá vĩnh viễn. Không hoàn tác được.</p>`,
+        prefix: 'pdp', title: `Xoá hẳn Plan ${t.ticker}?`,
+        body: html`<p>Plan và mọi dữ liệu kèm theo sẽ bị xoá vĩnh viễn. Không hoàn tác được.</p>`,
         confirmLabel: 'Xoá vĩnh viễn', pendingLabel: 'Đang xoá…',
         onConfirm: async () => {
           await request(`/api/v1/thesis/${id}`, { method: 'DELETE' });
-          toast(`Đã xoá kế hoạch ${t.ticker}.`);
+          toast(`Đã xoá Plan ${t.ticker}.`);
           drop(id);
         },
       });
@@ -354,11 +354,11 @@ export async function openClosedPlans(button, { onChanged = () => {} } = {}) {
 }
 
 /** "Kiểm tra ngay": POST /api/v1/plans/check (no AI) → toast with the lights that changed. */
-const LIGHT = { xanh: 'đúng kế hoạch', vang: 'cần xem lại', do: 'sai kế hoạch', xam: 'chưa đủ dữ liệu' };
+const LIGHT = { xanh: 'đúng Plan', vang: 'cần xem lại', do: 'sai Plan', xam: 'chưa đủ dữ liệu' };
 export function checkMessage(res) {
   const ch = res?.changed ?? [];
-  if (!ch.length) return 'Đã kiểm tra — không kế hoạch nào đổi đèn.';
-  return `Đèn đổi: ${ch.map((c) => `${c.ticker} → ${LIGHT[c.to] ?? c.to ?? 'chưa kiểm'}`).join(', ')}.`;
+  if (!ch.length) return 'Đã kiểm tra — không Plan nào đổi Plan status.';
+  return `Plan status đổi: ${ch.map((c) => `${c.ticker} → ${LIGHT[c.to] ?? c.to ?? 'chưa kiểm'}`).join(', ')}.`;
 }
 
 export async function runPlanCheck(button, { onDone = () => {} } = {}) {

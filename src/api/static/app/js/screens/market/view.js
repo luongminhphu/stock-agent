@@ -10,7 +10,7 @@ export const SECTORS = {
   Technology: 'Công nghệ', Energy: 'Năng lượng', Materials: 'Vật liệu', Healthcare: 'Y tế', Utilities: 'Tiện ích',
   Financials: 'Tài chính', Telecoms: 'Viễn thông', Other: 'Khác',
 };
-const BIAS = { BULLISH: 'Tích cực', BEARISH: 'Tiêu cực', NEUTRAL: 'Trung tính', MIXED: 'Phân hoá' };
+const BIAS = { BULLISH: 'Positive', BEARISH: 'Negative', NEUTRAL: 'Neutral', MIXED: 'Phân hoá' };
 
 // Literal class names (PurgeCSS finds them without a safelist).
 const HEAT = { up: ['heat-up-1', 'heat-up-2', 'heat-up-3'], down: ['heat-down-1', 'heat-down-2', 'heat-down-3'] };
@@ -26,53 +26,53 @@ export function heatClass(r) {
 const tone = (v) => (v > 0 ? 'up' : v < 0 ? 'down' : 'ref');
 
 export function indicesView(indices, mood) {
-  return html`<div class="card"><header><h2 id="h-idx">Chỉ số</h2>
+  return html`<div class="card"><header><h2 id="h-idx">Index</h2>
       ${indices[0]?.at ? html`<span class="meta">số liệu lúc ${fmtTime(indices[0].at)}</span>` : ''}</header><div class="in">
     ${indices.length ? html`<dl class="kv">${indices.map((i) => html`<dt>${i.label}</dt>
       <dd>${fmtNumber(i.price, i.symbol === 'VN30F1M' ? 1 : 2)} <span class="chg ${tone(i.change)}">${fmtPct(i.change_ratio, { digits: 2 })}</span></dd>`)}</dl>`
-      : html`<p class="muted">Chưa có số liệu chỉ số.</p>`}
+      : html`<p class="muted">Chưa có số liệu Index.</p>`}
     ${mood ? html`<p class="mood">Lần quét gần nhất: ${mood.bias ? html`<b>${BIAS[mood.bias] ?? mood.bias}</b>` : 'chưa rõ xu hướng'}${
-      mood.green_ratio != null ? html` · ${fmtPct(mood.green_ratio, { sign: false, digits: 0 })} mã theo dõi tăng giá` : ''}</p>` : ''}
+      mood.green_ratio != null ? html` · ${fmtPct(mood.green_ratio, { sign: false, digits: 0 })} mã trong Watchlist tăng giá` : ''}</p>` : ''}
   </div></div>`;
 }
 
 export function heatmapView(groups) {
   if (!groups.length) {
-    return html`<div class="card"><header><h2 id="h-heat">Bản đồ nhiệt hôm nay</h2></header><div class="in">
-      <p class="muted">Chưa có mã nào trong danh mục, theo dõi hay kế hoạch.</p></div></div>`;
+    return html`<div class="card"><header><h2 id="h-heat">Heatmap hôm nay</h2></header><div class="in">
+      <p class="muted">Chưa có mã nào trong Portfolio, Watchlist hay Plan.</p></div></div>`;
   }
   const rows = groups.flatMap((g) => g.cells.map((c) => ({ ...c, sector: SECTORS[g.sector] ?? g.sector })));
-  return html`<div class="card"><header><h2 id="h-heat">Bản đồ nhiệt hôm nay</h2>
-      <span class="meta">các mã bạn quan tâm, nhóm theo ngành</span></header><div class="in">
+  return html`<div class="card"><header><h2 id="h-heat">Heatmap hôm nay</h2>
+      <span class="meta">các mã bạn quan tâm, nhóm theo Sector</span></header><div class="in">
     ${groups.map((g) => html`<section class="heat-group" aria-label="${SECTORS[g.sector] ?? g.sector}">
       <h3>${SECTORS[g.sector] ?? g.sector} <span class="chg ${tone(g.avg_change)}">${fmtPct(g.avg_change, { digits: 2 })}</span></h3>
       <ul class="heat">${g.cells.map((c) => html`<li><a class="${heatClass(c.change_ratio)}" href="#/ma/${c.ticker}">
         <b>${c.ticker}</b><span class="chg ${c.ceiling ? 'ceil' : c.floor ? 'floor' : tone(c.change_ratio)}">${fmtPct(c.change_ratio, { digits: 2 })}${
-          c.ceiling ? ' trần' : c.floor ? ' sàn' : ''}</span></a></li>`)}</ul></section>`)}
+          c.ceiling ? ' Ceiling' : c.floor ? ' Floor' : ''}</span></a></li>`)}</ul></section>`)}
     <details class="chart-table"><summary>Xem dạng bảng</summary>
       ${numTable({ id: 'heat-tbl', caption: 'Biến động hôm nay theo mã', stack: false, rows,
-        columns: [{ key: 'ticker', label: 'Mã', rowHeader: true }, { key: 'sector', label: 'Ngành' },
+        columns: [{ key: 'ticker', label: 'Ticker', rowHeader: true }, { key: 'sector', label: 'Sector' },
           { key: 'ch', label: 'Hôm nay', align: 'r', cell: (r) => fmtPct(r.change_ratio, { digits: 2 }) }] })}
     </details>
   </div></div>`;
 }
 
 export function catalystsView(items) {
-  return html`<div class="card"><header><h2 id="h-cat">Sự kiện sắp tới</h2></header><div class="in">
+  return html`<div class="card"><header><h2 id="h-cat">Catalyst sắp tới</h2></header><div class="in">
     ${items.length ? html`<ol class="journal">${items.map((c) => html`<li>
         <div><a class="tk" href="#/ma/${c.ticker}">${c.ticker}</a>
           <span class="muted">${c.expected_date ? html`${fmtDate(c.expected_date)}${c.days_until != null ? ` · còn ${c.days_until} ngày` : ''}` : 'chưa có ngày'}</span></div>
         <p>${c.description}</p></li>`)}</ol>`
-      : html`<p class="muted">Không có sự kiện nào đang chờ trong các kế hoạch.</p>`}</div></div>`;
+      : html`<p class="muted">Không có Catalyst nào đang chờ trong các Plan.</p>`}</div></div>`;
 }
 
 export const QUADRANTS = {
-  leading: ['●', 'Dẫn đầu'], weakening: ['◆', 'Suy yếu'], lagging: ['■', 'Tụt hậu'], improving: ['▲', 'Cải thiện'],
+  leading: ['●', 'Leading'], weakening: ['◆', 'Weakening'], lagging: ['■', 'Lagging'], improving: ['▲', 'Improving'],
 };
 
 export function rrgCard() {
   return html`<div class="card"><header><h2 id="h-rrg">Xoay vòng so với VN-Index (RRG)</h2></header><div class="in" data-rrg>
-    <p class="muted">Sức mạnh tương đối 26 tuần của các mã có kế hoạch. Tính khá nặng nên chỉ tải khi cần.</p>
+    <p class="muted">Relative strength 26 tuần của các mã có Plan. Tính khá nặng nên chỉ tải khi cần.</p>
     <button class="btn" type="button" data-load-rrg>Tải RRG</button></div></div>`;
 }
 
@@ -81,14 +81,14 @@ export function rrgTable(res) {
   if (!rows.length) return html`<p class="muted">Chưa đủ dữ liệu tuần để tính RRG.</p>`;
   return numTable({ id: 'rrg-tbl', caption: `RRG so với ${res.benchmark}`, stack: false, rows,
     columns: [
-      { key: 'ticker', label: 'Mã', rowHeader: true },
+      { key: 'ticker', label: 'Ticker', rowHeader: true },
       { key: 'q', label: 'Góc phần tư', cell: (t) => { const [g, l] = QUADRANTS[t.quadrant] ?? ['', t.quadrant]; return html`<span aria-hidden="true">${g}</span> ${l}`; } },
       { key: 'r', label: 'RS-Ratio', align: 'r', cell: (t) => fmtNumber(t.rs_ratio, 1) },
       { key: 'm', label: 'RS-Momentum', align: 'r', cell: (t) => fmtNumber(t.rs_momentum, 1) },
     ] });
 }
 
-const PARTIAL = { indices: 'Chưa lấy được chỉ số.', mood: 'Chưa tải được lần quét gần nhất.', heatmap: 'Chưa lấy được giá cho bản đồ nhiệt.', catalysts: 'Chưa tải được sự kiện.' };
+const PARTIAL = { indices: 'Chưa lấy được Index.', mood: 'Chưa tải được lần quét gần nhất.', heatmap: 'Chưa lấy được giá cho Heatmap.', catalysts: 'Chưa tải được Catalyst.' };
 
 export function marketView({ data, meta }) {
   return html`${(meta.partial ?? []).map((k) => html`<p class="notice" role="status">${PARTIAL[k] ?? 'Một phần số liệu chưa tải được.'}</p>`)}

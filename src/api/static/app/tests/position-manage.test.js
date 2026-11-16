@@ -39,7 +39,7 @@ test('history: labels, signed realized P&L, escaped note', () => {
     { trade_type: 'sell', qty: 500, price: 28000, realized_pnl: -250000, note: '<b>cắt lỗ</b>', traded_at: '2026-10-01T03:00:00' },
     { trade_type: 'adjust', qty: 150, price: 0, realized_pnl: null, note: null, traded_at: '2026-10-20T03:00:00' },
   ]));
-  assert.match(out, /<b>Bán<\/b>/);
+  assert.match(out, /<b>Sell<\/b>/);
   assert.match(out, /chg down num">−250\.000 đ/);
   assert.match(out, /\+150 cp/);
   assert.match(out, /&lt;b&gt;cắt lỗ/);
@@ -50,9 +50,9 @@ test('sizing: max qty with the rule it comes from; averaging-down block', () => 
   const out = String(sizingView({ max_qty: 100, max_value_vnd: 12460000, portfolio_pct_after: 4.2, stop_price: 108000, stop_source: 'thesis',
     risk_budget_vnd: 3000000, risk_per_trade_pct: 0.01, cap_reason: 'risk', cash_known: false, warnings: ['Tỉ trọng cao'], pyramiding_note: '', sector_note: '' }));
   assert.match(out, /100 cp/);
-  assert.match(out, /4,2% tài sản sau lệnh/);
-  assert.match(out, /1,0% tài sản/);
-  assert.match(out, /theo kế hoạch/);
+  assert.match(out, /4,2% NAV sau lệnh/);
+  assert.match(out, /1,0% NAV/);
+  assert.match(out, /theo Plan/);
   assert.match(out, /ước tính/);
   assert.match(out, /Tỉ trọng cao/);
   assert.match(String(sizingView({ cap_reason: 'averaging_down_blocked', warnings: ['Đang lỗ'] })), /Không nên mua thêm[\s\S]*Đang lỗ/);
