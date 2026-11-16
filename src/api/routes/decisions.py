@@ -28,8 +28,14 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.api.deps import get_current_user_id, get_decision_service, get_lesson_service
+from src.api.deps import (
+    get_current_user_id,
+    get_db,
+    get_decision_service,
+    get_lesson_service,
+)
 from src.api.dto.common import (
     MAX_QTY,
     MAX_STOCK_PRICE,
@@ -38,6 +44,7 @@ from src.api.dto.common import (
     V1RequestModel,
 )
 from src.api.errors import hide_exc
+from src.readmodel.cache_subscriber import invalidate_after_commit
 
 router = APIRouter(tags=["decisions"])
 
@@ -165,6 +172,7 @@ async def log_decision(
     body: LogDecisionRequest,
     user_id: Annotated[str, Depends(get_current_user_id)],
     svc: Any = Depends(get_decision_service),
+    session: AsyncSession = Depends(get_db),
 ) -> DecisionResponse:
     """Log a trade decision for future outcome evaluation and replay.
 
@@ -192,6 +200,7 @@ async def log_decision(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=hide_exc(exc, "Lỗi máy chủ, thử lại sau."),
         ) from exc
+    invalidate_after_commit(session, user_id)
     return DecisionResponse.from_orm(decision)
 
 
@@ -226,6 +235,7 @@ async def evaluate_decision(
     decision_id: int,
     user_id: Annotated[str, Depends(get_current_user_id)],
     svc: Any = Depends(get_decision_service),
+    session: AsyncSession = Depends(get_db),
 ) -> DecisionResponse:
     """Compute realized PnL and assign CORRECT/INCORRECT/MIXED verdict.
     No AI call — pure price comparison.
@@ -252,6 +262,7 @@ async def evaluate_decision(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=hide_exc(exc, "Lỗi máy chủ, thử lại sau."),
         ) from exc
+    invalidate_after_commit(session, user_id)
     return DecisionResponse.from_orm(decision)
 
 
@@ -264,6 +275,7 @@ async def replay_decision(
     decision_id: int,
     user_id: Annotated[str, Depends(get_current_user_id)],
     svc: Any = Depends(get_decision_service),
+    session: AsyncSession = Depends(get_db),
 ) -> ReplayResponse:
     """Run ReplayAgent on an evaluated decision to extract key_lesson and pattern.
     Persists lesson back to DecisionLog automatically.
@@ -293,6 +305,7 @@ async def replay_decision(
             detail=hide_exc(exc, "Lỗi máy chủ, thử lại sau."),
         ) from exc
 
+    invalidate_after_commit(session, user_id)
     r = envelope.replay
     d_id = envelope.decision_id
     rows = await svc.list_decisions(user_id, limit=200)
