@@ -14,6 +14,7 @@ from typing import Any
 import discord
 
 from src.bot.discord_helper import COLORS, fmt_ict, truncate
+from src.bot.embed_refs import format_refs
 
 # ---------------------------------------------------------------------------
 # Priority → sidebar colour
@@ -61,6 +62,7 @@ def build_proactive_watch_embed(
     priority: int,
     details: str,
     triggered_at: datetime.datetime,
+    alert_id: int | None = None,
 ) -> discord.Embed:
     """Build embed for a single proactive watch alert.
 
@@ -70,6 +72,7 @@ def build_proactive_watch_embed(
         priority:     Urgency tier 1-4 (1 = Critical, 4 = Low).
         details:      Human-readable description of the trigger.
         triggered_at: UTC datetime when the alert was triggered.
+        alert_id:     Watchlist alert id, carried as a footer ref for reactions.
 
     Returns:
         discord.Embed ready to send to alert channel.
@@ -85,7 +88,9 @@ def build_proactive_watch_embed(
     )
     embed.add_field(name="Priority", value=f"`{priority_label}` (P{priority})", inline=True)
     embed.add_field(name="Điều kiện kỹ thuật", value=f"`{condition}`", inline=True)
-    embed.set_footer(text=f"Triggered lúc {fmt_ict(triggered_at, fmt='%H:%M ICT')} · stock-agent")
+    refs = format_refs(ticker=ticker, alert_id=alert_id)
+    footer = f"Triggered lúc {fmt_ict(triggered_at, fmt='%H:%M ICT')} · stock-agent"
+    embed.set_footer(text=f"{footer} · {refs}" if refs else footer)
     return embed
 
 

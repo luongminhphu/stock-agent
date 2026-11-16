@@ -13,6 +13,7 @@ from typing import Any
 import discord
 
 from src.bot.discord_helper import COLORS, fmt_ict
+from src.bot.embed_refs import format_refs
 
 
 def _price_icon(change_pct: float, has_alerts: bool) -> str:
@@ -116,5 +117,15 @@ def build_scan_embed(
         footer_parts.append(f"{signal_count} t\u00edn hi\u1ec7u")
     if reminder_count:
         footer_parts.append(f"{reminder_count} nh\u1eafc nh\u1edf")
+    # A-23: a reaction can only act on an unambiguous message: one signal, no reminders.
+    if len(signals) == 1 and not on_signal_reminders:
+        only = signals[0]
+        alerts = getattr(only, "triggered_alerts", None) or []
+        refs = format_refs(
+            ticker=only.ticker,
+            alert_id=getattr(alerts[0], "id", None) if len(alerts) == 1 else None,
+        )
+        if refs:
+            footer_parts.append(refs)
     embed.set_footer(text=" \u2014 ".join(footer_parts))
     return embed

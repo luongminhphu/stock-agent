@@ -142,6 +142,7 @@ class ProactiveWatchSubscriber:
                     priority=a.priority,
                     details=a.details,
                     triggered_at=a.triggered_at,
+                    alert_id=events[0].alert_id or None,
                 )
             else:
                 embed = build_proactive_watch_batch_embed(adapted, now_utc)

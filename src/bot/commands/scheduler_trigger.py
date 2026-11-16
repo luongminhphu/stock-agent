@@ -16,6 +16,8 @@ Design contract:
 
 from __future__ import annotations
 
+from typing import Any
+
 import discord
 from discord import app_commands
 from discord.ext import commands
@@ -61,27 +63,22 @@ class SchedulerTriggerCog(BaseCog):
         if not await _check_owner(self, interaction):
             return
 
-        try:
-            from src.platform.bootstrap import get_quote_service, get_replay_agent
-            from src.platform.db import get_session
-            from src.thesis.decision_replay_scheduler import DecisionReplayScheduler
-            from src.thesis.decision_service import DecisionService
+        from src.bot.scheduler import JOB_DECISION_REPLAY_MANUAL
+        from src.platform.scheduling import run_job
+        from src.thesis.jobs import run_decision_replay
 
-            async with get_session() as session:
-                svc = DecisionService(
-                    session=session,
-                    quote_service=get_quote_service(),
-                    replay_agent=get_replay_agent(),
-                )
-                scheduler = DecisionReplayScheduler(svc)
-                results = await scheduler.run_pending()
+        results: list[Any] = []
 
-        except Exception as exc:
-            logger.error("run_replay_scheduler.error", error=str(exc), exc_info=True)
+        async def _body() -> None:
+            results.extend(await run_decision_replay())
+
+        outcome = await run_job(JOB_DECISION_REPLAY_MANUAL, _body)
+        if outcome != "ok":
+            logger.error("run_replay_scheduler.error", outcome=outcome)
             await self.send_error(
                 interaction,
                 title="Scheduler thất bại",
-                description=f"`{exc}`",
+                description="Không chạy được replay. Xem log `decision.replay.manual`.",
             )
             return
 
