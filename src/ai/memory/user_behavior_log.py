@@ -99,7 +99,11 @@ class UserBehaviorLog(Base):
         DateTime(timezone=True), server_default=func.now(), index=True
     )
 
-    __table_args__ = (Index("ix_user_behavior_logs_ref", "ref_type", "ref_id"),)
+    __table_args__ = (
+        Index("ix_user_behavior_logs_ref", "ref_type", "ref_id"),
+        # D-26: feedback ledger reads per user over a time window (migration 0007).
+        Index("ix_user_behavior_logs_user_created", "user_id", "created_at"),
+    )
 
     def __repr__(self) -> str:
         return (
