@@ -8,6 +8,8 @@ lý do, điều tôi tin, base rate) bằng lời dễ hiểu cho người khôn
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
+from dataclasses import dataclass
 from typing import Any
 
 from pydantic import BaseModel, Field
@@ -46,8 +48,74 @@ class PlanExplanation(BaseModel):
     luu_y: str = ""
 
 
-def build_user_prompt(plan: dict[str, Any], baserate: dict[str, Any] | None) -> str:
-    payload = {"ke_hoach": plan, "tien_le": baserate or "không có"}
+@dataclass(frozen=True)
+class HorizonFacts:
+    """Base-rate outcome of the ticker for one holding horizon (already computed)."""
+
+    horizon: int
+    win_prob: float
+    base_win_rate: float
+    median_return: float | None
+    avg_max_drawdown: float | None
+    episodes: int
+
+
+@dataclass(frozen=True)
+class BaseRateFacts:
+    """Typed base-rate input of the explainer; the prompt wording is built here, in ai."""
+
+    state_labels: dict[str, str]
+    confidence: str
+    suggestion: str
+    outcomes: tuple[HorizonFacts, ...]
+
+    @classmethod
+    def from_report(cls, report: Any) -> BaseRateFacts:
+        """Map a ``market.baserate.BaseRateReport`` (labels in Vietnamese, outcome order kept)."""
+        from src.market.baserate import FEATURE_LABELS  # noqa: PLC0415
+
+        return cls(
+            state_labels={k: FEATURE_LABELS.get(k, {}).get(v, v) for k, v in report.state.items()},
+            confidence=report.confidence,
+            suggestion=report.suggestion,
+            outcomes=tuple(
+                HorizonFacts(
+                    horizon=h,
+                    win_prob=o.win_prob,
+                    base_win_rate=o.base_win_rate,
+                    median_return=o.median_return,
+                    avg_max_drawdown=o.avg_max_drawdown,
+                    episodes=o.episodes,
+                )
+                for h, o in report.outcomes.items()
+            ),
+        )
+
+
+def baserate_prompt_payload(facts: BaseRateFacts) -> dict[str, Any]:
+    """Prompt-side shape of the base rate (Vietnamese keys the system prompt refers to)."""
+    return {
+        "trang_thai": facts.state_labels,
+        "do_tin_cay": facts.confidence,
+        "goi_y_thong_ke": facts.suggestion,
+        "ket_qua": {
+            f"{o.horizon}_phien": {
+                "xac_suat_lai": o.win_prob,
+                "muc_nen_cua_ma": o.base_win_rate,
+                "trung_vi_loi_nhuan": o.median_return,
+                "muc_sut_trung_binh": o.avg_max_drawdown,
+                "so_dot": o.episodes,
+            }
+            for o in facts.outcomes
+        },
+    }
+
+
+def build_user_prompt(plan: Mapping[str, Any], baserate: BaseRateFacts | None) -> str:
+    payload = {
+        "ke_hoach": dict(plan),
+        "tien_le": baserate_prompt_payload(baserate) if baserate else "không có",
+    }
     return data_block("plan", json.dumps(payload, ensure_ascii=False, default=str))
 
 
@@ -56,8 +124,9 @@ class PlanExplainer:
         self._client = client
 
     async def explain(
-        self, plan: dict[str, Any], baserate: dict[str, Any] | None = None
+        self, plan: Mapping[str, Any], baserate: BaseRateFacts | None = None
     ) -> PlanExplanation:
+        """Explain an evaluated plan (``thesis.plan_service.plan_view`` dict) in plain words."""
         result = await self._client.chat(
             system_prompt=SYSTEM_PROMPT,
             user_prompt=build_user_prompt(plan, baserate),
