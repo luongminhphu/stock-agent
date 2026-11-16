@@ -6,6 +6,8 @@ import { createStore } from '../../core/store.js';
 import { renderState } from '../../components/state-view.js';
 import { plansView, SECTIONS, subNav } from './view.js';
 import { openPlanClose, openPlanCreate, openPlanEdit } from './plan-dialog.js';
+import { openClosedPlans, openPlanDetail, runPlanCheck } from './plan-detail.js';
+import { evaluateDecision, replayDecision } from './decision-actions.js';
 
 export function section(key) {
   return {
@@ -22,7 +24,24 @@ export function section(key) {
       const onClick = (e) => {
         const reload = () => store.load();
         const find = (id) => store.state.data?.data?.plans?.find((p) => String(p.id) === id);
+        const reloadFocus = (sel) => async () => {
+          await store.load();
+          (body.querySelector(sel) ?? el.querySelector('.page-title'))?.focus();
+        };
         if (e.target.closest('[data-plan-new]')) { openPlanCreate({ onSaved: reload }); return; }
+        const ev = e.target.closest('[data-evaluate]');
+        if (ev) { evaluateDecision(ev, ev.dataset.evaluate, { onDone: reloadFocus('[data-evaluate], [data-replay]') }); return; }
+        const rp = e.target.closest('[data-replay]');
+        if (rp) { replayDecision(rp, rp.dataset.replay, { onDone: reloadFocus(`[data-replay="${rp.dataset.replay}"]`) }); return; }
+        const chk = e.target.closest('[data-plan-check]');
+        if (chk) { runPlanCheck(chk, { onDone: reloadFocus('[data-plan-check]') }); return; }
+        const closed = e.target.closest('[data-plan-closed]');
+        if (closed) { openClosedPlans(closed, { onChanged: reloadFocus('[data-plan-closed]') }); return; }
+        const det = e.target.closest('[data-plan-detail]');
+        if (det && find(det.dataset.planDetail)) {
+          openPlanDetail({ plan: find(det.dataset.planDetail), onChanged: reloadFocus(`[data-plan-detail="${det.dataset.planDetail}"]`) });
+          return;
+        }
         const ed = e.target.closest('[data-plan-edit]');
         if (ed && find(ed.dataset.planEdit)) { openPlanEdit({ plan: find(ed.dataset.planEdit), onSaved: reload }); return; }
         const cl = e.target.closest('[data-plan-close]');

@@ -20,9 +20,6 @@ from starlette.responses import Response
 _INLINE_SCRIPT_RE = re.compile(r"<script>(.*?)</script>", re.DOTALL)
 
 # Temporary third-party origins (remove when Chart.js / Google Fonts are dropped).
-_CDN_SCRIPTS = "https://cdn.jsdelivr.net"
-_FONT_CSS = "https://fonts.googleapis.com"
-_FONT_FILES = "https://fonts.gstatic.com"
 
 
 def inline_script_hashes(*html_files: Path) -> list[str]:
@@ -40,10 +37,10 @@ def build_csp(script_hashes: list[str]) -> str:
     return "; ".join(
         [
             "default-src 'self'",
-            f"script-src 'self' {' '.join(script_hashes)} {_CDN_SCRIPTS}".replace("  ", " "),
-            # Legacy dashboard still renders many style="" attributes.
-            f"style-src 'self' 'unsafe-inline' {_FONT_CSS}",
-            f"font-src 'self' {_FONT_FILES}",
+            f"script-src 'self' {' '.join(script_hashes)}".rstrip(),
+            # /app sets CSS custom properties through style="" (e.g. evidence ranges).
+            "style-src 'self' 'unsafe-inline'",
+            "font-src 'self'",  # fonts are self-hosted under /app/fonts (plan Q8)
             "img-src 'self' data:",
             "connect-src 'self'",
             "object-src 'none'",

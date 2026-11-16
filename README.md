@@ -136,7 +136,7 @@ Tất cả biến môi trường được khai báo trong `.env.example`. Các b
 | `DISCORD_TOKEN` | ✅ | Bot token từ Discord Developer Portal |
 | `PERPLEXITY_API_KEY` | ✅ | API key cho AI analysis |
 | `OWNER_USER_ID` | ✅ | Discord User ID của owner (single-user mode) |
-| `DASHBOARD_API_KEY` | ✅ khi truy cập từ xa | Khoá đăng nhập dashboard/API. Trình duyệt đăng nhập ở `/dashboard/login` (cookie HttpOnly); script gửi header `X-API-Key`. Bỏ trống = chỉ truy cập được từ chính máy chủ. |
+| `DASHBOARD_API_KEY` | ✅ khi truy cập từ xa | Khoá đăng nhập giao diện/API. Trình duyệt đăng nhập ở `/app/login` (cookie HttpOnly); script gửi header `X-API-Key`. Bỏ trống = chỉ truy cập được từ chính máy chủ. |
 | `DATABASE_URL` | ✅ | PostgreSQL, vd `postgresql+asyncpg://user:pass@host/db` |
 | `MORNING_CHANNEL_ID` | — | Channel nhận Morning Brief lúc 08:45 ICT |
 | `EOD_CHANNEL_ID` | — | Channel nhận EOD Brief lúc 15:05 ICT |

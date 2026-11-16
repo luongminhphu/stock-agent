@@ -1,11 +1,12 @@
 // trade-dialog.js — Mua / Bán one ticker into the real portfolio (POST /api/v1/portfolio/buy|sell;
 // write paths stay v1 per plan §3.5). Optional "Hỏi AI trước" (POST /api/v1/pretrade/check):
 // only on click, labelled as AI, and its advice_id travels with the order for later review.
-import { post } from '../../core/api.js';
+import { get, post } from '../../core/api.js';
 import { html, render } from '../../core/escape.js';
 import { fmtPrice } from '../../core/format.js';
 import { toast } from '../../components/feedback.js';
-import { field, parseNumber, pending, showFieldErrors, wireSummary } from '../../components/form-field.js';
+import { aiErrorMessage, field, parseNumber, pending, showFieldErrors, wireSummary } from '../../components/form-field.js';
+import { sizingView } from './position-manage.js';
 
 const SIDES = { BUY: 'Mua', SELL: 'Bán' };
 
@@ -64,6 +65,7 @@ export function openTradeDialog({ ticker, side = 'BUY', price = null, held = 0, 
       <p class="total" aria-live="polite" data-total></p>
       ${field(P, 'rationale', 'Lý do (nên ghi)', html`<textarea id="${P}-rationale" name="rationale" rows="3" maxlength="2000"
         aria-describedby="${P}-rationale-hint ${P}-rationale-err"></textarea>`, 'Ghi vào nhật ký quyết định để sau đối chiếu với kết quả.')}
+      <div data-sizing aria-live="polite"></div>
       <div data-advice></div>
       <div class="form-actions">
         <button class="btn" type="button" data-ask>Hỏi AI trước</button>
@@ -84,8 +86,30 @@ export function openTradeDialog({ ticker, side = 'BUY', price = null, held = 0, 
     submit.textContent = `Ghi lệnh ${(SIDES[v.side] ?? '').toLowerCase()}`.trim();
   };
   form.addEventListener('input', updateTotal);
-  form.addEventListener('change', () => { adviceId = null; render(form.querySelector('[data-advice]'), html``); updateTotal(); });
+  // Sizing preview (advisory, no AI) for BUY: on open and when side/price change.
+  let sizingTimer = 0;
+  let sizingCtrl = null;
+  const loadSizing = () => {
+    clearTimeout(sizingTimer);
+    sizingTimer = setTimeout(async () => {
+      const box = form.querySelector('[data-sizing]');
+      const v = values();
+      sizingCtrl?.abort();
+      if (v.side !== 'BUY') { render(box, html``); return; }
+      const p = parseNumber(v.price);
+      sizingCtrl = new AbortController();
+      try {
+        const s = await get(`/api/v1/portfolio/sizing-preview?ticker=${encodeURIComponent(ticker)}${p > 0 ? `&entry_price=${p}` : ''}`, { signal: sizingCtrl.signal });
+        render(box, sizingView(s));
+      } catch (err) {
+        if (err?.name !== 'AbortError') render(box, html``); // advisory only: hide when unavailable
+      }
+    }, 300);
+  };
+  form.addEventListener('change', () => { adviceId = null; render(form.querySelector('[data-advice]'), html``); updateTotal(); loadSizing(); });
+  form.elements.price.addEventListener('input', loadSizing);
   updateTotal();
+  loadSizing();
 
   form.querySelector('[data-ask]').addEventListener('click', async (e) => {
     const v = values();
@@ -99,7 +123,7 @@ export function openTradeDialog({ ticker, side = 'BUY', price = null, held = 0, 
       adviceId = a.advice_id ?? null;
       render(box, adviceView(a));
     } catch (err) {
-      render(box, html`<p class="field-error">${err?.message || 'AI tạm thời không trả lời.'}</p>`);
+      render(box, html`<p class="field-error">${aiErrorMessage(err)}</p>`);
     } finally {
       restore();
     }
@@ -125,7 +149,7 @@ export function openTradeDialog({ ticker, side = 'BUY', price = null, held = 0, 
   });
 
   d.querySelector('[data-close]').addEventListener('click', () => d.close());
-  d.addEventListener('close', () => d.remove());
+  d.addEventListener('close', () => { clearTimeout(sizingTimer); sizingCtrl?.abort(); d.remove(); });
   document.body.append(d);
   d.showModal();
   return d;

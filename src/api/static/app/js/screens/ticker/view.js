@@ -31,7 +31,12 @@ export function headerView(t, d) {
     <div class="tk-actions"><button class="btn btn--primary" type="button" data-trade="BUY">Mua</button>
       <button class="btn" type="button" data-trade="SELL"${pos?.qty > 0 ? '' : html` disabled title="Chưa nắm mã này"`}>Bán</button></div>
     ${pos ? html`<p class="tk-pos">Đang nắm <b class="num">${fmtPrice(pos.qty)}</b> cp · giá vốn <span class="num">${fmtPrice(pos.avg_cost)}</span>${
-      pos.pnl != null ? html` · <span class="chg ${pos.pnl > 0 ? 'up' : pos.pnl < 0 ? 'down' : 'ref'} num">${fmtPct(pos.pnl, { digits: 2 })}</span>` : ''}</p>` : ''}`;
+      pos.pnl != null ? html` · <span class="chg ${pos.pnl > 0 ? 'up' : pos.pnl < 0 ? 'down' : 'ref'} num">${fmtPct(pos.pnl, { digits: 2 })}</span>` : ''}</p>
+    <div class="pos-actions" role="group" aria-label="Điều chỉnh vị thế ${t}">
+      <button class="btn btn--quiet" type="button" data-pos="adjust">Cổ tức cổ phiếu / tách</button>
+      <button class="btn btn--quiet" type="button" data-pos="edit">Sửa vị thế</button>
+      <button class="btn btn--quiet" type="button" data-pos="lock">Khoá bán</button>
+      <button class="btn btn--quiet" type="button" data-pos="history">Lịch sử giao dịch</button></div>` : ''}`;
 }
 
 export function answerView(t, ev) {
@@ -123,7 +128,8 @@ export function planView(t, d) {
   const path = d.evidence?.path;
   return html`<div class="card"><header><h2 id="h-plan">Kế hoạch</h2>${planChip(p.light ?? 'unchecked')}
       ${p.checked_at ? html`<span class="meta">kiểm tra lúc ${fmtDate(p.checked_at)}</span>` : ''}</header><div class="in">
-    <div class="plan-actions"><button class="btn" type="button" data-plan-edit>Sửa mức giá</button>
+    <div class="plan-actions"><button class="btn" type="button" data-plan-detail>Chi tiết</button>
+      <button class="btn" type="button" data-plan-edit>Sửa mức giá</button>
       <button class="btn" type="button" data-plan-close>Đóng kế hoạch</button></div>
     ${p.summary ? html`<p>${p.summary}</p>` : ''}
     ${p.reasons.length ? html`<ul class="notes">${p.reasons.map((r) => html`<li>${r}</li>`)}</ul>` : ''}
@@ -147,7 +153,8 @@ export function journalView(t, d) {
           j.price ? html` · <span class="num">${fmtPrice(j.price)}</span>` : ''}${j.quantity ? html` · ${fmtPrice(j.quantity)} cp` : ''}</span>
           ${j.verdict ? html`<span class="chip ${VERDICT[j.verdict]?.[0] ?? 'chip--none'}">${VERDICT[j.verdict]?.[1] ?? j.verdict}${
             j.pnl != null ? ` ${fmtPct(j.pnl)}` : ''}</span>` : ''}</div>
-        <p>${j.rationale}</p></li>`)}</ol>`
+        <p>${j.rationale}</p>
+        ${!j.verdict ? html`<div class="row-actions"><button class="btn btn--quiet" type="button" data-evaluate="${j.id}" aria-label="Chấm kết quả quyết định ngày ${fmtDate(j.at)}">Chấm kết quả</button></div>` : ''}</li>`)}</ol>`
       : html`<p class="muted">Chưa ghi quyết định nào cho ${t}.</p>`}
   </div></div>`;
 }

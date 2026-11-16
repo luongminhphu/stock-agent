@@ -69,3 +69,38 @@ export function formDialog(prefix, title, inner) {
   document.body.append(d);
   return d;
 }
+
+/**
+ * Confirmation for a destructive (or state-changing) action. Focus starts on "Hủy"; the action
+ * button is `.btn--danger` unless `danger: false`. `onConfirm` may throw: its message is shown
+ * inside the dialog and the dialog stays open.
+ */
+export function confirmDialog({ prefix, title, body = '', confirmLabel, pendingLabel = 'Đang xử lý…', danger = true, onConfirm }) {
+  const d = formDialog(prefix, title, html`<div class="in form">
+    ${body}
+    <p class="field-error" role="alert" hidden data-err></p>
+    <div class="form-actions"><button class="btn ${danger ? 'btn--danger' : 'btn--primary'}" type="button" data-confirm>${confirmLabel}</button></div></div>`);
+  const btn = d.querySelector('[data-confirm]');
+  btn.addEventListener('click', async () => {
+    const restore = pending(btn, pendingLabel);
+    try {
+      await onConfirm();
+      d.close();
+    } catch (err) {
+      const p = d.querySelector('[data-err]');
+      p.hidden = false;
+      p.textContent = err?.message || 'Không thực hiện được, thử lại sau.';
+    } finally { restore(); }
+  });
+  d.showModal();
+  d.querySelector('[data-close]').focus(); // safe default: Hủy, not the action
+  return d;
+}
+
+/** Vietnamese message for a failed AI call; AI being down (502/503/504) gets its own wording. */
+export function aiErrorMessage(err, what = 'AI') {
+  const s = err?.status;
+  if (s === 502 || s === 503 || s === 504) return `${what} tạm thời không trả lời (mã ${s}). Số liệu vẫn dùng được; thử lại sau ít phút.`;
+  if (s === 429) return `${what} đang bận hoặc đã hết lượt hôm nay. Thử lại sau.`;
+  return err?.message || `${what} chưa trả lời được, thử lại sau.`;
+}

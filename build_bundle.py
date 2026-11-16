@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """
-build_bundle.py — CSS Build Pipeline for stock-agent dashboard
+build_bundle.py — CSS build pipeline for the stock-agent UI (src/api/static/app)
 ==============================================================
 
 Steps:
-  1. Concatenate all @import sources → dashboard.bundle.css  (flat, comment-stripped)
+  1. Concatenate all @import sources → app.bundle.css  (flat, comment-stripped)
   2. Run PurgeCSS  → remove unused selectors (whitelist-safe)
   3. Report size deltas at each step
 
@@ -29,18 +29,19 @@ import subprocess
 import tempfile
 
 # ── Paths ─────────────────────────────────────────────────────────────────────
-# Targets: "dashboard" (legacy UI, default) and "app" (new UI, design-system/stock-agent).
-#   python build_bundle.py --target app      # new app only
-#   python build_bundle.py --target all      # both
+# One target: "app" (src/api/static/app, design-system/stock-agent). The legacy "dashboard"
+# target was removed together with the legacy UI; `--target app` is still accepted.
+#   python build_bundle.py [--target app] [--no-purge]
 REPO_ROOT   = os.path.dirname(os.path.abspath(__file__))
 TARGETS = {
-    "dashboard": ("src/api/static/dashboard", "dashboard.css", "dashboard.bundle.css"),
     "app": ("src/api/static/app", "css/app.css", "app.bundle.css"),
 }
 _TARGET = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--target=")), None)
 if _TARGET is None and "--target" in sys.argv:
     _TARGET = sys.argv[sys.argv.index("--target") + 1]
-_TARGET = _TARGET or "dashboard"
+_TARGET = _TARGET or "app"
+if _TARGET not in TARGETS:
+    sys.exit(f"unknown --target {_TARGET!r} (only: app)")
 
 
 def _select(target: str) -> None:
@@ -53,7 +54,7 @@ def _select(target: str) -> None:
     DASHBOARD   = os.path.join(STATIC, entry)
 
 
-_select("app" if _TARGET == "app" else "dashboard")
+_select(_TARGET)
 SAFELIST    = os.path.join(REPO_ROOT, "purgecss_safelist.json")
 
 # ── Parse args ────────────────────────────────────────────────────────────────
@@ -97,7 +98,7 @@ def build_bundle():
     for import_path in source_imports:
         base_dir = os.path.dirname(DASHBOARD)
         full_path = os.path.normpath(os.path.join(base_dir, import_path))
-        if not os.path.exists(full_path):  # legacy dashboard imports are relative to STATIC
+        if not os.path.exists(full_path):  # imports may be relative to STATIC
             full_path = os.path.join(STATIC, import_path.lstrip("./"))
 
         if not os.path.exists(full_path):
@@ -274,7 +275,7 @@ def print_summary(bundle_bytes, after_kb):
         print(f"║  After purge:    {final_kb:>7.1f} KB  ({bundle_kb - final_kb:.1f} KB removed)            ║")
     else:
         final_kb = bundle_kb
-    print(f"║  Final bundle:   {final_kb:>7.1f} KB  → dashboard.bundle.css         ║")
+    print(f"║  Final bundle:   {final_kb:>7.1f} KB  → app.bundle.css               ║")
     print("╠══════════════════════════════════════════════════════════════╣")
     print("║  To rebuild after CSS changes:                               ║")
     print("║    python build_bundle.py           # full build             ║")
@@ -292,7 +293,7 @@ if __name__ == "__main__":
     print(f"  Mode: {'dry-run' if DRY_RUN else ('concat-only' if NO_PURGE else 'full')}")
     print()
 
-    for target in (["dashboard", "app"] if _TARGET == "all" else [_TARGET]):
+    for target in [_TARGET]:
         _select(target)
         print(f"  Target: {target}")
         bundle_bytes = build_bundle()

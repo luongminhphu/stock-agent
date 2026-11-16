@@ -58,10 +58,14 @@ async def test_login_wrong_key(with_key, remote_client, monkeypatch):
     assert r.status_code == 401
 
 
-async def test_dashboard_redirects_to_login(with_key, remote_client):
+async def test_legacy_dashboard_urls_redirect_to_app(with_key, remote_client):
     r = await remote_client.get("/dashboard")
-    assert r.status_code == 303 and r.headers["location"] == "/dashboard/login"
-    assert (await remote_client.get("/dashboard/login")).status_code == 200
+    assert r.status_code == 308 and r.headers["location"] == "/app"
+    r = await remote_client.get("/dashboard/login")
+    assert r.status_code == 308 and r.headers["location"] == "/app/login"
+    login = await remote_client.get("/app/login")
+    assert login.status_code == 200 and 'id="login"' in login.text
+    assert (await remote_client.get("/app/js/login.js")).status_code == 200
 
 
 async def test_health_stays_public(with_key, remote_client):
@@ -94,12 +98,14 @@ async def test_security_headers_present(client):
     csp = r.headers["content-security-policy"]
     assert "default-src 'self'" in csp and "frame-ancestors 'none'" in csp
     assert "'sha256-" in csp  # inline theme bootstrap whitelisted by hash
+    # legacy dashboard is gone: no CDN scripts, no Google Fonts
+    assert "jsdelivr" not in csp and "googleapis" not in csp and "gstatic" not in csp
     assert r.headers["x-content-type-options"] == "nosniff"
 
 
 async def test_new_app_requires_login(with_key, remote_client):
     r = await remote_client.get("/app")
-    assert r.status_code == 303 and r.headers["location"] == "/dashboard/login"
+    assert r.status_code == 303 and r.headers["location"] == "/app/login"
     ok = await remote_client.get("/app", headers={HEADER_NAME: KEY})
     assert ok.status_code == 200 and "stock-agent" in ok.text
     assert (await remote_client.get("/app/js/core/escape.js")).status_code == 200

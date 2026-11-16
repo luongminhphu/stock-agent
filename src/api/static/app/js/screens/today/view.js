@@ -25,7 +25,23 @@ export function phaseNav(current) {
     data-phase="${p.key}" aria-pressed="${String(p.key === current)}">${p.label}<small>${p.hint}</small></button>`)}</div>`;
 }
 
-export function briefView(brief, phase) {
+export const FEEDBACK = [
+  { key: 'acted', label: 'Đã làm theo' },
+  { key: 'watching', label: 'Đang theo dõi' },
+  { key: 'skipped', label: 'Bỏ qua' },
+];
+
+/** "Was this brief useful?" — append-only feedback; `sent` = outcome already sent this session. */
+export function feedbackView(id, sent = null) {
+  if (!id) return '';
+  if (sent) {
+    return html`<p class="feedback muted" role="status">Đã ghi nhận: ${FEEDBACK.find((f) => f.key === sent)?.label ?? sent}.</p>`;
+  }
+  return html`<div class="feedback" role="group" aria-labelledby="fb-${id}"><span id="fb-${id}" class="muted">Bạn làm gì với brief này?</span>
+    ${FEEDBACK.map((f) => html`<button type="button" class="btn btn--quiet" data-feedback="${f.key}" data-brief="${id}">${f.label}</button>`)}</div>`;
+}
+
+export function briefView(brief, phase, { sent = null } = {}) {
   const which = phase === 'eod' ? 'cuối phiên' : 'sáng nay';
   if (!brief || !(brief.headline || brief.summary)) {
     return html`<div class="card"><header><h2 id="h-brief">Brief ${which}</h2></header><div class="in state">
@@ -42,6 +58,7 @@ export function briefView(brief, phase) {
       ${list('Cảnh báo trong danh sách theo dõi', brief.watchlist_alerts)}
       ${list('Việc nên làm', brief.action_items)}
       <p class="ai-note"><a href="#/danh-muc">xem số liệu</a></p>
+      ${feedbackView(brief.id, sent)}
     </div></div>`;
 }
 
@@ -77,18 +94,18 @@ export function decisionsView(decisions) {
 
 const PARTIAL = { brief: 'Chưa tải được brief.', attention: 'Chưa tải được việc cần làm.', plans: 'Chưa tải được kế hoạch.', decisions: 'Chưa tải được quyết định hôm nay.' };
 
-export function todayView({ data, meta }) {
+export function todayView({ data, meta }, { sent = {} } = {}) {
   const p = data.phase;
   const notices = (meta.partial ?? []).map((k) => html`<p class="notice" role="status">${PARTIAL[k] ?? 'Một phần số liệu chưa tải được.'}</p>`);
   let body;
   if (p === 'morning') {
-    body = html`<div class="span-7">${briefView(data.brief, p)}</div>
+    body = html`<div class="span-7">${briefView(data.brief, p, { sent: sent[data.brief?.id] ?? null })}</div>
       <div class="span-5 stack">${attentionView(data.attention)}${plansView(data.plans)}</div>`;
   } else if (p === 'session') {
     body = html`<div class="span-7">${attentionView(data.attention)}</div>
       <div class="span-5">${plansView(data.plans)}</div>`;
   } else {
-    body = html`<div class="span-7">${briefView(data.brief, p)}</div>
+    body = html`<div class="span-7">${briefView(data.brief, p, { sent: sent[data.brief?.id] ?? null })}</div>
       <div class="span-5 stack">${plansView(data.plans, { all: true })}${decisionsView(data.decisions)}</div>`;
   }
   return html`${notices}<div class="tk-grid">${body}</div>`;

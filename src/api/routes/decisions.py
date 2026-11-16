@@ -9,7 +9,7 @@ Endpoints:
     POST   /decisions/              — log a new trade decision
     GET    /decisions/              — list decisions (optional ?evaluated_only=true)
     POST   /decisions/{id}/evaluate — evaluate realized outcome (no AI)
-    GET    /decisions/{id}/replay   — run AI replay analysis
+    POST   /decisions/{id}/replay   — run AI replay analysis (persists the lesson)
     GET    /lessons/                — list lesson snippets (optional ?ticker=VCB)
 
 All routes are scoped to the authenticated owner via get_current_user_id.
@@ -223,10 +223,23 @@ async def evaluate_decision(
     """Compute realized PnL and assign CORRECT/INCORRECT/MIXED verdict.
     No AI call — pure price comparison.
     """
+    from src.thesis.decision_service import DecisionNotFoundError  # noqa: PLC0415
+
     try:
         decision = await svc.evaluate_outcome(decision_id)
+    except DecisionNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Không tìm thấy quyết định."
+        ) from exc
     except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+        # Domain refusal (no price yet / type not scorable): 422 with a Vietnamese message,
+        # never the internal English text.
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=hide_exc(
+                exc, "Quyết định này chưa chấm được: chưa có giá hoặc loại lệnh không chấm kết quả."
+            ),
+        ) from exc
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -235,7 +248,7 @@ async def evaluate_decision(
     return DecisionResponse.from_orm(decision)
 
 
-@router.get(
+@router.post(
     "/decisions/{decision_id}/replay",
     response_model=ReplayResponse,
     summary="Run AI replay analysis for a decision",
@@ -248,10 +261,25 @@ async def replay_decision(
     """Run ReplayAgent on an evaluated decision to extract key_lesson and pattern.
     Persists lesson back to DecisionLog automatically.
     """
+    from src.ai.client import AIError  # noqa: PLC0415
+    from src.thesis.decision_service import DecisionNotFoundError  # noqa: PLC0415
+
     try:
         envelope = await svc.replay_decision(decision_id, user_id)
+    except DecisionNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Không tìm thấy quyết định."
+        ) from exc
     except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=hide_exc(exc, "Cần chấm kết quả quyết định trước khi rút bài học."),
+        ) from exc
+    except AIError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=hide_exc(exc, "AI tạm thời không trả lời, thử lại sau."),
+        ) from exc
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
