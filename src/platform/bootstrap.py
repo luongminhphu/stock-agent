@@ -490,6 +490,57 @@ def get_pnl_service() -> Any:
     return get_pnl_service_class()
 
 
+# ---------------------------------------------------------------------------
+# Session-scoped factories (composition root shared by api and bot)
+# ---------------------------------------------------------------------------
+
+
+def build_briefing_service(
+    session: Any,
+    *,
+    quote_service: Any = None,
+    briefing_agent: Any = None,
+    full_context: bool = True,
+) -> Any:
+    """Build a ``BriefingService`` bound to ``session`` — one wiring for every adapter.
+
+    ``quote_service`` / ``briefing_agent`` default to the bootstrapped singletons (the
+    api passes its FastAPI dependencies so test overrides keep working).
+
+    ``full_context=True`` adds the P&L, thesis, lessons and investor-profile sources
+    (what bot ``/morning_brief`` wires today). ``False`` is the reduced wiring the api
+    has always used (watchlist + quotes + agent only). The api keeps ``False`` until
+    the owner approves the brief-content change (audit A-22); the bot cog
+    (``bot/commands/briefing.py``) should switch to this factory with the default.
+    """
+    from src.briefing.service import BriefingService  # noqa: PLC0415
+    from src.watchlist.service import WatchlistService  # noqa: PLC0415
+
+    quotes = quote_service if quote_service is not None else get_quote_service()
+    agent = briefing_agent if briefing_agent is not None else get_briefing_agent()
+    extra: dict[str, Any] = {}
+    if full_context:
+        from src.ai.memory.investor_profile import InvestorProfileService  # noqa: PLC0415
+        from src.ai.memory.lesson_service import LessonService  # noqa: PLC0415
+        from src.thesis.service import ThesisService  # noqa: PLC0415
+
+        extra = {
+            "pnl_service": get_pnl_service_class()(session=session, quote_service=quotes),
+            "thesis_service": ThesisService(session=session),
+            # LessonService is stateless (static methods): the class itself is the
+            # truthy sentinel BriefingService._build_lessons_context expects.
+            "lesson_service": LessonService,
+            "investor_profile_service": InvestorProfileService(session=session),
+        }
+    return BriefingService(
+        watchlist_service=WatchlistService(session=session),
+        quote_service=quotes,
+        briefing_agent=agent,
+        session=session,
+        **extra,
+    )
+
+
 def get_thesis_lookup() -> Any:
     """Thesis adapter behind ``portfolio.ports.ThesisLookup``.
 
