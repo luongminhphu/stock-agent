@@ -809,3 +809,11 @@ class ThesisQueryService:
             }
             for r in rows
         ]
+
+
+async def fetch_upcoming_catalysts(user_id: str, days: int = 30) -> list[dict[str, Any]]:
+    """Upcoming catalysts in an isolated read session (thesis.maintenance digest)."""
+    from src.platform.db import AsyncSessionLocal  # noqa: PLC0415
+
+    async with AsyncSessionLocal() as session:
+        return await ThesisQueryService(session).get_upcoming_catalysts(user_id, days=days)

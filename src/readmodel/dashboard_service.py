@@ -662,7 +662,15 @@ class DashboardService:
 
                 # Single query: aggregate metrics + collect distinct signal_types
                 # via array_agg(DISTINCT ...) in one GROUP BY pass.
-                # PostgreSQL returns the aggregated column as a native Python list.
+                # PostgreSQL returns the aggregated column as a native Python list;
+                # SQLite (tests) has no array_agg, so group_concat(DISTINCT) is used
+                # there and split below.
+                is_sqlite = self._session.get_bind().dialect.name == "sqlite"
+                types_agg = (
+                    func.group_concat(SignalEvent.signal_type.distinct())
+                    if is_sqlite
+                    else func.array_agg(SignalEvent.signal_type.distinct())
+                )
                 agg_stmt = (
                     select(
                         SignalEvent.ticker,
@@ -672,9 +680,7 @@ class DashboardService:
                         func.min(SignalEvent.occurred_at).label("first_seen"),
                         func.max(SignalEvent.occurred_at).label("last_seen"),
                         func.max(SignalEvent.source).label("source"),
-                        func.array_agg(SignalEvent.signal_type.distinct()).label(
-                            "signal_types_agg"
-                        ),
+                        types_agg.label("signal_types_agg"),
                     )
                     .where(
                         SignalEvent.user_id == user_id,
@@ -689,6 +695,12 @@ class DashboardService:
                 )
                 if ticker is not None:
                     agg_stmt = agg_stmt.where(SignalEvent.ticker == ticker.upper())
+                # Staleness filter (D-20): drop tickers with no signal in the last
+                # ``stale_days`` days *in SQL*, before LIMIT, so stale tickers can no
+                # longer use up the limit slots while fresh tickers exist.
+                if stale_days > 0:
+                    stale_cutoff = datetime.now(UTC) - timedelta(days=stale_days)
+                    agg_stmt = agg_stmt.having(func.max(SignalEvent.occurred_at) >= stale_cutoff)
 
                 agg_rows = (await self._session.execute(agg_stmt)).all()
 
@@ -707,6 +719,8 @@ class DashboardService:
 
                     # array_agg returns a list or None; sort + deduplicate defensively.
                     raw_types = agg.signal_types_agg or []
+                    if isinstance(raw_types, str):  # SQLite group_concat
+                        raw_types = raw_types.split(",")
                     signal_types = sorted({st for st in raw_types if st is not None})
 
                     result.append(
@@ -721,19 +735,6 @@ class DashboardService:
                             "source": agg.source,
                         }
                     )
-
-                # --------------- staleness filter ---------------
-                # Loại bỏ tickers không có tín hiệu mới trong stale_days ngày.
-                # Điều này đảm bảo feed chỉ hiển thị mã đang có tín hiệu "còn hiệu lực".
-                if stale_days > 0:
-                    stale_cutoff = datetime.now(UTC) - timedelta(days=stale_days)
-                    result = [
-                        agg
-                        for agg in result
-                        if isinstance(agg["last_seen"], str)
-                        and datetime.fromisoformat(agg["last_seen"]) >= stale_cutoff
-                    ]
-                # ------------------------------------------------------
 
                 _cache.set("recent_signals", user_id, result, extra=cache_extra)
                 return result

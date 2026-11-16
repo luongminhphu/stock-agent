@@ -139,3 +139,19 @@ forbidden_modules =
     src.watchlist
     src.briefing
     src.ai
+
+# Graduated from .importlinter-strict (last strict contract): api/bot reach data only through
+# services / readmodel; jobs live in <segment>/jobs.py.
+[importlinter:contract:adapters-no-repository]
+name = api/bot là adapter mỏng — không import repository (đi qua service/readmodel)
+type = forbidden
+allow_indirect_imports = True
+source_modules =
+    src.api
+    src.bot
+forbidden_modules =
+    src.thesis.repository
+    src.watchlist.repository
+    src.portfolio.repository
+    src.briefing.repository
+    src.ai.memory.repository

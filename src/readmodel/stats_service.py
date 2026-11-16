@@ -41,25 +41,95 @@ class StatsService:
             ThesisStatus,
         )
 
-        open_count = (
-            await self._session.scalar(
-                select(func.count(Thesis.id)).where(
-                    Thesis.user_id == user_id,
-                    Thesis.status == ThesisStatus.ACTIVE,
-                )
+        # D-25: 2 round-trips instead of 8 — one conditional-aggregate query over the
+        # user's theses (plus uncorrelated scalar subqueries for reviews/catalysts) and
+        # one for the latest-verdict distribution.
+        now_utc = datetime.now(UTC)
+        today_start_utc = now_utc.replace(hour=0, minute=0, second=0, microsecond=0)
+
+        # Use ICT date for boundary so "today" matches Vietnamese calendar,
+        # not UTC date (which may be behind by up to 7 hours).
+        # func.timezone converts TIMESTAMPTZ → local timestamp before extracting DATE.
+        today_ict = _today_ict()
+        in_7d_ict = today_ict + timedelta(days=7)
+        upcoming_7d_subq = (
+            select(func.count(Catalyst.id))
+            .join(Thesis, Thesis.id == Catalyst.thesis_id)
+            .where(
+                Thesis.user_id == user_id,
+                Thesis.status == ThesisStatus.ACTIVE,
+                Catalyst.status == CatalystStatus.PENDING,
+                Catalyst.expected_date.isnot(None),
+                func.date(func.timezone(_VN_TZ, Catalyst.expected_date)).between(
+                    today_ict, in_7d_ict
+                ),
             )
-            or 0
+            .correlate(None)
+            .scalar_subquery()
+        )
+        user_reviews = (
+            select(ThesisReview.id)
+            .join(Thesis, Thesis.id == ThesisReview.thesis_id)
+            .where(Thesis.user_id == user_id)
+            .correlate(None)
+        )
+        total_reviews_subq = (
+            select(func.count()).select_from(user_reviews.subquery()).scalar_subquery()
+        )
+        reviews_today_subq = (
+            select(func.count())
+            .select_from(user_reviews.where(ThesisReview.reviewed_at >= today_start_utc).subquery())
+            .scalar_subquery()
         )
 
-        paused_count = (
-            await self._session.scalar(
-                select(func.count(Thesis.id)).where(
-                    Thesis.user_id == user_id,
-                    Thesis.status == ThesisStatus.PAUSED,
-                )
-            )
-            or 0
+        # Thesis active/paused chưa có review nào trong _STALE_REVIEW_DAYS ngày gần nhất.
+        # Dùng để highlight "cần review gấp" trên dashboard.
+        stale_cutoff = now_utc - timedelta(days=_STALE_REVIEW_DAYS)
+        # thesis_id đã có ít nhất 1 review trong window gần đây (thesis_id is NOT NULL,
+        # so the LEFT JOIN … IS NULL below is equivalent to the former NOT IN).
+        reviewed_recently_subq = (
+            select(ThesisReview.thesis_id)
+            .where(ThesisReview.reviewed_at >= stale_cutoff)
+            .distinct()
+            .subquery()
         )
+
+        is_active = Thesis.status == ThesisStatus.ACTIVE
+        counts = (
+            await self._session.execute(
+                select(
+                    func.count(Thesis.id).filter(is_active).label("open_count"),
+                    func.count(Thesis.id)
+                    .filter(Thesis.status == ThesisStatus.PAUSED)
+                    .label("paused_count"),
+                    func.count(Thesis.id)
+                    .filter(is_active, or_(Thesis.score < 40, Thesis.score.is_(None)))
+                    .label("risky"),
+                    func.count(Thesis.id)
+                    .filter(
+                        Thesis.status.in_([ThesisStatus.ACTIVE, ThesisStatus.PAUSED]),
+                        reviewed_recently_subq.c.thesis_id.is_(None),
+                    )
+                    .label("stale_count"),
+                    upcoming_7d_subq.label("upcoming_7d"),
+                    total_reviews_subq.label("total_reviews"),
+                    reviews_today_subq.label("reviews_today"),
+                )
+                .select_from(Thesis)
+                .outerjoin(
+                    reviewed_recently_subq,
+                    reviewed_recently_subq.c.thesis_id == Thesis.id,
+                )
+                .where(Thesis.user_id == user_id)
+            )
+        ).one()
+        open_count = counts.open_count or 0
+        paused_count = counts.paused_count or 0
+        risky = counts.risky or 0
+        stale_count = counts.stale_count or 0
+        upcoming_7d = counts.upcoming_7d or 0
+        total_reviews = counts.total_reviews or 0
+        reviews_today = counts.reviews_today or 0
 
         latest_review_subq = (
             select(
@@ -90,85 +160,6 @@ class StatsService:
             )
         ).all()
         verdict_map: dict[str, int] = {str(r.verdict): r.cnt for r in verdict_rows}
-
-        # Use ICT date for boundary so "today" matches Vietnamese calendar,
-        # not UTC date (which may be behind by up to 7 hours).
-        # func.timezone converts TIMESTAMPTZ → local timestamp before extracting DATE.
-        today_ict = _today_ict()
-        in_7d_ict = today_ict + timedelta(days=7)
-        upcoming_7d = (
-            await self._session.scalar(
-                select(func.count(Catalyst.id))
-                .join(Thesis, Thesis.id == Catalyst.thesis_id)
-                .where(
-                    Thesis.user_id == user_id,
-                    Thesis.status == ThesisStatus.ACTIVE,
-                    Catalyst.status == CatalystStatus.PENDING,
-                    Catalyst.expected_date.isnot(None),
-                    func.date(func.timezone(_VN_TZ, Catalyst.expected_date)).between(
-                        today_ict, in_7d_ict
-                    ),
-                )
-            )
-            or 0
-        )
-
-        total_reviews = (
-            await self._session.scalar(
-                select(func.count(ThesisReview.id))
-                .join(Thesis, Thesis.id == ThesisReview.thesis_id)
-                .where(Thesis.user_id == user_id)
-            )
-            or 0
-        )
-
-        now_utc = datetime.now(UTC)
-        today_start_utc = now_utc.replace(hour=0, minute=0, second=0, microsecond=0)
-        reviews_today = (
-            await self._session.scalar(
-                select(func.count(ThesisReview.id))
-                .join(Thesis, Thesis.id == ThesisReview.thesis_id)
-                .where(
-                    Thesis.user_id == user_id,
-                    ThesisReview.reviewed_at >= today_start_utc,
-                )
-            )
-            or 0
-        )
-
-        risky = (
-            await self._session.scalar(
-                select(func.count(Thesis.id)).where(
-                    Thesis.user_id == user_id,
-                    Thesis.status == ThesisStatus.ACTIVE,
-                    or_(Thesis.score < 40, Thesis.score.is_(None)),
-                )
-            )
-            or 0
-        )
-
-        # Thesis active/paused chưa có review nào trong _STALE_REVIEW_DAYS ngày gần nhất.
-        # Dùng để highlight "cần review gấp" trên dashboard.
-        stale_cutoff = now_utc - timedelta(days=_STALE_REVIEW_DAYS)
-
-        # Subquery: thesis_id đã có ít nhất 1 review trong window gần đây
-        reviewed_recently_subq = (
-            select(ThesisReview.thesis_id)
-            .where(ThesisReview.reviewed_at >= stale_cutoff)
-            .distinct()
-            .subquery()
-        )
-
-        stale_count = (
-            await self._session.scalar(
-                select(func.count(Thesis.id)).where(
-                    Thesis.user_id == user_id,
-                    Thesis.status.in_([ThesisStatus.ACTIVE, ThesisStatus.PAUSED]),
-                    Thesis.id.not_in(select(reviewed_recently_subq.c.thesis_id)),
-                )
-            )
-            or 0
-        )
 
         return {
             "open_theses": open_count,

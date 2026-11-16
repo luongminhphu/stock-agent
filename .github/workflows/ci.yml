@@ -51,7 +51,7 @@ jobs:
     name: Segment boundaries (import-linter)
     runs-on: ubuntu-latest
     needs: lint
-    # Blocking từ boundary fix B1–B6: 4 contract trong .importlinter đều KEPT.
+    # Blocking: mọi contract trong .importlinter (9) phải KEPT, kể cả 4 contract ownership.
     # Vi phạm mới → CI đỏ; sửa bằng repo helper / provider inject, không thêm ignore.
     steps:
       - uses: actions/checkout@v4
@@ -69,12 +69,6 @@ jobs:
 
       - name: Check segment contracts
         run: PYTHONPATH=. lint-imports --no-cache
-
-      # Giai đoạn 2: contract ownership chặt (README) — cảnh báo, chưa chặn merge.
-      # Mỗi PR backend giảm vi phạm; contract về 0 thì chuyển sang .importlinter.
-      - name: Strict ownership contracts (warn)
-        continue-on-error: true
-        run: PYTHONPATH=. lint-imports --config .importlinter-strict --no-cache
 
   # -----------------------------------------------------------------------
   # Job 1c: New UI (src/api/static/app) — node:test, bundle fresh, escape rule

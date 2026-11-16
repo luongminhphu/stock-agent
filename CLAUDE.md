@@ -23,7 +23,6 @@ TEST_ON_POSTGRES=1 DATABASE_URL=postgresql+asyncpg://…/db_tam TEST_PG_URL=… 
   pytest tests/characterization tests/readmodel/test_savepoint_sources.py   # như job CI Postgres
 ruff format --check src tests && ruff check src tests
 PYTHONPATH=. lint-imports --no-cache            # contract blocking
-PYTHONPATH=. lint-imports --config .importlinter-strict --no-cache   # contract chặt (cảnh báo)
 mypy src/ --ignore-missing-imports
 node --test src/api/static/app/tests/*.test.js  # JS core
 python build_bundle.py --target app             # CSS giao diện mới (app.bundle.css)
@@ -45,9 +44,8 @@ python -m src.bot                               # Discord bot + scheduler
   inject vào. Ngoại lệ duy nhất là `platform/bootstrap`.
 - **Mỗi PR chạm tối đa 2 segment** (`pr-check.yml`). PR backend thuần không trộn với PR giao diện.
 - **Contract:**
-  - `.importlinter` chặn merge.
-  - `.importlinter-strict` chỉ cảnh báo; contract nào về 0 vi phạm thì chuyển sang
-    `.importlinter`.
+  - `.importlinter` chặn merge: 9 contract, gồm cả 4 contract ownership của Giai đoạn 2
+    (adapters-no-repository, ai-no-domain, portfolio-independent, readmodel-read-only).
   - Không thêm `ignore_imports` để “làm xanh”.
 
 ## Kết quả tính toán
