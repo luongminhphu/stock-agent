@@ -61,6 +61,10 @@ class Settings(BaseSettings):
     market_close_hour: int = 15  # 15:00 ICT (sau ATC ~14:45)
     market_close_minute: int = 15
     market_fetch_always: bool = False  # bypass guard khi cần debug
+    # S-21 (docs/architecture/adr-0001-shared-quote-store.md): > 0 → QuoteService reuses
+    # quotes any process saved to market_quote_cache within N seconds before calling the
+    # broker, so API + bot do not double the calls. 0 = off (per-process fetch as before).
+    quote_shared_max_age_secs: float = 0.0
 
     # Briefing scheduler
     morning_channel_id: str = ""

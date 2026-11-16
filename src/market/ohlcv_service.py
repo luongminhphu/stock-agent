@@ -163,7 +163,7 @@ class _InFlight:
 
 
 class _CandleCache:
-    """Cache in-process, TTL theo từng key, stampede-safe, bounded.
+    """Cache in-process, TTL theo từng key, stampede-safe, bounded (LRU, D-30).
 
     Không dùng platform.AsyncTTLCache vì TTL ở đây phụ thuộc từng key
     (dải đã đóng vs đang chạy).
@@ -185,6 +185,7 @@ class _CandleCache:
         entry = self._store.get(key)
         if entry is not None and time.monotonic() < entry.expires_at:
             self.hits += 1
+            self._touch(key)
             return entry.candles
 
         waiting = self._in_flight.get(key)
@@ -204,6 +205,7 @@ class _CandleCache:
             raise
         else:
             if candles:  # không cache kết quả rỗng — provider có thể trả trễ
+                self._store.pop(key, None)  # re-insert at the most-recent end
                 self._evict_if_needed()
                 self._store[key] = _CacheEntry(
                     candles=candles, expires_at=time.monotonic() + ttl_for(candles)
@@ -220,8 +222,16 @@ class _CandleCache:
         now = time.monotonic()
         for k in [k for k, e in self._store.items() if e.expires_at <= now]:
             del self._store[k]
-        while len(self._store) >= self._max:  # FIFO — dict giữ thứ tự chèn
+        # LRU (D-30): dict order = recency (hits move a key to the end), so the
+        # first key is the least recently used one.
+        while len(self._store) >= self._max:
             self._store.pop(next(iter(self._store)))
+
+    def _touch(self, key: _CacheKey) -> None:
+        """Mark ``key`` most recently used."""
+        entry = self._store.pop(key, None)
+        if entry is not None:
+            self._store[key] = entry
 
     def invalidate(self, ticker: str | None = None) -> None:
         if ticker is None:
