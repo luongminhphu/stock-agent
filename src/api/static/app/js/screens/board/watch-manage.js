@@ -21,10 +21,10 @@ const enc = (t) => encodeURIComponent(String(t).toUpperCase());
 
 export function openNoteDialog({ ticker, onSaved = () => {} }) {
   const P = 'wln';
-  const d = formDialog(P, `Ghi chú theo dõi · ${ticker}`, html`<form class="in form" novalidate>
+  const d = formDialog(P, `Ghi chú Watchlist · ${ticker}`, html`<form class="in form" novalidate>
     <div class="error-summary" role="alert" tabindex="-1" hidden></div>
     ${field(P, 'note', 'Ghi chú', html`<textarea id="${P}-note" name="note" rows="4" maxlength="${NOTE_MAX}" disabled
-      aria-describedby="${P}-note-hint ${P}-note-err"></textarea>`, 'Vì sao theo dõi mã này. Để trống rồi lưu để xoá ghi chú.')}
+      aria-describedby="${P}-note-hint ${P}-note-err"></textarea>`, 'Vì sao đưa mã này vào Watchlist. Để trống rồi lưu để xoá ghi chú.')}
     <div class="form-actions"><button class="btn btn--primary" type="submit" disabled>Lưu ghi chú</button></div>
   </form>`);
   const form = d.querySelector('form');
@@ -60,7 +60,7 @@ export function openNoteDialog({ ticker, onSaved = () => {} }) {
       toast(body.note ? `Đã lưu ghi chú cho ${ticker}.` : `Đã xoá ghi chú của ${ticker}.`);
       onSaved();
     } catch (err) {
-      showFieldErrors(form, summary, P, { note: err?.status === 404 ? `${ticker} không còn trong danh sách theo dõi.` : err?.message || 'Không lưu được, thử lại sau.' });
+      showFieldErrors(form, summary, P, { note: err?.status === 404 ? `${ticker} không còn trong Watchlist.` : err?.message || 'Không lưu được, thử lại sau.' });
     } finally { restore(); }
   });
   d.showModal();
@@ -70,14 +70,14 @@ export function openNoteDialog({ ticker, onSaved = () => {} }) {
 export function openUnwatchDialog({ ticker, held = false, onSaved = () => {} }) {
   return confirmDialog({
     prefix: 'wlr',
-    title: `Bỏ theo dõi ${ticker}?`,
-    body: html`<p>${ticker} sẽ rời danh sách theo dõi, kèm ghi chú và cảnh báo của mã này.</p>
-      ${held ? html`<p class="muted">Vị thế đang nắm không bị ảnh hưởng; mã vẫn hiện ở nhóm “Đang nắm”.</p>` : ''}`,
-    confirmLabel: 'Bỏ theo dõi',
+    title: `Bỏ ${ticker} khỏi Watchlist?`,
+    body: html`<p>${ticker} sẽ rời Watchlist, kèm ghi chú và Alert của mã này.</p>
+      ${held ? html`<p class="muted">Position đang nắm không bị ảnh hưởng; mã vẫn hiện ở nhóm “Holding”.</p>` : ''}`,
+    confirmLabel: 'Bỏ khỏi Watchlist',
     pendingLabel: 'Đang bỏ…',
     onConfirm: async () => {
       await request(`/api/v1/watchlist/${enc(ticker)}`, { method: 'DELETE' });
-      toast(`Đã bỏ theo dõi ${ticker}.`);
+      toast(`Đã bỏ ${ticker} khỏi Watchlist.`);
       onSaved();
     },
   });
@@ -87,13 +87,13 @@ export function openUnwatchDialog({ ticker, held = false, onSaved = () => {} }) 
 export function scanResultView(res) {
   const items = res?.signals?.items ?? [];
   const tone = (v) => (v > 0 ? 'up' : v < 0 ? 'down' : 'ref');
-  return html`<p class="answer-sm">Đã quét <b>${res?.scanned_tickers ?? 0}</b> mã · <b>${res?.triggered ?? 0}</b> mã có cảnh báo kích hoạt.</p>
+  return html`<p class="answer-sm">Đã quét <b>${res?.scanned_tickers ?? 0}</b> mã · <b>${res?.triggered ?? 0}</b> mã có Alert kích hoạt.</p>
     ${items.length ? html`<ul class="todo">${items.map((i) => html`<li><div><a class="tk" href="#/ma/${i.ticker}">${i.ticker}</a>
         <span class="chg ${tone(i.change_pct)} num">${fmtPct((i.change_pct ?? 0) / 100, { digits: 2 })}</span>
-        ${i.has_alerts ? html`<span class="chip chip--warn">${i.alert_count ?? 1} cảnh báo</span>` : ''}</div>
+        ${i.has_alerts ? html`<span class="chip chip--warn">${i.alert_count ?? 1} Alert</span>` : ''}</div>
         ${i.description ? html`<p>${i.description}</p>` : ''}</li>`)}</ul>`
-      : html`<p class="muted">Không có tín hiệu đáng chú ý.</p>`}
-    <p class="footnote">Quét theo giá và cảnh báo đã đặt — không gọi AI, không phải khuyến nghị.</p>`;
+      : html`<p class="muted">Không có Signal đáng chú ý.</p>`}
+    <p class="footnote">Quét theo giá và Alert đã đặt — không gọi AI, không phải khuyến nghị.</p>`;
 }
 
 export async function runScan(button, { onDone = () => {} } = {}) {
@@ -101,8 +101,8 @@ export async function runScan(button, { onDone = () => {} } = {}) {
   try {
     const res = await post('/api/v1/watchlist/scan');
     // Reload after the result is read and closed, so the dialog's focus return is not lost.
-    openDialog({ title: 'Kết quả quét theo dõi', body: scanResultView(res) }).addEventListener('close', () => onDone(res), { once: true });
+    openDialog({ title: 'Kết quả quét Watchlist', body: scanResultView(res) }).addEventListener('close', () => onDone(res), { once: true });
   } catch (err) {
-    toast(err?.message || 'Không quét được danh sách theo dõi.', { error: true });
+    toast(err?.message || 'Không quét được Watchlist.', { error: true });
   } finally { restore(); }
 }

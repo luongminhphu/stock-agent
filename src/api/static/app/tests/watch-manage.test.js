@@ -19,10 +19,10 @@ test('scan result: counts, signed change with arrow class, escaped description',
   assert.match(out, /Đã quét <b>4<\/b> mã · <b>1<\/b> mã/);
   assert.match(out, /chg up num">\+3,25%/);
   assert.match(out, /chg down num">−1,50%/);
-  assert.match(out, /2 cảnh báo/);
+  assert.match(out, /2 Alert/);
   assert.match(out, /Vượt &lt;đỉnh&gt; 20 phiên/);
   assert.match(out, /không gọi AI/);
-  assert.match(String(scanResultView({ scanned_tickers: 0, triggered: 0, signals: { items: [] } })), /Không có tín hiệu/);
+  assert.match(String(scanResultView({ scanned_tickers: 0, triggered: 0, signals: { items: [] } })), /Không có Signal/);
 });
 
 test('board rows: note / unwatch buttons only on watched rows, labelled with the ticker', () => {
@@ -32,7 +32,7 @@ test('board rows: note / unwatch buttons only on watched rows, labelled with the
     { ticker: 'VNM', held: false, watched: true, evidence: ev, plan: null },
   ];
   const out = String(boardTable('t', 'cap', rows, { min: -0.2, max: 0.2 }));
-  assert.match(out, /data-watch-note="VNM" aria-label="Ghi chú theo dõi VNM"/);
-  assert.match(out, /data-watch-remove="VNM" aria-label="Bỏ theo dõi VNM"/);
+  assert.match(out, /data-watch-note="VNM" aria-label="Ghi chú Watchlist VNM"/);
+  assert.match(out, /data-watch-remove="VNM" aria-label="Bỏ VNM khỏi Watchlist"/);
   assert.doesNotMatch(out, /data-watch-remove="FPT"/);
 });

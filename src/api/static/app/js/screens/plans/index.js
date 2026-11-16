@@ -12,9 +12,9 @@ import { evaluateDecision, replayDecision } from './decision-actions.js';
 export function section(key) {
   return {
     mount(el) {
-      const label = SECTIONS.find((s) => s.key === key)?.label ?? 'Kế hoạch';
+      const label = SECTIONS.find((s) => s.key === key)?.label ?? 'Plan';
       render(el, html`<section class="plans">
-        <h1 class="page-title" tabindex="-1">${key === 'ke-hoach' ? 'Kế hoạch' : `Kế hoạch · ${label}`}</h1>
+        <h1 class="page-title" tabindex="-1">${key === 'ke-hoach' ? 'Plan' : `Plan · ${label}`}</h1>
         ${subNav(key)}<div data-body></div></section>`);
       const body = el.querySelector('[data-body]');
       const store = createStore((_, signal) => get('/api/v2/screens/plans', { signal }), { isEmpty: () => false });

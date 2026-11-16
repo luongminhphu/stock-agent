@@ -17,7 +17,7 @@ import { mainHorizon, planLevels, tickerView } from './view.js';
 export function mount(el, { ticker }) {
   const t = String(ticker).toUpperCase();
   render(el, html`<section class="ticker">
-    <a class="back" href="#/danh-muc">← Danh mục</a>
+    <a class="back" href="#/danh-muc">← Portfolio</a>
     <h1 class="page-title tk-title" tabindex="-1">${t}</h1>
     <div data-body></div></section>`);
   document.title = `${t} · stock-agent`;
@@ -38,7 +38,7 @@ export function mount(el, { ticker }) {
     if (handled) {
       if (state.status === 'error' && state.error?.code === 'TICKER_NOT_FOUND') {
         render(body, html`<div class="state"><strong>Không tìm thấy mã ${t}.</strong>
-          <a class="btn" href="#/danh-muc">Về Danh mục</a></div>`);
+          <a class="btn" href="#/danh-muc">Về Portfolio</a></div>`);
       }
       return;
     }
@@ -58,7 +58,7 @@ export function mount(el, { ticker }) {
       disposers.push(episodesChart(ep, {
         returns: d.evidence.episodes.map((e) => e.ret),
         median: mainHorizon(d.evidence)?.median ?? null,
-        label: `Kết quả từng đợt tiền lệ của ${t}`,
+        label: `Kết quả từng đợt Base rate của ${t}`,
       }));
     }
   };

@@ -9,8 +9,8 @@ import { openSimConfig, openSimReset, toggleSim } from './sim-dialog.js';
 
 export function mount(el) {
   render(el, html`<section class="sim">
-    <h1 class="page-title" tabindex="-1">Giả lập VN30F</h1>
-    <nav class="subnav" aria-label="Mục trong Phái sinh"><a href="#/phai-sinh">Sổ và phòng hộ</a><a href="#/phai-sinh/gia-lap" aria-current="page">Giả lập</a></nav>
+    <h1 class="page-title" tabindex="-1">Simulator VN30F</h1>
+    <nav class="subnav" aria-label="Mục trong Derivatives"><a href="#/phai-sinh">Book và Hedge</a><a href="#/phai-sinh/gia-lap" aria-current="page">Simulator</a></nav>
     <div data-body></div></section>`);
   const body = el.querySelector('[data-body]');
   const store = createStore((_, signal) => get('/api/v1/derivatives/sim', { signal }), { isEmpty: () => false });

@@ -97,7 +97,7 @@ export function mountSearchBox({ input, list, onPick }) {
       if (active >= 0) { pick(items[active].ticker); return; }
       const typed = input.value.trim().toUpperCase();
       if (TICKER_RE.test(typed)) { pick(typed); return; }
-      input.setCustomValidity('Nhập mã cổ phiếu, ví dụ FPT.');
+      input.setCustomValidity('Nhập Ticker, ví dụ FPT.');
       input.reportValidity();
     } else if (e.key === 'Escape') {
       if (!list.hidden) { e.preventDefault(); open(false); } else if (input.value) { e.preventDefault(); input.value = ''; }

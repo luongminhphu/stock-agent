@@ -11,8 +11,8 @@ export function buildWatch({ ticker, note }) {
   const t = String(ticker ?? '').trim().toUpperCase();
   const n = String(note ?? '').trim();
   const errors = {};
-  if (!t) errors.ticker = 'Nhập mã cổ phiếu, ví dụ FPT.';
-  else if (!/^[A-Z0-9]{3,10}$/.test(t)) errors.ticker = 'Mã chỉ gồm chữ và số, 3–10 ký tự.';
+  if (!t) errors.ticker = 'Nhập Ticker, ví dụ FPT.';
+  else if (!/^[A-Z0-9]{3,10}$/.test(t)) errors.ticker = 'Ticker chỉ gồm chữ và số, 3–10 ký tự.';
   if (n.length > 500) errors.note = 'Ghi chú dài quá 500 ký tự.';
   if (Object.keys(errors).length) return { errors };
   return { body: n ? { ticker: t, note: n } : { ticker: t } };
@@ -21,13 +21,13 @@ export function buildWatch({ ticker, note }) {
 export function openWatchDialog({ existing = [], onSaved = () => {} } = {}) {
   const P = 'wl';
   const have = new Set(existing.map((t) => t.toUpperCase()));
-  const d = formDialog(P, 'Thêm mã theo dõi', html`<form class="in form" novalidate>
+  const d = formDialog(P, 'Thêm mã vào Watchlist', html`<form class="in form" novalidate>
     <div class="error-summary" role="alert" tabindex="-1" hidden></div>
-    ${field(P, 'ticker', 'Mã cổ phiếu', html`<input id="${P}-ticker" name="ticker" list="${P}-opts" autocomplete="off" autocapitalize="characters"
+    ${field(P, 'ticker', 'Ticker', html`<input id="${P}-ticker" name="ticker" list="${P}-opts" autocomplete="off" autocapitalize="characters"
       spellcheck="false" maxlength="10" aria-describedby="${P}-ticker-hint ${P}-ticker-err"><datalist id="${P}-opts"></datalist>`, 'Gõ vài chữ đầu để xem gợi ý.')}
     ${field(P, 'note', 'Ghi chú (tuỳ chọn)', html`<textarea id="${P}-note" name="note" rows="2" maxlength="500" aria-describedby="${P}-note-hint ${P}-note-err"></textarea>`,
-      'Vì sao theo dõi mã này — để sau nhìn lại.')}
-    <div class="form-actions"><button class="btn btn--primary" type="submit">Thêm vào theo dõi</button></div>
+      'Vì sao đưa mã này vào Watchlist — để sau nhìn lại.')}
+    <div class="form-actions"><button class="btn btn--primary" type="submit">Thêm vào Watchlist</button></div>
   </form>`);
   const form = d.querySelector('form');
   const summary = d.querySelector('.error-summary');
@@ -56,7 +56,7 @@ export function openWatchDialog({ existing = [], onSaved = () => {} } = {}) {
     e.preventDefault();
     const { body, errors } = buildWatch(Object.fromEntries(new FormData(form)));
     if (errors) { showFieldErrors(form, summary, P, errors); return; }
-    if (have.has(body.ticker)) { showFieldErrors(form, summary, P, { ticker: `${body.ticker} đã có trong danh mục.` }); return; }
+    if (have.has(body.ticker)) { showFieldErrors(form, summary, P, { ticker: `${body.ticker} đã có trong Portfolio.` }); return; }
     showFieldErrors(form, summary, P, {});
     const restore = pending(submit, 'Đang thêm…');
     try {
@@ -68,10 +68,10 @@ export function openWatchDialog({ existing = [], onSaved = () => {} } = {}) {
       if (!listed) { showFieldErrors(form, summary, P, { ticker: `Không thấy mã ${body.ticker} trong danh sách niêm yết.` }); return; }
       await post('/api/v1/watchlist', body);
       d.close();
-      toast(`Đã thêm ${body.ticker} vào theo dõi.`);
+      toast(`Đã thêm ${body.ticker} vào Watchlist.`);
       onSaved(body.ticker);
     } catch (err) {
-      showFieldErrors(form, summary, P, { ticker: err?.status === 409 ? `${body.ticker} đã có trong danh sách theo dõi.` : err?.message || 'Không thêm được, thử lại sau.' });
+      showFieldErrors(form, summary, P, { ticker: err?.status === 409 ? `${body.ticker} đã có trong Watchlist.` : err?.message || 'Không thêm được, thử lại sau.' });
     } finally { restore(); }
   });
   d.showModal();

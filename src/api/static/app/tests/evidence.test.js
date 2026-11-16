@@ -43,13 +43,13 @@ test('tally: above 30 episodes cells are grouped and the grouping is stated', ()
 
 test('tally: no episodes', () => {
   assert.deepEqual(tallyCells(0, 0).cells, []);
-  assert.match(String(tally(0, 0)), /Chưa có đợt tiền lệ/);
+  assert.match(String(tally(0, 0)), /Chưa có Base rate/);
 });
 
 test('lean chips are neutral (shape + text), plan lights keep status classes', () => {
-  assert.equal(String(leanChip('NGHIENG_MUA')), '<span class="chip chip--lean-buy">Nghiêng mua</span>');
-  assert.equal(String(leanChip('NGHIENG_TRANH')), '<span class="chip chip--lean-avoid">Nghiêng tránh</span>');
+  assert.equal(String(leanChip('NGHIENG_MUA')), '<span class="chip chip--lean-buy">Lean buy</span>');
+  assert.equal(String(leanChip('NGHIENG_TRANH')), '<span class="chip chip--lean-avoid">Lean avoid</span>');
   assert.equal(String(leanChip('???')), '<span class="chip chip--lean-none">Không kết luận</span>');
-  assert.equal(String(planChip('do')), '<span class="chip chip--bad">Kế hoạch sai</span>');
-  assert.equal(String(planChip(undefined)), '<span class="chip chip--none">Chưa có kế hoạch</span>');
+  assert.equal(String(planChip('do')), '<span class="chip chip--bad">Plan sai</span>');
+  assert.equal(String(planChip(undefined)), '<span class="chip chip--none">Chưa có Plan</span>');
 });

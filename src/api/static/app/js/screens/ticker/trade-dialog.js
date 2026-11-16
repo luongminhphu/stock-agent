@@ -8,18 +8,18 @@ import { toast } from '../../components/feedback.js';
 import { aiErrorMessage, field, parseNumber, pending, showFieldErrors, wireSummary } from '../../components/form-field.js';
 import { sizingView } from './position-manage.js';
 
-const SIDES = { BUY: 'Mua', SELL: 'Bán' };
+const SIDES = { BUY: 'Buy', SELL: 'Sell' };
 
 /** Pure: validate and build the request. `held` = shares currently held (for SELL). */
 export function buildTrade({ ticker, side, qty, price, rationale, planId = null, adviceId = null, held = 0 }) {
   const errors = {};
-  if (!SIDES[side]) errors.side = 'Chọn Mua hoặc Bán.';
+  if (!SIDES[side]) errors.side = 'Chọn Buy hoặc Sell.';
   const q = parseNumber(qty);
-  if (q === null) errors.qty = 'Nhập khối lượng.';
-  else if (!(Number.isInteger(q) && q > 0)) errors.qty = 'Khối lượng phải là số nguyên dương.';
+  if (q === null) errors.qty = 'Nhập Qty.';
+  else if (!(Number.isInteger(q) && q > 0)) errors.qty = 'Qty phải là số nguyên dương.';
   else if (side === 'SELL' && q > held) errors.qty = `Chỉ đang nắm ${fmtPrice(held)} cp.`;
   const p = parseNumber(price);
-  if (p === null) errors.price = 'Nhập giá khớp.';
+  if (p === null) errors.price = 'Nhập Fill price.';
   else if (!(p > 0)) errors.price = 'Giá phải là số dương, ví dụ 124600.';
   const why = (rationale ?? '').trim();
   if (why.length > 2000) errors.rationale = 'Lý do dài quá 2.000 ký tự.';
@@ -54,12 +54,12 @@ export function openTradeDialog({ ticker, side = 'BUY', price = null, held = 0, 
       <fieldset class="field" data-field="side"><legend>Lệnh</legend>
         <div class="segmented">
           <label><input type="radio" name="side" value="BUY" ${side === 'BUY' ? 'checked' : ''}> Mua</label>
-          <label><input type="radio" name="side" value="SELL" ${side === 'SELL' ? 'checked' : ''} ${held > 0 ? '' : 'disabled'}> Bán</label>
+          <label><input type="radio" name="side" value="SELL" ${side === 'SELL' ? 'checked' : ''} ${held > 0 ? '' : 'disabled'}> Sell</label>
         </div>${held > 0 ? html`<p class="hint">Đang nắm ${fmtPrice(held)} cp.</p>` : html`<p class="hint">Chưa nắm mã này nên chưa bán được.</p>`}
         <p class="field-error" id="${P}-side-err" hidden></p></fieldset>
       <div class="field-row">
-        ${field(P, 'qty', 'Khối lượng (cp)', html`<input id="${P}-qty" name="qty" inputmode="numeric" autocomplete="off" required aria-describedby="${P}-qty-err">`)}
-        ${field(P, 'price', 'Giá khớp (đ)', html`<input id="${P}-price" name="price" inputmode="decimal" autocomplete="off" required
+        ${field(P, 'qty', 'Qty (cp)', html`<input id="${P}-qty" name="qty" inputmode="numeric" autocomplete="off" required aria-describedby="${P}-qty-err">`)}
+        ${field(P, 'price', 'Fill price (đ)', html`<input id="${P}-price" name="price" inputmode="decimal" autocomplete="off" required
           value="${price ? String(Math.round(price)) : ''}" aria-describedby="${P}-price-err">`)}
       </div>
       <p class="total" aria-live="polite" data-total></p>
@@ -83,7 +83,7 @@ export function openTradeDialog({ ticker, side = 'BUY', price = null, held = 0, 
     const v = values();
     const q = parseNumber(v.qty), p = parseNumber(v.price);
     total.textContent = q > 0 && p > 0 ? `${SIDES[v.side] ?? ''} ${fmtPrice(q)} cp × ${fmtPrice(p)} = ${fmtPrice(q * p)} đ (chưa gồm phí)` : '';
-    submit.textContent = `Ghi lệnh ${(SIDES[v.side] ?? '').toLowerCase()}`.trim();
+    submit.textContent = `Ghi lệnh ${SIDES[v.side] ?? ''}`.trim();
   };
   form.addEventListener('input', updateTotal);
   // Sizing preview (advisory, no AI) for BUY: on open and when side/price change.
@@ -139,7 +139,7 @@ export function openTradeDialog({ ticker, side = 'BUY', price = null, held = 0, 
     try {
       const res = await post(path, body);
       d.close();
-      toast(`Đã ghi lệnh ${SIDES[v.side].toLowerCase()} ${fmtPrice(res.qty)} ${ticker} giá ${fmtPrice(res.price)}.`);
+      toast(`Đã ghi lệnh ${SIDES[v.side]} ${fmtPrice(res.qty)} ${ticker} giá ${fmtPrice(res.price)}.`);
       onSaved(res);
     } catch (err) {
       showFieldErrors(form, summary, P, { [err?.status === 422 ? 'qty' : 'price']: err?.message || 'Không ghi được lệnh, thử lại sau.' });

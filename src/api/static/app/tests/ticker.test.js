@@ -32,29 +32,29 @@ test('answer: natural frequency sentence first, probability with its base and ra
 test('answer: too few episodes says so and shows no probability', () => {
   const out = String(answerView('MWG', { ...EV, horizons: [{ ...H120, episodes: 3, wins: 1 }] }));
   assert.match(out, /mới có <b>3<\/b> lần[\s\S]*chưa đủ để kết luận/);
-  assert.doesNotMatch(out, /Xác suất lãi/);
-  assert.match(String(answerView('X', null)), /Chưa tính được tiền lệ/);
+  assert.doesNotMatch(out, /Probability lãi/);
+  assert.match(String(answerView('X', null)), /Chưa tính được Base rate/);
 });
 
 test('state, plan, journal; API text is escaped', () => {
   assert.match(String(stateView(EV)), /Xu hướng[\s\S]*Giá dưới MA50[\s\S]*Định giá[\s\S]*không dùng để so khớp/);
   const plan = String(planView('FPT', DATA));
   assert.match(plan, /Cần xem lại/);
-  assert.match(plan, /Mức chấp nhận sai<\/dt><dd>108\.000/);
-  assert.match(String(planView('FPT', { ...DATA, plan: null })), /Chưa có kế hoạch cho FPT/);
+  assert.match(plan, /Stop-loss<\/dt><dd>108\.000/);
+  assert.match(String(planView('FPT', { ...DATA, plan: null })), /Chưa có Plan cho FPT/);
   const log = String(journalView('FPT', DATA));
-  assert.match(log, /<b>Mua<\/b>[\s\S]*Đúng \+5,5%/);
+  assert.match(log, /<b>Buy<\/b>[\s\S]*Đúng \+5,5%/);
   assert.match(log, /&lt;b&gt;vào&lt;\/b&gt;/);
-  assert.deepEqual(planLevels(DATA.plan).map((l) => l.label), ['Mức sai', 'Mục tiêu', 'Giá vào']);
+  assert.deepEqual(planLevels(DATA.plan).map((l) => l.label), ['Stop-loss', 'Target', 'Entry']);
 });
 
 test('ticker view: price tone + partial notices', () => {
   const out = String(tickerView('FPT', { data: DATA, meta: { partial: ['journal'] } }));
   assert.match(out, /124\.600[\s\S]*class="chg up num">\+0,89%/);
-  assert.match(out, /Đang nắm <b class="num">1\.000<\/b> cp/);
+  assert.match(out, /Holding <b class="num">1\.000<\/b> cp/);
   assert.match(out, /Chưa tải được nhật ký/);
   const ceil = String(tickerView('MWG', { data: { ...DATA, quote: { ...DATA.quote, price: 132100, change_ratio: 0.0696 } }, meta: {} }));
-  assert.match(ceil, /class="chg ceil num">\+6,96% trần/);
+  assert.match(ceil, /class="chg ceil num">\+6,96% Ceiling/);
 });
 
 test('decision form: validation and request body', () => {

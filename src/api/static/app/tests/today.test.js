@@ -23,7 +23,7 @@ test('brief: AI label + link to numbers, escaped; empty state offers generation'
   assert.match(out, /Thị trường chờ &lt;b&gt;dữ liệu&lt;\/b&gt;/);
   assert.match(out, /class="ai-note"><a href="#\/danh-muc">xem số liệu/);
   assert.match(out, /Việc nên làm[\s\S]*Xem lại HPG/);
-  assert.doesNotMatch(out, /Cảnh báo trong danh sách theo dõi/);
+  assert.doesNotMatch(out, /Alert trong Watchlist/);
   const empty = String(briefView(null, 'eod'));
   assert.match(empty, /Chưa có brief cuối phiên/);
   assert.match(empty, /data-generate="eod"/);
@@ -32,11 +32,11 @@ test('brief: AI label + link to numbers, escaped; empty state offers generation'
 test('attention + plans + decisions', () => {
   assert.match(String(attentionView(ATT)), /href="#\/ma\/HPG"[\s\S]*Trong ngày[\s\S]*Quá hạn xem lại/);
   const watch = String(plansView(PLANS));
-  assert.match(watch, /HPG[\s\S]*Kế hoạch sai[\s\S]*VNM[\s\S]*Chưa kiểm tra/);
+  assert.match(watch, /HPG[\s\S]*Plan sai[\s\S]*VNM[\s\S]*Chưa kiểm tra/);
   assert.doesNotMatch(watch, /Đúng hướng/);
-  assert.match(watch, /1 kế hoạch khác đang đúng kế hoạch/);
+  assert.match(watch, /1 Plan khác đang đúng Plan/);
   assert.match(String(plansView(PLANS, { all: true })), /Đúng hướng/);
-  assert.match(String(decisionsView(DEC)), /FPT[\s\S]*<b>Bán<\/b>[\s\S]*124\.600/);
+  assert.match(String(decisionsView(DEC)), /FPT[\s\S]*<b>Sell<\/b>[\s\S]*124\.600/);
   assert.match(String(decisionsView([])), /chưa ghi quyết định nào/);
 });
 
@@ -48,5 +48,5 @@ test('phase layouts', () => {
   const s = String(todayView({ data: { phase: 'session', brief: null, attention: ATT, plans: PLANS, decisions: [] }, meta: {} }));
   assert.doesNotMatch(s, /h-brief/);
   const e = String(todayView({ data: { phase: 'eod', brief: null, attention: [], plans: PLANS, decisions: DEC }, meta: {} }));
-  assert.match(e, /Đèn kế hoạch[\s\S]*Quyết định hôm nay/);
+  assert.match(e, /Plan status[\s\S]*Quyết định hôm nay/);
 });

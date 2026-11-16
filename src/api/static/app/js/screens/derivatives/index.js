@@ -9,8 +9,8 @@ import { openCloseDialog, openPositionDialog } from './position-dialog.js';
 
 export function mount(el) {
   render(el, html`<section class="derivatives">
-    <h1 class="page-title" tabindex="-1">Phái sinh</h1>
-    <nav class="subnav" aria-label="Mục trong Phái sinh"><a href="#/phai-sinh" aria-current="page">Sổ và phòng hộ</a><a href="#/phai-sinh/gia-lap">Giả lập</a></nav>
+    <h1 class="page-title" tabindex="-1">Derivatives</h1>
+    <nav class="subnav" aria-label="Mục trong Derivatives"><a href="#/phai-sinh" aria-current="page">Book và Hedge</a><a href="#/phai-sinh/gia-lap">Simulator</a></nav>
     <div data-body></div></section>`);
   const body = el.querySelector('[data-body]');
   const store = createStore((_, signal) => get('/api/v2/screens/derivatives', { signal }), { isEmpty: () => false });

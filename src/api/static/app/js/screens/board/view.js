@@ -8,8 +8,8 @@ import { numTable } from '../../components/num-table.js';
 
 export const FILTERS = [
   { key: 'all', label: 'Tất cả' },
-  { key: 'held', label: 'Đang nắm' },
-  { key: 'watched', label: 'Theo dõi' },
+  { key: 'held', label: 'Holding' },
+  { key: 'watched', label: 'Watchlist' },
   { key: 'review', label: 'Cần xem lại' },
 ];
 
@@ -28,17 +28,17 @@ const tone = (v) => (v > 0 ? 'up' : v < 0 ? 'down' : 'ref');
 function tickerCell(r) {
   const sub = r.held
     ? html`${fmtPrice(r.qty)} cp · <span class="chg ${tone(r.pnl)}">${fmtPct(r.pnl, { digits: 2 })}</span>`
-    : 'theo dõi';
+    : 'Watchlist';
   return html`<a class="tk" href="#/ma/${r.ticker}">${r.ticker}</a><small>${sub}</small>`;
 }
 
 function priceCell(r) {
-  const weight = r.held && r.weight != null ? html`<small>${fmtPct(r.weight, { sign: false })} danh mục</small>` : '';
+  const weight = r.held && r.weight != null ? html`<small>Weight ${fmtPct(r.weight, { sign: false })}</small>` : '';
   return html`${fmtPrice(r.price)}${weight}`;
 }
 
 function evidenceCell(r) {
-  if (r.evidence_error) return html`<span class="muted">Chưa tính được tiền lệ.</span>`;
+  if (r.evidence_error) return html`<span class="muted">Chưa tính được Base rate.</span>`;
   const e = r.evidence;
   return html`<span class="ev">${tally(e.wins ?? 0, e.episodes)} ${freq(e.wins ?? 0, e.episodes)}</span>`;
 }
@@ -55,8 +55,8 @@ function actCell(r) {
   const light = r.plan ? (r.plan.light ?? 'unchecked') : null;
   return html`<span class="act">${leanChip(r.evidence.suggestion)}${r.held || r.plan ? planChip(light) : ''}${
     r.drawdown_flag === 'sau_hon_tien_le' ? html`<span class="chip chip--warn">Lỗ sâu hơn mức sụt thường gặp</span>` : ''}</span>${
-    r.watched ? html`<span class="row-actions"><button type="button" class="btn btn--quiet" data-watch-note="${r.ticker}" aria-label="Ghi chú theo dõi ${r.ticker}">Ghi chú</button>
-      <button type="button" class="btn btn--quiet" data-watch-remove="${r.ticker}" aria-label="Bỏ theo dõi ${r.ticker}">Bỏ theo dõi</button></span>` : ''}`;
+    r.watched ? html`<span class="row-actions"><button type="button" class="btn btn--quiet" data-watch-note="${r.ticker}" aria-label="Ghi chú Watchlist ${r.ticker}">Ghi chú</button>
+      <button type="button" class="btn btn--quiet" data-watch-remove="${r.ticker}" aria-label="Bỏ ${r.ticker} khỏi Watchlist">Bỏ khỏi Watchlist</button></span>` : ''}`;
 }
 
 export function boardTable(id, caption, rows, domain) {
@@ -64,11 +64,11 @@ export function boardTable(id, caption, rows, domain) {
     id,
     caption,
     columns: [
-      { key: 'tk', label: 'Mã', rowHeader: true, cell: tickerCell },
+      { key: 'tk', label: 'Ticker', rowHeader: true, cell: tickerCell },
       { key: 'px', label: 'Giá', align: 'r', cell: priceCell },
       { key: 'ev', label: 'Bằng chứng (120 phiên)', cell: evidenceCell },
       { key: 'rg', label: 'Khoảng kết quả 10%–90%', cell: (r) => rangeCell(r, domain) },
-      { key: 'act', label: 'Gợi ý · kế hoạch', cell: actCell },
+      { key: 'act', label: 'Gợi ý · Plan', cell: actCell },
     ],
     rows,
   });
@@ -76,26 +76,26 @@ export function boardTable(id, caption, rows, domain) {
 
 export function heroView(s) {
   const prob = s.weighted_win_prob == null
-    ? kpi({ label: 'Đợt tiền lệ có lãi (theo tỉ trọng)', value: '—', sub: 'Chưa đủ tiền lệ ở các mã đang nắm' })
+    ? kpi({ label: 'Sample có lãi (theo Weight)', value: '—', sub: 'Chưa đủ Base rate ở các mã Holding' })
     : kpi({
-      label: 'Đợt tiền lệ có lãi (theo tỉ trọng)',
+      label: 'Sample có lãi (theo Weight)',
       value: fmtPct(s.weighted_win_prob, { sign: false, digits: 0 }),
-      sub: s.holdings_episodes ? `${s.holdings_wins}/${s.holdings_episodes} đợt ở các mã đang nắm` : '',
+      sub: s.holdings_episodes ? `${s.holdings_wins}/${s.holdings_episodes} đợt ở các mã Holding` : '',
     });
   const L = s.plan_lights;
   return html`<div class="hero">
-    ${kpi({ label: 'Danh mục', value: fmtPrice(s.portfolio_value), sub: `${s.holdings} mã đang nắm · ${s.watchlist_only} theo dõi` })}
+    ${kpi({ label: 'Portfolio', value: fmtPrice(s.portfolio_value), sub: `${s.holdings} mã Holding · ${s.watchlist_only} Watchlist` })}
     ${prob}
-    ${kpi({ label: 'Đèn kế hoạch', value: `${L.xanh} · ${L.vang} · ${L.do}`, sub: `đúng · cần xem lại · sai${L.none ? ` · ${L.none} chưa có` : ''}` })}
+    ${kpi({ label: 'Plan status', value: `${L.xanh} · ${L.vang} · ${L.do}`, sub: `đúng · cần xem lại · sai${L.none ? ` · ${L.none} chưa có` : ''}` })}
     ${kpi({
-      label: 'Lệch khỏi tiền lệ',
+      label: 'Lệch khỏi Base rate',
       value: String(s.abnormal_drawdowns.length),
       sub: s.abnormal_drawdowns.length ? `${s.abnormal_drawdowns.join(', ')} lỗ sâu hơn mức sụt thường gặp` : 'Không mã nào lỗ sâu bất thường',
     })}
   </div>`;
 }
 
-const PARTIAL = { plans: 'Chưa tải được đèn kế hoạch.', quotes: 'Chưa lấy được giá mới; lãi/lỗ tính theo giá gần nhất có được.' };
+const PARTIAL = { plans: 'Chưa tải được Plan status.', quotes: 'Chưa lấy được giá mới; P&L tính theo giá gần nhất có được.' };
 
 export function boardView({ data, meta }, filter) {
   const rows = applyFilter(data.rows, filter);
@@ -106,17 +106,17 @@ export function boardView({ data, meta }, filter) {
   return html`
     ${heroView(data.summary)}
     ${(meta.partial ?? []).map((p) => html`<p class="notice" role="status">${PARTIAL[p] ?? 'Một phần số liệu chưa tải được.'}</p>`)}
-    <div class="filters" role="group" aria-label="Lọc danh mục">
+    <div class="filters" role="group" aria-label="Lọc Portfolio">
       ${FILTERS.map((f) => html`<button type="button" class="btn" data-filter="${f.key}" aria-pressed="${String(f.key === filter)}">${f.label} · ${count(f.key)}</button>`)}
       <span class="legend" aria-hidden="true"><span><i class="w"></i>1 đợt có lãi</span><span><i class="l"></i>1 đợt lỗ</span></span>
-      <button type="button" class="btn" data-watch-add>Thêm mã theo dõi</button>
-      <button type="button" class="btn" data-watch-scan>Quét theo dõi</button>
+      <button type="button" class="btn" data-watch-add>Thêm mã vào Watchlist</button>
+      <button type="button" class="btn" data-watch-scan>Quét Watchlist</button>
     </div>
-    ${held.length ? html`<section class="board-group" aria-labelledby="g-held"><h2 id="g-held">Đang nắm <span>${held.length} mã</span></h2>
-      ${boardTable('held', 'Các mã đang nắm', held, domain)}</section>` : ''}
-    ${watched.length ? html`<section class="board-group" aria-labelledby="g-watch"><h2 id="g-watch">Theo dõi <span>${watched.length} mã</span></h2>
-      ${boardTable('watch', 'Các mã đang theo dõi', watched, domain)}</section>` : ''}
+    ${held.length ? html`<section class="board-group" aria-labelledby="g-held"><h2 id="g-held">Holding <span>${held.length} mã</span></h2>
+      ${boardTable('held', 'Các mã Holding', held, domain)}</section>` : ''}
+    ${watched.length ? html`<section class="board-group" aria-labelledby="g-watch"><h2 id="g-watch">Watchlist <span>${watched.length} mã</span></h2>
+      ${boardTable('watch', 'Các mã trong Watchlist', watched, domain)}</section>` : ''}
     ${!rows.length ? html`<p class="state">Không có mã nào khớp bộ lọc này.</p>` : ''}
     <p class="footnote">Thống kê các lần chính mã đó ở trạng thái tương tự trong quá khứ — không phải dự báo, không phải khuyến nghị.
-      Tiền lệ tới phiên ${fmtDate(meta.as_of)} · số liệu lúc ${fmtTime(meta.generated_at)}.</p>`;
+      Base rate tới phiên ${fmtDate(meta.as_of)} · số liệu lúc ${fmtTime(meta.generated_at)}.</p>`;
 }

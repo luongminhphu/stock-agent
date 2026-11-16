@@ -8,7 +8,7 @@ test('watch: uppercases, trims, note optional', () => {
 });
 
 test('watch: invalid tickers rejected next to the field', () => {
-  assert.match(buildWatch({ ticker: '' }).errors.ticker, /Nhập mã/);
+  assert.match(buildWatch({ ticker: '' }).errors.ticker, /Nhập Ticker/);
   assert.match(buildWatch({ ticker: 'F-T' }).errors.ticker, /chữ và số/);
   assert.match(buildWatch({ ticker: 'AB' }).errors.ticker, /3–10/);
 });

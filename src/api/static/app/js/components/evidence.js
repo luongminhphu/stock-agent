@@ -23,24 +23,24 @@ export function tallyCells(wins, n) {
 export function tally(wins, n, { large = false } = {}) {
   const { cells, per, insufficient } = tallyCells(wins, n);
   const cls = `tally${large ? ' tally--lg' : ''}`;
-  if (!n) return html`<span class="${cls}" role="img" aria-label="Chưa có đợt tiền lệ"></span>`;
+  if (!n) return html`<span class="${cls}" role="img" aria-label="Chưa có Base rate"></span>`;
   const label = insufficient ? `${n} đợt — chưa đủ để kết luận` : `${wins} trên ${n} đợt có lãi`;
   const marks = html`<span class="${cls}" role="img" aria-label="${label}">${cells.map((c) => html`<i class="${c}"></i>`)}</span>`;
   return per > 1 ? html`${marks}<small class="tally-note" aria-hidden="true">1 ô ≈ ${per} đợt</small>` : marks;
 }
 
 export function freq(wins, n) {
-  if (!n) return html`<span class="freq num">0 đợt<small>chưa có tiền lệ</small></span>`;
+  if (!n) return html`<span class="freq num">0 đợt<small>chưa có Base rate</small></span>`;
   if (n < MIN_EPISODES) return html`<span class="freq num">${n} đợt<small>quá ít để kết luận</small></span>`;
-  return html`<span class="freq num">${wins}/${n}<small>đợt có lãi · tin ${confidenceLabel(n)}</small></span>`;
+  return html`<span class="freq num">${wins}/${n}<small>đợt có lãi · Confidence ${confidenceLabel(n)}</small></span>`;
 }
 
 // Statistical leans are shown neutrally — shape + text only, never buy/sell colours (MASTER §1.3).
 // Full class names are written out so PurgeCSS finds them without a safelist entry.
 const LEAN = {
-  NGHIENG_MUA: ['chip--lean-buy', 'Nghiêng mua'],
-  NGHIENG_TRANH: ['chip--lean-avoid', 'Nghiêng tránh'],
-  TRUNG_TINH: ['chip--lean-neutral', 'Trung tính'],
+  NGHIENG_MUA: ['chip--lean-buy', 'Lean buy'],
+  NGHIENG_TRANH: ['chip--lean-avoid', 'Lean avoid'],
+  TRUNG_TINH: ['chip--lean-neutral', 'Neutral'],
   KHONG_DU_TIEN_LE: ['chip--lean-none', 'Không kết luận'],
 };
 export function leanChip(suggestion) {
@@ -49,14 +49,14 @@ export function leanChip(suggestion) {
 }
 
 const LIGHT = {
-  xanh: ['chip--ok', 'Đúng kế hoạch'],
+  xanh: ['chip--ok', 'Đúng Plan'],
   vang: ['chip--warn', 'Cần xem lại'],
-  do: ['chip--bad', 'Kế hoạch sai'],
-  xam: ['chip--none', 'Kế hoạch đã đóng'],
+  do: ['chip--bad', 'Plan sai'],
+  xam: ['chip--none', 'Plan đã đóng'],
   unchecked: ['chip--none', 'Chưa kiểm tra'], // plan exists, the after-close check has not run yet
 };
 export function planChip(light) {
-  const [cls, label] = LIGHT[light] ?? ['chip--none', 'Chưa có kế hoạch'];
+  const [cls, label] = LIGHT[light] ?? ['chip--none', 'Chưa có Plan'];
   return html`<span class="chip ${cls}">${label}</span>`;
 }
 

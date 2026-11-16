@@ -33,11 +33,11 @@ test('filters: held / watched / needs review', () => {
 
 test('hero: a probability always comes with its natural frequency', () => {
   const out = String(heroView(SUMMARY));
-  assert.match(out, /54%[\s\S]*11\/22 đợt ở các mã đang nắm/);
+  assert.match(out, /54%[\s\S]*11\/22 đợt ở các mã Holding/);
   assert.match(out, /1 · 0 · 0[\s\S]*2 chưa có/);
   assert.match(out, /HPG lỗ sâu hơn mức sụt thường gặp/);
   const none = String(heroView({ ...SUMMARY, weighted_win_prob: null }));
-  assert.match(none, /Chưa đủ tiền lệ/);
+  assert.match(none, /Chưa đủ Base rate/);
 });
 
 test('board view: evidence, ranges, chips, footnote', () => {
@@ -50,7 +50,7 @@ test('board view: evidence, ranges, chips, footnote', () => {
   assert.match(out, /chip--lean-buy/);
   assert.match(out, /Chưa kiểm tra/); // HPG has a plan that has not been checked yet
   assert.match(out, /Lỗ sâu hơn mức sụt thường gặp/);
-  assert.match(out, /Chưa tính được tiền lệ/); // VNM evidence_error
+  assert.match(out, /Chưa tính được Base rate/); // VNM evidence_error
   assert.match(out, /không phải dự báo/);
   assert.match(out, /aria-pressed="true">Tất cả · 4/);
   assert.match(out, /Cần xem lại · 2/);
@@ -58,7 +58,7 @@ test('board view: evidence, ranges, chips, footnote', () => {
 
 test('board view: filter with no match and partial panels', () => {
   const out = String(boardView({ ...RES, meta: { ...RES.meta, partial: ['plans'] } }, 'review'));
-  assert.match(out, /Chưa tải được đèn kế hoạch/);
+  assert.match(out, /Chưa tải được Plan status/);
   assert.doesNotMatch(out, /id="g-held"[\s\S]*FPT/);
   const none = String(boardView({ ...RES, data: { ...RES.data, rows: [ROWS[0]] } }, 'watched'));
   assert.match(none, /Không có mã nào khớp bộ lọc này/);

@@ -26,7 +26,7 @@ test('stripView: tone + sign + time of the numbers; empty state', () => {
   assert.match(out, /class="chg down">−0,18%/);
   assert.match(out, /class="chg ref">0,00%/);
   assert.match(out, /Số liệu lúc <time datetime="2026-11-14T07:05:00Z">14:05<\/time>/);
-  assert.match(String(stripView({ items: [] })), /Chưa có số liệu thị trường/);
+  assert.match(String(stripView({ items: [] })), /Chưa có số liệu Market/);
 });
 
 test('inSession: Mon–Fri 09:00–15:00 ICT', () => {
