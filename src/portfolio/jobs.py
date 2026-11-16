@@ -20,31 +20,6 @@ logger = get_logger(__name__)
 
 
 # ---------------------------------------------------------------------------
-# portfolio_snapshot.morning (08:15 ICT)
-# ---------------------------------------------------------------------------
-
-
-async def request_portfolio_snapshot(user_id: str, phase: str) -> None:
-    """Emit PortfolioSnapshotRequestedEvent.
-
-    portfolio.PortfolioSnapshotListener (subscribed at bootstrap) handles the rest:
-    PnlService.get_portfolio_pnl() → build enriched snapshot → PortfolioSnapshotReadyEvent.
-    """
-    from src.platform.event_bus import get_event_bus  # noqa: PLC0415
-    from src.platform.events import PortfolioSnapshotRequestedEvent  # noqa: PLC0415
-
-    bus = get_event_bus()
-    await bus.publish(
-        PortfolioSnapshotRequestedEvent(
-            user_id=user_id,
-            phase=phase,
-            triggered_by="scheduler",
-        )
-    )
-    logger.info("scheduler.portfolio_snapshot.event_emitted", phase=phase, user_id=user_id)
-
-
-# ---------------------------------------------------------------------------
 # portfolio.eod_snapshot (15:20 ICT)
 # ---------------------------------------------------------------------------
 
