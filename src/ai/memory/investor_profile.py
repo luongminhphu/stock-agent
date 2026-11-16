@@ -32,13 +32,14 @@ import json
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import DateTime, Float, Integer, String, Text, select
+from sqlalchemy import Date, DateTime, Float, Integer, String, Text, select
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.sql import func
 
 from src.ai.context_ports import DomainContextSources, require_sources, resolve_domain_sources
 from src.platform.db import Base
 from src.platform.logging import get_logger
+from src.platform.scheduling import now_ict
 
 logger = get_logger(__name__)
 
@@ -48,6 +49,10 @@ logger = get_logger(__name__)
 # ---------------------------------------------------------------------------
 
 
+def _today_ict() -> datetime.date:
+    return now_ict().date()
+
+
 class InvestorProfileSnapshot(Base):
     """Daily snapshot — rebuilt every morning, keeps full history for trend analysis."""
 
@@ -55,11 +60,13 @@ class InvestorProfileSnapshot(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
 
+    # D-09: a calendar day (ICT), not a timestamp. Migration 0012 converted the old
+    # DateTime(timezone=True) column with AT TIME ZONE 'Asia/Ho_Chi_Minh'.
     snapshot_date: Mapped[datetime.date] = mapped_column(
-        DateTime(timezone=True),
+        Date,
         nullable=False,
         index=True,
-        default=datetime.date.today,
+        default=_today_ict,
     )
 
     # Behavioral insights extracted from DecisionLog
@@ -206,7 +213,10 @@ class InvestorProfileService:
         """Return the most recent snapshot, or None if none exists yet."""
         result = await self._session.execute(
             select(InvestorProfileSnapshot)
-            .order_by(InvestorProfileSnapshot.snapshot_date.desc())
+            # Several snapshots can share a day (manual rebuild): newest row wins.
+            .order_by(
+                InvestorProfileSnapshot.snapshot_date.desc(), InvestorProfileSnapshot.id.desc()
+            )
             .limit(1)
         )
         return result.scalar_one_or_none()
@@ -285,7 +295,7 @@ class InvestorProfileService:
             - Caller is responsible for session.commit() after this returns.
             - Gracefully handles missing portfolio/thesis data (returns zeros).
         """
-        today = datetime.datetime.now(datetime.UTC)
+        today = _today_ict()
 
         active_thesis_count = await self._count_active_theses(user_id)
         lessons, patterns, biases, win_rate, avg_hold = await self._extract_decision_insights(

@@ -298,3 +298,25 @@ class TestParseJsonList:
 
     def test_non_list_json(self):
         assert _parse_json_list('{"key": "value"}') == []
+
+
+class TestSnapshotDateIsIctDay:
+    """D-09: snapshot_date is the ICT calendar day, stored as a Date."""
+
+    async def test_just_after_midnight_ict_is_dated_today_not_yesterday(self, session, monkeypatch):
+        import src.ai.memory.investor_profile as investor_profile
+
+        ict = datetime.timezone(datetime.timedelta(hours=7))
+        # 00:20 ICT on 16 Nov = 17:20 UTC on 15 Nov
+        monkeypatch.setattr(
+            investor_profile, "now_ict", lambda: datetime.datetime(2026, 11, 16, 0, 20, tzinfo=ict)
+        )
+        svc = InvestorProfileService(session)
+        await svc.build_snapshot(user_id=USER_ID)
+        await session.flush()
+        session.expunge_all()
+
+        latest = await svc.get_latest()
+        assert latest is not None
+        assert latest.snapshot_date == datetime.date(2026, 11, 16)
+        assert type(latest.snapshot_date) is datetime.date

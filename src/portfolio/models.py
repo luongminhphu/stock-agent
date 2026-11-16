@@ -307,7 +307,7 @@ class PositionDailySnapshot(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     user_id: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
     ticker: Mapped[str] = mapped_column(String(10), nullable=False, index=True)
-    snapshot_date: Mapped[datetime] = mapped_column(Date, nullable=False, index=True)
+    snapshot_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
     qty: Mapped[float] = mapped_column(Float, nullable=False)
     avg_cost: Mapped[float] = mapped_column(Float, nullable=False)
     close_price: Mapped[float] = mapped_column(Float, nullable=False)
