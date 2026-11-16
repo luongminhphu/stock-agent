@@ -17,6 +17,7 @@ from sqlalchemy import (
     DateTime,
     Float,
     ForeignKey,
+    Index,
     Integer,
     String,
     Text,
@@ -267,6 +268,10 @@ class Catalyst(Base):
 
 class ThesisSnapshot(Base):
     __tablename__ = "thesis_snapshots"
+    # D-26: composite index for the real filter + order pattern (migration 0006).
+    __table_args__ = (
+        Index("ix_thesis_snapshots_thesis_snapshotted", "thesis_id", "snapshotted_at"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     thesis_id: Mapped[int] = mapped_column(ForeignKey("theses.id", ondelete="CASCADE"), index=True)
@@ -288,6 +293,8 @@ class ThesisSnapshot(Base):
 
 class ThesisReview(Base):
     __tablename__ = "thesis_reviews"
+    # D-26: composite index for the real filter + order pattern (migration 0006).
+    __table_args__ = (Index("ix_thesis_reviews_thesis_reviewed", "thesis_id", "reviewed_at"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     thesis_id: Mapped[int] = mapped_column(ForeignKey("theses.id", ondelete="CASCADE"), index=True)
@@ -338,6 +345,10 @@ class ReviewRecommendation(Base):
 
 class DecisionLog(Base):
     __tablename__ = "decision_logs"
+    # D-26: composite index for the real filter + order pattern (migration 0006).
+    __table_args__ = (
+        Index("ix_decision_logs_user_type_at", "user_id", "decision_type", "decision_at"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     # Nullable since Wave 1: PRETRADE_ADVICE rows may exist for a ticker the

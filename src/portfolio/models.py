@@ -187,6 +187,8 @@ class Trade(Base):
     """
 
     __tablename__ = "trades"
+    # D-26: composite index for the real filter + order pattern (migration 0006).
+    __table_args__ = (Index("ix_trades_user_traded", "user_id", "traded_at"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     user_id: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
@@ -590,6 +592,8 @@ class DerivSimTick(Base):
     """Ảnh chụp mỗi lần quét (mặc định 5 phút) — để vẽ đường P&L."""
 
     __tablename__ = "deriv_sim_ticks"
+    # D-26: composite index for the real filter + order pattern (migration 0006).
+    __table_args__ = (Index("ix_deriv_sim_ticks_user_at", "user_id", "at"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     user_id: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
