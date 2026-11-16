@@ -17,7 +17,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.api.deps import get_db, get_quote_service
+from src.api.deps import get_db, get_ohlcv_service, get_quote_service
 from src.api.dto.v2 import Envelope, Meta
 from src.api.dto.v2.shell import MarketStripOut, StripItemOut, SymbolHitOut, SymbolSearchOut
 from src.market.ohlcv_service import _today_ict
@@ -30,13 +30,22 @@ logger = get_logger(__name__)
 router = APIRouter(tags=["v2-shell"])
 
 
+def _ohlcv_or_none() -> Any:
+    """Daily bars are an optional fallback for the strip; never fail the request on them."""
+    try:
+        return get_ohlcv_service()
+    except Exception:  # noqa: BLE001 — not bootstrapped / not configured
+        return None
+
+
 @router.get("/shell/market-strip", response_model=Envelope[MarketStripOut])
 async def get_market_strip(
     quote_svc: Any = Depends(get_quote_service),
+    ohlcv_svc: Any = Depends(_ohlcv_or_none),
 ) -> Envelope[MarketStripOut]:
     partial: list[str] = []
     try:
-        items = await market_strip(quote_svc)
+        items = await market_strip(quote_svc, ohlcv_svc)
     except Exception as exc:  # noqa: BLE001 — the strip is optional chrome
         logger.warning("api.v2.market_strip_failed", error_type=type(exc).__name__)
         items, partial = [], ["quotes"]

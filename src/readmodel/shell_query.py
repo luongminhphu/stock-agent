@@ -27,7 +27,7 @@ logger = get_logger(__name__)
 STRIP_SYMBOLS: tuple[tuple[str, str], ...] = (
     ("VNINDEX", "VN-Index"),
     ("VN30", "VN30"),
-    ("HNXINDEX", "HNX"),
+    ("HNX30", "HNX30"),  # VCI publishes no HNX-Index level; HNX30 is, so label it honestly
     ("VN30F1M", "VN30F1M"),
 )
 
@@ -87,10 +87,57 @@ def strip_items(quotes: Iterable[_QuoteLike]) -> list[StripItem]:
     return items
 
 
-async def market_strip(quote_service: Any) -> list[StripItem]:
-    """Index quotes for the strip. Raises on provider failure (caller marks partial)."""
+async def market_strip(quote_service: Any, ohlcv_service: Any = None) -> list[StripItem]:
+    """Strip quotes. Raises on provider failure (caller marks partial).
+
+    The broker price board returns zeros for index symbols (VNINDEX, VN30, HNX30), so any
+    symbol missing from the quotes falls back to the latest two daily bars of
+    ``ohlcv_service`` (today's bar is updated during the session): level = last close,
+    change = last close − previous close. Nothing is invented when both sources miss.
+    """
     quotes = await quote_service.get_bulk_quotes([s for s, _ in STRIP_SYMBOLS])
-    return strip_items(quotes)
+    items = {i.symbol: i for i in strip_items(quotes)}
+    if ohlcv_service is not None:
+        for symbol, label in STRIP_SYMBOLS:
+            if symbol in items:
+                continue
+            item = await _from_daily_bars(ohlcv_service, symbol, label)
+            if item is not None:
+                items[symbol] = item
+    return [items[s] for s, _ in STRIP_SYMBOLS if s in items]
+
+
+async def _from_daily_bars(ohlcv_service: Any, symbol: str, label: str) -> StripItem | None:
+    from datetime import UTC, date, timedelta  # noqa: PLC0415
+    from datetime import datetime as _dt  # noqa: PLC0415
+    from zoneinfo import ZoneInfo  # noqa: PLC0415
+
+    ict = ZoneInfo("Asia/Ho_Chi_Minh")
+    today = _dt.now(ict).date()
+    try:
+        bars = await ohlcv_service.get_candles(symbol, today - timedelta(days=14), today)
+    except Exception as exc:  # noqa: BLE001 — optional chrome
+        logger.info("shell.strip_bars_failed", symbol=symbol, error_type=type(exc).__name__)
+        return None
+    bars = [b for b in bars if b.close]
+    if len(bars) < 2:
+        return None
+    last, prev = bars[-1], bars[-2]
+    change = float(last.close) - float(prev.close)
+    last_day: date = last.date
+    at = (
+        _dt.now(UTC)
+        if last_day == today
+        else _dt.combine(last_day, _dt.min.time().replace(hour=15), tzinfo=ict).astimezone(UTC)
+    )
+    return StripItem(
+        symbol=symbol,
+        label=label,
+        price=float(last.close),
+        change=change,
+        change_ratio=round(change / float(prev.close), 6),
+        at=at,
+    )
 
 
 def fold(text: str) -> str:

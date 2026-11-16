@@ -37,7 +37,7 @@ def test_strip_orders_by_fixed_list_and_converts_percent_to_ratio() -> None:
 
 
 def test_strip_skips_unknown_and_empty_quotes() -> None:
-    items = strip_items([Q("FPT", 124600, 1100, 0.89), Q("HNXINDEX", 0, 0, 0)])
+    items = strip_items([Q("FPT", 124600, 1100, 0.89), Q("HNX30", 0, 0, 0)])
     assert items == []
 
 
@@ -50,7 +50,7 @@ async def test_market_strip_asks_for_every_strip_symbol() -> None:
             return [Q("VNINDEX", 1284.56, 6.1, 0.48)]
 
     items = await market_strip(Svc())
-    assert asked == [["VNINDEX", "VN30", "HNXINDEX", "VN30F1M"]]
+    assert asked == [["VNINDEX", "VN30", "HNX30", "VN30F1M"]]
     assert len(items) == 1
 
 
@@ -95,3 +95,30 @@ def test_search_limit_and_blank_query() -> None:
 def test_search_single_letter_does_not_match_inside_names() -> None:
     # "a" is a prefix of no ticker here and too short for a name match.
     assert search_symbols("a", SYMBOLS, known=set()) == []
+
+
+async def test_market_strip_falls_back_to_daily_bars_for_indices() -> None:
+    """The price board returns zeros for indices; the level comes from the daily bars."""
+    from datetime import date, timedelta
+    from types import SimpleNamespace
+
+    class Quotes:
+        async def get_bulk_quotes(self, tickers: list[str]) -> list[Q]:
+            return [Q("VN30F1M", 1851.0, 0.0, 0.0), Q("VNINDEX", 0, 0, 0)]
+
+    class Bars:
+        async def get_candles(self, symbol, start, end):  # type: ignore[no-untyped-def]
+            d = date.today()
+            if symbol == "VNINDEX":
+                return [
+                    SimpleNamespace(date=d - timedelta(days=1), close=1734.93),
+                    SimpleNamespace(date=d, close=1748.13),
+                ]
+            return []  # VN30 / HNX30 unavailable → skipped, never faked
+
+    items = await market_strip(Quotes(), Bars())
+    assert [i.symbol for i in items] == ["VNINDEX", "VN30F1M"]
+    vni = items[0]
+    assert vni.price == 1748.13
+    assert vni.change == pytest.approx(13.2)
+    assert vni.change_ratio == pytest.approx(13.2 / 1734.93, abs=1e-6)
