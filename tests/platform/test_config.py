@@ -17,7 +17,8 @@ def test_settings_loads_from_env() -> None:
     with patch.dict(os.environ, MINIMAL_ENV, clear=True):
         s = Settings()
         assert s.database_url == MINIMAL_ENV["DATABASE_URL"]
-        assert s.perplexity_api_key == MINIMAL_ENV["PERPLEXITY_API_KEY"]
+        assert s.perplexity_api_key.get_secret_value() == MINIMAL_ENV["PERPLEXITY_API_KEY"]
+        assert "pplx-test" not in repr(s)
         assert s.environment == "development"  # default
 
 
@@ -42,8 +43,8 @@ def test_empty_env_falls_back_to_defaults() -> None:
     """
     with patch.dict(os.environ, {}, clear=True):
         s = Settings(_env_file=None)
-        assert s.discord_token == ""
-        assert s.perplexity_api_key == ""
+        assert s.discord_token.get_secret_value() == ""
+        assert s.perplexity_api_key.get_secret_value() == ""
         assert s.database_url.startswith("sqlite+aiosqlite")
         assert s.is_development is True
 

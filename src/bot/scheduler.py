@@ -7,23 +7,26 @@ queries, then delivers to Discord. This file keeps the ``tasks.loop`` times, the
 JobSpecs (``@guarded``: calendar, job_runs ledger, catch-up), monitor bookkeeping
 and embeds.
 
-Registered tasks:
-    InvestorProfileScheduler.snapshot_task     — weekdays 08:20 ICT (before maintenance + brief)
-    BriefingScheduler.morning_brief_task       — weekdays 08:30 ICT
-    BriefingScheduler.eod_brief_task           — weekdays 15:00 ICT
-    WatchlistScanScheduler.scan_task           — every 15 min, weekdays 09:00–15:00 ICT
-    ThesisMaintenanceScheduler.maintenance     — weekdays 08:30 ICT (before morning brief)
-    ThesisDriftScheduler.drift_task            — every 60 min, weekdays 09:00–15:00 ICT
-    ReminderScheduler.daily_task               — weekdays 08:00 ICT (DAILY reminders)
-    ReminderScheduler.weekly_task              — Mondays 08:00 ICT (WEEKLY reminders)
-    OutcomeFillerScheduler.fill_task           — weekdays 15:05 ICT (fill decision outcomes before replay)
-    DecisionReplayScheduler.replay_task        — weekdays 15:15 ICT (after market close)
-    MemoryConsolidatorScheduler.consolidate    — Sundays 09:00 ICT (weekly memory distill)
-    ProactiveWatchScheduler.morning_task       — weekdays 09:15 ICT (after market open)
-    ProactiveWatchScheduler.midday_task        — weekdays 11:15 ICT (mid-session)
-    ProactiveWatchScheduler.pre_atc_task       — weekdays 14:15 ICT (before ATC)
-    PortfolioSnapshotScheduler.morning_task    — weekdays 08:15 ICT (before IntelligenceEngine 08:35)
-    EodPortfolioSnapshotScheduler.eod_task     — weekdays 15:20 ICT (5 min after market close)
+Registered tasks (ICT; JobSpec name in brackets):
+    PortfolioSnapshotScheduler._morning_task   — weekdays 08:15 [portfolio_snapshot.morning]
+    InvestorProfileScheduler._snapshot_task    — weekdays 08:20 [investor_profile.snapshot]
+    ThesisMaintenanceScheduler._maintenance_task — weekdays 08:25, before the brief [thesis.maintenance]
+    ReminderScheduler._daily_task              — weekdays 08:00 [reminder.daily]
+    ReminderScheduler._weekly_task             — Mondays 08:00 [reminder.weekly]
+    BriefingScheduler._morning_task            — weekdays 08:30 [briefing.morning]
+    BriefingScheduler._eod_task                — weekdays 15:00 [briefing.eod]
+    WatchlistScanScheduler._scan_task          — every 15 min in session [watchlist.scan]
+    ProactiveWatchScheduler._morning_task      — weekdays 09:15 [proactive_watch.morning]
+    ProactiveWatchScheduler._midday_task       — weekdays 11:15 [proactive_watch.midday]
+    ProactiveWatchScheduler._pre_atc_task      — weekdays 14:15 [proactive_watch.pre_atc]
+    EodCloseCaptureScheduler._task             — 14:50 + 15:05 [market.eod_close_capture]
+    OutcomeFillerScheduler.run_after_close     — chained after the 15:05 close capture
+                                                 succeeds, no clock of its own [decision.outcome_fill]
+    DecisionReplayScheduler._replay_task       — weekdays 15:15 [decision.replay]
+    EodPortfolioSnapshotScheduler._eod_task    — weekdays 15:20 [portfolio.eod_snapshot]
+    PlanCheckScheduler._task                   — weekdays 15:30 [plan.check]
+    DerivSimScheduler._task                    — every 5 min in derivatives session [deriv.sim]
+    MemoryConsolidatorScheduler._consolidate_task — Sundays 09:00 [memory.consolidate]
 
 Note:
     MORNING_CHANNEL_ID and EOD_CHANNEL_ID must be set in settings.
@@ -31,7 +34,7 @@ Note:
 
 Channel routing:
     Briefing, ThesisMaintenance, InvestorProfile, DecisionReplay → morning_channel_id
-    Proactive alerts (WatchlistScan, ThesisDrift, Reminder, ProactiveWatch)
+    Proactive alerts (WatchlistScan, Reminder, ProactiveWatch, PlanCheck, DerivSim)
                                                                  → alert_channel_id
         alert_channel_id = DISCORD_ALERT_CHANNEL_ID if set, else morning_channel_id
     OutcomeFillerScheduler persists only — no Discord message (silent data enrichment job).
@@ -107,7 +110,7 @@ JOB_BRIEF_MORNING = JobSpec("briefing.morning", slot_ict=_t(8, 30), catchup_unti
 JOB_BRIEF_EOD = JobSpec("briefing.eod", slot_ict=_t(15, 0), catchup_until_ict=_t(18, 0))
 JOB_WATCHLIST_SCAN = JobSpec("watchlist.scan", once_per_day=False)
 JOB_THESIS_MAINTENANCE = JobSpec(
-    "thesis.maintenance", slot_ict=_t(8, 30), catchup_until_ict=_t(11, 0)
+    "thesis.maintenance", slot_ict=_t(8, 25), catchup_until_ict=_t(11, 0)
 )
 JOB_REMINDER_DAILY = JobSpec("reminder.daily", slot_ict=_t(8, 0), catchup_until_ict=_t(11, 0))
 JOB_REMINDER_WEEKLY = JobSpec(
@@ -137,19 +140,14 @@ def _install_trading_calendar() -> None:
 _install_trading_calendar()
 
 # ---------------------------------------------------------------------------
-# Shared market-hours bounds (UTC)
-# Used by WatchlistScanScheduler and ThesisDriftScheduler.
-# Both comparisons use naive time — strip tzinfo before comparing.
+# Market-hours gate for intraday loops (WatchlistScanScheduler)
 # ---------------------------------------------------------------------------
-
-_MARKET_OPEN_UTC = datetime.time(hour=2, minute=0)  # 09:00 ICT
-_MARKET_CLOSE_UTC = datetime.time(hour=8, minute=0)  # 15:00 ICT
 
 
 def _in_market_hours(now_utc: datetime.datetime) -> bool:
     """Return True if now_utc falls within Vietnamese tradable market hours.
 
-    Wave 4: delegates to VNTradingCalendar so the scan/drift schedulers skip
+    Wave 4: delegates to VNTradingCalendar so the watchlist scan skips
     the 11:30–13:00 lunch break and public holidays — previously they polled
     every 15/60 min into a closed session.
     """
@@ -399,13 +397,15 @@ class WatchlistScanScheduler:
 # ThesisMaintenanceScheduler
 # ---------------------------------------------------------------------------
 
-_MAINTENANCE_TIME = datetime.time(hour=1, minute=30, tzinfo=datetime.UTC)  # 08:30 ICT
+# 08:25 ICT: five minutes before the morning brief (08:30) so the brief reads fresh
+# catalyst / assumption state (S-23).
+_MAINTENANCE_TIME = datetime.time(hour=1, minute=25, tzinfo=datetime.UTC)  # 08:25 ICT
 _MAINTENANCE_STALE_DAYS = 3
 _CATALYST_LOOKAHEAD_DAYS = 30  # fetch catalysts within this window
 
 
 class ThesisMaintenanceScheduler:
-    """Chạy lúc 08:30 ICT mỗi ngày làm việc — cùng slot với morning brief.
+    """Runs at 08:25 ICT on trading days, before the 08:30 morning brief.
 
     Flow:
         1.  auto_expire_overdue_catalysts()  — không tốn token, chạy đầu tiên.
@@ -564,16 +564,6 @@ class ThesisMaintenanceScheduler:
 
 
 # ---------------------------------------------------------------------------
-# ThesisDriftScheduler
-# ---------------------------------------------------------------------------
-
-
-# ---------------------------------------------------------------------------
-# ThesisWatchdogScheduler (Wave D3)
-# ---------------------------------------------------------------------------
-
-
-# ---------------------------------------------------------------------------
 # ReminderScheduler
 # ---------------------------------------------------------------------------
 
@@ -689,14 +679,16 @@ class ReminderScheduler:
 # OutcomeFillerScheduler
 # ---------------------------------------------------------------------------
 
-_OUTCOME_FILLER_TIME = datetime.time(hour=8, minute=5, tzinfo=datetime.UTC)  # 15:05 ICT
-
 
 class OutcomeFillerScheduler:
-    """Fill DecisionLog outcome fields daily at 15:05 ICT (weekdays).
+    """Fill DecisionLog outcome fields once per trading day, after the close capture.
 
-    Runs after market close and 10 min before DecisionReplayScheduler (15:15)
-    so replay always reads fresh outcome_pnl_pct / outcome_verdict data.
+    S-23: this job has no clock of its own. EodCloseCaptureScheduler calls
+    ``run_after_close`` once its 15:05 ICT capture (or a later catch-up) has
+    succeeded, so outcome prices are the official close and never the last
+    intraday tick. The ``decision.outcome_fill`` ledger row keeps it to one run
+    per day even though the capture may call it more than once. It still runs
+    before DecisionReplayScheduler (15:15) so replay reads fresh outcomes.
 
     Bot is a thin timing adapter only. All business logic lives in
     thesis.jobs.fill_decision_outcomes (OutcomeFillerService). No Discord message
@@ -717,14 +709,15 @@ class OutcomeFillerScheduler:
 
     def start(self) -> None:
         self._monitor.register_task("decision.outcome_fill")
-        self._fill_task.start()
-        logger.info("scheduler.outcome_filler.started", time_ict="15:05")
+        logger.info("scheduler.outcome_filler.started", trigger="after market.eod_close_capture")
 
     def stop(self) -> None:
-        self._fill_task.cancel()
         logger.info("scheduler.outcome_filler.stopped")
 
-    @tasks.loop(time=_OUTCOME_FILLER_TIME)
+    async def run_after_close(self) -> None:
+        """Entry point for EodCloseCaptureScheduler; guarded, never raises."""
+        await self._fill_task()
+
     @guarded(JOB_OUTCOME_FILL)
     async def _fill_task(self) -> None:
         now_utc = datetime.datetime.now(tz=datetime.UTC)
@@ -749,11 +742,6 @@ class OutcomeFillerScheduler:
         except Exception as exc:
             logger.error("scheduler.outcome_filler.error", error=str(exc))
             await self._monitor.record_failure(task_name, exc)
-
-    @_fill_task.before_loop
-    async def _before_fill(self) -> None:
-        await self._client.wait_until_ready()
-        await catch_up(JOB_OUTCOME_FILL, self._fill_task)
 
 
 # ---------------------------------------------------------------------------
@@ -1264,6 +1252,9 @@ _EOD_CLOSE_CAPTURE_TIMES = [
     datetime.time(hour=7, minute=50, tzinfo=datetime.UTC),  # 14:50 ICT
     datetime.time(hour=8, minute=5, tzinfo=datetime.UTC),  # 15:05 ICT
 ]
+# From this ICT time on, a successful capture run is the final one for the day and
+# triggers the after-close jobs (outcome filler).
+_EOD_CLOSE_FINAL_ICT = datetime.time(hour=15, minute=5)
 
 
 class EodCloseCaptureScheduler:
@@ -1286,15 +1277,22 @@ class EodCloseCaptureScheduler:
           theo bước giá — bất thường được log `price_reconcile.flagged`.
 
     Thứ tự trong ngày:
-        14:50 chốt HOSE/HNX → 15:00 EOD brief → 15:05 chốt UPCoM + outcome filler
-        → 15:20 EOD snapshot
+        14:50 chốt HOSE/HNX → 15:00 EOD brief → 15:05 chốt UPCoM → outcome filler
+        (``after_close``, only once the 15:05 run succeeded) → 15:20 EOD snapshot
     Catch-up on start: ngày giao dịch, sau 14:50 ICT, chưa chụp hôm nay → chạy ngay.
     """
 
-    def __init__(self, client: discord.Client, monitor: SchedulerMonitor | None = None) -> None:
+    def __init__(
+        self,
+        client: discord.Client,
+        monitor: SchedulerMonitor | None = None,
+        after_close: list[Callable[[], Awaitable[Any]]] | None = None,
+    ) -> None:
         self._client = client
         self._monitor = monitor or get_monitor()
         self._captured_date: datetime.date | None = None
+        # Jobs that need the official close (S-23); each must be idempotent per day.
+        self._after_close = list(after_close or [])
 
     def start(self) -> None:
         self._monitor.register_task("market.eod_close_capture")
@@ -1315,40 +1313,49 @@ class EodCloseCaptureScheduler:
         await self._client.wait_until_ready()
         await self._maybe_catchup()
 
-    async def _maybe_catchup(self) -> None:
-        import datetime as dt
+    @staticmethod
+    def _now_ict() -> datetime.datetime:
+        return datetime.datetime.now(tz=datetime.timezone(datetime.timedelta(hours=7)))
 
-        now_ict = dt.datetime.now(tz=dt.timezone(dt.timedelta(hours=7)))
+    async def _maybe_catchup(self) -> None:
+        now_ict = self._now_ict()
         cutoff = now_ict.replace(hour=14, minute=50, second=0, microsecond=0)
         if now_ict < cutoff:
             return
         await self._run("market.eod_close_capture.catchup")
 
     async def _run(self, task_name: str) -> None:
-        import datetime as dt
-
         from src.market.jobs import run_eod_close_capture
         from src.market.trading_calendar import VNTradingCalendar
 
-        today_ict = dt.datetime.now(tz=dt.timezone(dt.timedelta(hours=7))).date()
+        now_ict = self._now_ict()
+        today_ict = now_ict.date()
         if not VNTradingCalendar.is_trading_day(today_ict):
             return
-        if self._captured_date == today_ict:
-            return
-        try:
-            tickers = await self._collect_universe()
-            if not tickers:
-                logger.info("scheduler.eod_close_capture.empty_universe")
+        if self._captured_date != today_ict:
+            try:
+                tickers = await self._collect_universe()
+                if not tickers:
+                    logger.info("scheduler.eod_close_capture.empty_universe")
+                else:
+                    # Capture + one retry on adapter error live in market.jobs.
+                    result = await run_eod_close_capture(tickers)
+                    if not result.pending:
+                        self._captured_date = today_ict
                 await self._monitor.record_success(task_name)
+            except Exception as exc:
+                logger.error("scheduler.eod_close_capture.error", error=str(exc))
+                await self._monitor.record_failure(task_name, exc)
                 return
-            # Capture + one retry on adapter error live in market.jobs.
-            result = await run_eod_close_capture(tickers)
-            if not result.pending:
-                self._captured_date = today_ict
-            await self._monitor.record_success(task_name)
-        except Exception as exc:
-            logger.error("scheduler.eod_close_capture.error", error=str(exc))
-            await self._monitor.record_failure(task_name, exc)
+        if now_ict.time().replace(tzinfo=None) >= _EOD_CLOSE_FINAL_ICT:
+            await self._run_after_close()
+
+    async def _run_after_close(self) -> None:
+        for job in self._after_close:
+            try:
+                await job()
+            except Exception as exc:  # noqa: BLE001 — guarded jobs should not raise; belt and braces
+                logger.error("scheduler.eod_close_capture.after_close_error", error=str(exc))
 
     async def _collect_universe(self) -> list[str]:
         """Vị thế mở + watchlist (mọi user) + thesis active của scheduler_user_id."""

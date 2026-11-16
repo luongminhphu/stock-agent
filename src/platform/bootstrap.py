@@ -109,7 +109,7 @@ async def bootstrap() -> None:
         from src.ai.client import AIClient
         from src.platform.config import settings
 
-        container.ai_client = AIClient(api_key=settings.perplexity_api_key)
+        container.ai_client = AIClient(api_key=settings.perplexity_api_key.get_secret_value())
         logger.info("platform.bootstrap.ai_client_ready")
 
     if container.thesis_review_agent is None:
