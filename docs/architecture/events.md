@@ -9,8 +9,18 @@ Trạng thái ngày 15/11/2026, sau Giai đoạn 2. Nguồn rà soát chi tiết
 
 - Mỗi process có một `asyncio.Queue` và **một worker**. Handler của cùng một event chạy **tuần
   tự**, theo thứ tự đăng ký.
-- **Cô lập lỗi:** mỗi handler được bọc `try/except`. Một subscriber lỗi không làm hỏng
-  subscriber khác, và worker vẫn tiếp tục chạy. Lỗi được đưa vào `dead_letters` (bộ nhớ).
+- **Cô lập lỗi:** mỗi handler được bọc `try/except` và có **timeout riêng** (mặc định 180 giây,
+  đổi bằng `subscribe_handler(..., timeout=)`). Một subscriber lỗi hoặc treo không làm hỏng
+  subscriber khác, và worker vẫn tiếp tục chạy.
+  - Lỗi được đưa vào `dead_letters`: **có giới hạn** 200 mục, mục cũ nhất bị bỏ trước.
+  - Log có cấu trúc (structlog): `event_bus.handler_failed`, `event_bus.handler_timeout`,
+    `event_bus.no_handlers`.
+  - `stats()` có bộ đếm `delivered`, `handler_failures`, `handler_timeouts`,
+    `dedup_suppressed`, `dead_letter_total`.
+- **Dedup** `(event, dedup_key)`: chỉ ghi nhận **sau khi mọi handler giao thành công**.
+  - Trong lúc event còn trong hàng đợi, key được coi là “đang giao”, nên một loạt bản trùng
+    vẫn gộp thành một.
+  - Giao lỗi thì key được nhả ra; lần phát sau được thử lại.
 - **Giao nhận:** tối đa một lần, nằm trong bộ nhớ. Sự kiện còn trong hàng đợi sẽ mất khi
   process tắt.
   - Side effect quan trọng (Discord, AI tốn tiền) sẽ chuyển sang bảng `outbox`, xem
@@ -100,5 +110,6 @@ flowchart LR
   - Giải quyết việc API và bot dùng hai bus khác nhau, và việc mất sự kiện khi deploy.
 - **Event không ai nghe:** xoá `SignalDetectedEvent`, hoặc thêm subscriber (gửi alert). Xoá job
   `portfolio_snapshot.morning`, hoặc thêm consumer cho `PortfolioSnapshotReadyEvent`.
-- **Dedup:** chỉ ghi dedup sau khi giao thành công. `dead_letters` có giới hạn và đưa vào
-  `/ready`.
+- **Dedup:** ✅ chỉ ghi dedup sau khi giao thành công; ✅ `dead_letters` có giới hạn; ✅ timeout
+  cho từng handler; ✅ log structlog. Còn lại: đưa số dead letter vào `/ready`; tách worker
+  riêng cho handler gọi AI (head-of-line blocking).
