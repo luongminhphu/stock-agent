@@ -1,5 +1,8 @@
 """UniverseQuery — tập ticker "đã biết" của user (portfolio + watchlist + thesis).
 
+Also serves the EOD close capture universe (``eod_capture_tickers``) so the bot
+scheduler no longer reads three repositories itself.
+
 Owner: readmodel (cross-segment read projection, boundary fix B6).
 
 market.registry_loader cần danh sách ticker trong DB để enrich SymbolRegistry nhưng
@@ -30,6 +33,27 @@ async def known_tickers(session: Any) -> set[str]:
         rows = await session.execute(select(column).distinct())
         tickers.update(r[0].upper() for r in rows.all() if r[0])
     return tickers
+
+
+async def eod_capture_tickers(user_id: str | None) -> list[str]:
+    """Universe for the EOD close capture job (market.eod_close_capture).
+
+    Watchlist tickers of every user + open positions and ACTIVE theses of
+    ``user_id`` (the scheduler account). Sorted, upper-case, de-duplicated.
+    """
+    from src.platform.db import AsyncSessionLocal  # noqa: PLC0415
+    from src.portfolio.repository import PortfolioRepository  # noqa: PLC0415
+    from src.thesis.repository import ThesisRepository  # noqa: PLC0415
+    from src.watchlist.repository import WatchlistRepository  # noqa: PLC0415
+
+    tickers: set[str] = set()
+    async with AsyncSessionLocal() as session:
+        tickers.update(await WatchlistRepository(session).list_all_tickers())
+        if user_id:
+            positions = await PortfolioRepository(session).list_open_positions(user_id)
+            tickers.update(p.ticker for p in positions)
+            tickers.update(await ThesisRepository(session).list_active_tickers(user_id))
+    return sorted(t.upper() for t in tickers if t)
 
 
 def make_known_tickers_provider(

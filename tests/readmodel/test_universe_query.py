@@ -38,3 +38,21 @@ async def test_registry_loader_adds_db_tickers_via_provider() -> None:
     }
     new = await RegistryLoader(known_tickers_provider=provider)._fetch_db_tickers(seed)
     assert set(new) == {"ABC"} and new["ABC"].sector == Sector.OTHER
+
+
+async def test_eod_capture_tickers_scopes_positions_and_theses_to_user() -> None:
+    from src.portfolio.service import PortfolioService
+    from src.readmodel.universe_query import eod_capture_tickers
+    from src.thesis.dtos import CreateThesisInput
+    from src.thesis.service import ThesisService
+
+    async with AsyncSessionLocal() as s:
+        s.add(WatchlistItem(user_id="someone-else", ticker="hpg"))
+        await PortfolioService(s).buy("u1", "FPT", qty=100, price=100_000)
+        await PortfolioService(s).buy("other", "VNM", qty=100, price=60_000)
+        await ThesisService(s).create(CreateThesisInput(ticker="MWG", title="t"), user_id="u1")
+        await ThesisService(s).create(CreateThesisInput(ticker="SSI", title="t"), user_id="other")
+        await s.commit()
+
+    assert await eod_capture_tickers("u1") == ["FPT", "HPG", "MWG"]
+    assert await eod_capture_tickers(None) == ["HPG"]
