@@ -175,12 +175,15 @@ def create_app() -> FastAPI:
     # Explicit routes are registered BEFORE the mount so they win for their exact paths.
     @app.get("/app", include_in_schema=False, response_model=None)
     async def serve_app(request: Request) -> FileResponse | RedirectResponse:
-        if not is_authenticated(request):
+        if not await is_authenticated(request):
             return RedirectResponse("/app/login", status_code=303)
         return FileResponse(_APP_HTML, headers={"cache-control": _CACHE_NO_STORE})
 
-    @app.get("/app/login", include_in_schema=False)
-    async def serve_login() -> FileResponse:
+    @app.get("/app/login", include_in_schema=False, response_model=None)
+    async def serve_login(request: Request) -> FileResponse | RedirectResponse:
+        # Already signed in (session cookie or Cloudflare Access): skip the key form.
+        if await is_authenticated(request):
+            return RedirectResponse("/app", status_code=303)
         return FileResponse(_LOGIN_HTML, headers={"cache-control": _CACHE_NO_STORE})
 
     # The legacy dashboard was removed once /app covered every action; keep old bookmarks

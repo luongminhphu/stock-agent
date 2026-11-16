@@ -16,7 +16,10 @@ logic in route handlers — validate input, call a service or readmodel query, r
 
 - **Auth:** every router except `/health` and `/api/auth` is included with
   `dependencies=[Depends(require_api_access)]`: HttpOnly cookie from `POST /api/auth/login`, or the
-  `X-API-Key` header (`DASHBOARD_API_KEY`). With an empty key only loopback clients pass.
+  `X-API-Key` header (`DASHBOARD_API_KEY`), or a verified Cloudflare Access JWT (`cf_access.py`,
+  enabled by `CF_ACCESS_TEAM_DOMAIN` + `CF_ACCESS_AUD`; RS256 against the team certs, AUD, issuer,
+  expiry, optional email allowlist). With no key and no Access config only loopback clients pass;
+  with Access configured loopback is not trusted.
   `{user_id}` in a URL must equal `OWNER_USER_ID`.
 - **Errors:** 5xx details go through `errors.hide_exc(exc, "<thông điệp tiếng Việt>")`, which logs
   the exception with a trace id and returns a safe message. Never return `str(exc)`.

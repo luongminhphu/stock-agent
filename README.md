@@ -147,6 +147,11 @@ python -m src.bot
   `/dashboard` và `/dashboard/login` chuyển hướng 308 sang `/app` và `/app/login`.
 - Đăng nhập ở `/app/login` bằng `DASHBOARD_API_KEY` → cookie HttpOnly. Script gọi API gửi header
   `X-API-Key`. Khi `DASHBOARD_API_KEY` trống, chỉ client loopback (127.0.0.1/::1) vào được.
+- Hoặc đăng nhập qua **Cloudflare Access** (Google, passkey của tài khoản Google…): đặt
+  `CF_ACCESS_TEAM_DOMAIN` + `CF_ACCESS_AUD` (+ `CF_ACCESS_ALLOWED_EMAILS_RAW`). App kiểm chữ ký JWT
+  của Access ở mọi request, `/app/login` tự chuyển vào `/app`, và có thể bỏ trống
+  `DASHBOARD_API_KEY`. Khi đã bật Access, loopback **không** còn được tin (cloudflared kết nối từ
+  loopback). Tunnel trỏ tới `http://127.0.0.1:8000`, không dùng `localhost` (cổng chỉ mở IPv4).
 - Sau khi sửa CSS: `python build_bundle.py --target app --no-purge` (tạo `app.bundle.css`), rồi
   tăng `?v=` trong `src/api/static/app/index.html`.
 
@@ -161,7 +166,8 @@ Tất cả biến môi trường được khai báo trong `.env.example`. Các b
 | `DISCORD_TOKEN` | ✅ | Bot token từ Discord Developer Portal |
 | `PERPLEXITY_API_KEY` | ✅ | API key cho AI analysis |
 | `OWNER_USER_ID` | ✅ | Discord User ID của owner (single-user mode) |
-| `DASHBOARD_API_KEY` | ✅ khi truy cập từ xa | Khoá đăng nhập giao diện/API. Trình duyệt đăng nhập ở `/app/login` (cookie HttpOnly); script gửi header `X-API-Key`. Bỏ trống = chỉ truy cập được từ chính máy chủ. |
+| `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_AUD`, `CF_ACCESS_ALLOWED_EMAILS_RAW` | — | Bật đăng nhập qua Cloudflare Access (kiểm JWT `Cf-Access-Jwt-Assertion`). Xem `.env.example`. |
+| `DASHBOARD_API_KEY` | ✅ khi truy cập từ xa mà không dùng Cloudflare Access | Khoá đăng nhập giao diện/API. Trình duyệt đăng nhập ở `/app/login` (cookie HttpOnly); script gửi header `X-API-Key`. Bỏ trống = chỉ truy cập được từ chính máy chủ. |
 | `DATABASE_URL` | ✅ | PostgreSQL, vd `postgresql+asyncpg://user:pass@host/db` |
 | `ENVIRONMENT` | — | `development` (mặc định) · `test` · `production` (tắt `/docs` và `/openapi.json`) |
 | `MORNING_CHANNEL_ID` | — | Channel nhận Morning Brief lúc 08:30 ICT |
@@ -293,7 +299,8 @@ docker compose restart bot
 **Lưu ý production:**
 - Dùng PostgreSQL thay SQLite: `DATABASE_URL=postgresql+asyncpg://...`
 - Set `ENVIRONMENT=production` trong `.env`
-- Đặt `OWNER_USER_ID` (bot từ chối mọi người khi trống) và `DASHBOARD_API_KEY` nếu truy cập
+- Đặt `OWNER_USER_ID` (bot từ chối mọi người khi trống) và `DASHBOARD_API_KEY` (hoặc cấu hình
+  Cloudflare Access: `CF_ACCESS_*`) nếu truy cập
   `/app` từ máy khác (qua reverse proxy/tunnel; cổng 8000 chỉ mở trên loopback)
 - `CORS_ORIGINS_RAW` chỉ liệt kê origin thật, không dùng `*`
 - Chạy migration trước khi khởi động api/bot (`docker compose up migrate`, hoặc

@@ -10,8 +10,14 @@ Authentication model (boring on purpose — one owner, one secret):
   SameSite=Strict cookie holding ``HMAC-SHA256(key, purpose)``. JavaScript never
   sees the key, and SameSite=Strict blocks cross-site request forgery.
 * Rotating the key invalidates every issued cookie.
-* When no key is configured, only loopback clients (and ENVIRONMENT=test) are
+* Cloudflare Access (optional, ``src/api/cf_access.py``): when CF_ACCESS_TEAM_DOMAIN and
+  CF_ACCESS_AUD are set, a valid Access JWT (e.g. Google sign-in at Cloudflare) is
+  enough, so DASHBOARD_API_KEY can be left empty when the app is only reached
+  through the Access-protected tunnel. The key, if set, still works for scripts.
+* When neither is configured, only loopback clients (and ENVIRONMENT=test) are
   allowed, so a fresh local checkout still works but an exposed port does not.
+  With Access configured loopback is NOT trusted: cloudflared itself connects
+  from loopback.
 
 Authorization: there is exactly one principal, the owner (``OWNER_USER_ID``).
 Routes that still carry ``{user_id}`` in the path must match it (see deps).
@@ -27,6 +33,7 @@ from ipaddress import ip_address
 from fastapi import APIRouter, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
 
+from src.api import cf_access
 from src.platform.config import settings
 from src.platform.logging import get_logger
 
@@ -56,11 +63,7 @@ def _is_loopback(request: Request) -> bool:
         return host == "localhost"
 
 
-def is_authenticated(request: Request) -> bool:
-    key = _configured_key()
-    if not key:
-        return settings.environment == "test" or _is_loopback(request)
-
+def _has_valid_key(request: Request, key: str) -> bool:
     supplied = request.headers.get(HEADER_NAME, "")
     if supplied and hmac.compare_digest(supplied.encode(), key.encode()):
         return True
@@ -68,15 +71,26 @@ def is_authenticated(request: Request) -> bool:
     return bool(cookie) and hmac.compare_digest(cookie, session_token(key))
 
 
+async def is_authenticated(request: Request) -> bool:
+    key = _configured_key()
+    if key and _has_valid_key(request, key):
+        return True
+    if settings.cf_access_enabled:
+        return await cf_access.authenticated_identity(request) is not None
+    if not key:
+        return settings.environment == "test" or _is_loopback(request)
+    return False
+
+
 async def require_api_access(request: Request) -> None:
     """Router-level dependency guarding every /api/* route."""
-    if is_authenticated(request):
+    if await is_authenticated(request):
         return
     raise HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail={
             "code": "AUTH_REQUIRED",
-            "message": "Cần đăng nhập dashboard (DASHBOARD_API_KEY).",
+            "message": "Cần đăng nhập (Cloudflare Access hoặc DASHBOARD_API_KEY).",
         },
     )
 
