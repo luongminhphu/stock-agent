@@ -299,9 +299,9 @@ docker compose restart bot
 - Chạy migration trước khi khởi động api/bot (`docker compose up migrate`, hoặc
   `alembic upgrade head`)
 - Worker outbox chạy trong process bot (mỗi 20 giây): cảnh báo ghi từ API chỉ được gửi khi bot chạy
-- Cache readmodel và event bus nằm trong bộ nhớ từng process. `scripts/entrypoint.sh` hiện chạy
-  uvicorn với `--workers 2`, nên xoá cache sau khi ghi chỉ có tác dụng ở worker xử lý request đó;
-  worker kia có thể cũ tới hết TTL của cache
+- Cache readmodel và event bus nằm trong bộ nhớ từng process, nên API chạy **một** worker
+  (`scripts/entrypoint.sh`: `--workers 1`). Tăng số worker thì phải chuyển cache sang chỗ dùng chung
+  trước, nếu không xoá cache sau khi ghi chỉ có tác dụng ở worker xử lý request đó
 - `QUOTE_SHARED_MAX_AGE_SECS` mặc định tắt; bật (vd `20`) trên cả API và bot nếu log còn
   `http_guard.host_blocked`
 - Đặt `DISCORD_GUILD_ID` để slash commands sync ngay — không đặt thì mất ~1 giờ để propagate toàn cầu

@@ -1,5 +1,5 @@
 # Wave E2a — boundary contracts cho modular monolith stock-agent.
-# Chạy: PYTHONPATH=. lint-imports   (CI: warn mode 1 wave, sau đó fail)
+# Chạy: PYTHONPATH=. lint-imports --no-cache — mọi contract dưới đây CHẶN merge (CI job boundaries).
 # `src` là namespace package → liệt kê từng segment làm root package.
 [importlinter]
 root_packages =
