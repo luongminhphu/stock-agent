@@ -223,7 +223,7 @@ class SignalEngine:
                     confidence=0.80,
                     source="technical",
                     description=(
-                        f"{symbol} risk spike: {change_pct:.1f}% — kiểm tra stop-loss và thesis"
+                        f"{symbol} risk spike: {change_pct:.1f}% — kiểm tra Stop-loss và Thesis"
                     ),
                     metadata={
                         "change_pct": change_pct,
@@ -308,7 +308,7 @@ class SignalEngine:
                         source="combined",
                         description=(
                             f"{symbol} đi ngược thesis ({thesis_direction}): "
-                            f"{direction_label} {abs(change_pct):.1f}% — xem xét lại luận điểm"
+                            f"{direction_label} {abs(change_pct):.1f}% — xem xét lại Thesis"
                         ),
                         metadata={
                             "change_pct": change_pct,

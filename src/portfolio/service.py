@@ -392,7 +392,7 @@ class PortfolioService:
         position = await self._repo.get_position_by_id(trade.position_id)
         if position is None or position.closed_at is not None:
             raise InvalidOperationError(
-                f"Vị thế #{trade.position_id} đã đóng — không thể sửa trade thuộc vị thế đã closed."
+                f"Position #{trade.position_id} đã đóng — không thể sửa trade thuộc Position đã đóng."
             )
 
         old_price = trade.price
@@ -481,9 +481,9 @@ class PortfolioService:
         await self._repo.save_position(position)
 
         auto_note = (
-            f"{'Cổ tức cổ phiếu' if reason == 'stock_dividend' else 'Chia tách'} "
+            f"{'Bonus issue' if reason == 'stock_dividend' else 'Stock split'} "
             f"{ratio:.0%}: {old_qty:,.0f} → {position.qty:,.0f} cp, "
-            f"giá vốn {old_avg:,.0f} → {position.avg_cost:,.0f}"
+            f"Avg cost {old_avg:,.0f} → {position.avg_cost:,.0f}"
         )
         trade = Trade(
             user_id=user_id,

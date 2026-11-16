@@ -47,7 +47,7 @@ class DerivativePositionService:
         if side not in (LONG, SHORT):
             raise DerivativePositionError("side phải là LONG hoặc SHORT")
         if qty <= 0 or entry_price <= 0:
-            raise DerivativePositionError("Số hợp đồng và giá vào phải > 0")
+            raise DerivativePositionError("Số Contract và Entry phải > 0")
         pos = DerivativePosition(
             user_id=user_id,
             contract_code=contract_code.upper().strip(),
@@ -64,9 +64,9 @@ class DerivativePositionService:
     async def close(self, user_id: str, position_id: int, exit_price: float) -> DerivativePosition:
         pos = await self._session.get(DerivativePosition, position_id)
         if pos is None or pos.user_id != user_id:
-            raise DerivativePositionError("Không tìm thấy vị thế")
+            raise DerivativePositionError("Không tìm thấy Position")
         if pos.closed_at is not None:
-            raise DerivativePositionError("Vị thế đã đóng")
+            raise DerivativePositionError("Position đã đóng")
         if exit_price <= 0:
             raise DerivativePositionError("Giá đóng phải > 0")
         pos.exit_price = exit_price
