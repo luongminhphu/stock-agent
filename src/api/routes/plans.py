@@ -31,10 +31,19 @@ from src.api.dto.common import MAX_STOCK_PRICE, Ticker, TickerQuery, V1RequestMo
 from src.api.errors import hide_exc
 from src.market.baserate import FEATURE_LABELS
 from src.market.ohlcv_service import _today_ict
-from src.market.price_rules import snap_to_tick
-from src.market.registry import registry
-from src.thesis.plan import BELIEF_TEMPLATES, check_belief, suggest_levels
-from src.thesis.plan_service import NewBelief, NewEvent, PlanCheckService, create_plan
+from src.thesis.plan import BELIEF_TEMPLATES
+from src.thesis.plan_service import (
+    InvalidPlanLevelsError,
+    NewBelief,
+    NewEvent,
+    PlanCheckService,
+    PlanSourceUnavailableError,
+    UnknownTickerError,
+    create_plan,
+    plan_view,
+    require_known_ticker,
+    suggest_for_ticker,
+)
 
 router = APIRouter(prefix="/plans", tags=["plans"])
 
@@ -69,39 +78,6 @@ def _state_provider(baserate_svc: Any) -> Any:
     return provider
 
 
-def _serialize(thesis: Any, ev: Any, price: float | None) -> dict[str, Any]:
-    return {
-        "id": thesis.id,
-        "ticker": thesis.ticker,
-        "title": thesis.title,
-        "status": thesis.status.value if hasattr(thesis.status, "value") else thesis.status,
-        "light": ev.light,
-        "reasons": ev.reasons,
-        "summary": ev.summary,
-        "price": price,
-        "entry_price": thesis.actual_entry_price or thesis.entry_price,
-        "stop_price": thesis.stop_loss,
-        "target_price": thesis.target_price,
-        "review_by": thesis.review_by,
-        "days_left": ev.days_left,
-        "pnl_pct": ev.pnl_pct,
-        "to_stop_pct": ev.to_stop_pct,
-        "to_target_pct": ev.to_target_pct,
-        "beliefs": [
-            {"text": b.text, "check_key": b.check_key, "result": b.result} for b in ev.beliefs
-        ],
-        "events": [
-            {
-                "text": c.description,
-                "expected_date": c.expected_date.date() if c.expected_date else None,
-                "status": c.status.value if hasattr(c.status, "value") else c.status,
-            }
-            for c in getattr(thesis, "catalysts", []) or []
-        ],
-        "checked_at": thesis.plan_checked_at,
-    }
-
-
 @router.get("/templates")
 async def get_templates() -> list[dict[str, str]]:
     return [
@@ -117,53 +93,34 @@ async def suggest(
     baserate_svc: Any = Depends(get_baserate_service),
 ) -> dict[str, Any]:
     """Gợi ý khi tạo kế hoạch: điều nào hiện đang đúng với mã + mức gợi ý từ tiền lệ."""
-    t = ticker.upper()
-    if registry.get(t) is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Không có mã '{t}'.")
-    if entry is None:
-        try:
-            entry = (await quote_svc.get_quote(t)).settled_price
-        except Exception as exc:  # noqa: BLE001
-            raise HTTPException(
-                status_code=status.HTTP_502_BAD_GATEWAY,
-                detail=hide_exc(exc, f"Không lấy được giá {t}"),
-            ) from exc
     try:
-        rep = await baserate_svc.analyze(t)
-    except Exception as exc:  # noqa: BLE001
+        sug = await suggest_for_ticker(
+            ticker,
+            entry,
+            quote_service=quote_svc,
+            baserate_service=baserate_svc,
+            today=_today_ict(),
+        )
+    except UnknownTickerError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except PlanSourceUnavailableError as exc:
+        what = "giá" if exc.source == "quote" else "tiền lệ"
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=hide_exc(exc, f"Không lấy được tiền lệ {t}"),
+            detail=hide_exc(exc.__cause__ or exc, f"Không lấy được {what} {exc.ticker}"),
         ) from exc
-    o = rep.outcomes.get(120)
-    exchange = getattr(registry.get(t).exchange, "value", "")  # type: ignore[union-attr]
-    lv = suggest_levels(
-        float(entry),
-        _today_ict(),
-        typical_drawdown=o.avg_max_drawdown if o else None,
-        median_return=o.median_return if o else None,
-        p90_return=o.p90_return if o else None,
-        round_to=lambda x: snap_to_tick(x, exchange),
-    )
+    lv = sug.levels
     return {
-        "ticker": t,
-        "entry_price": entry,
+        "ticker": sug.ticker,
+        "entry_price": sug.entry_price,
         "stop_price": lv.stop_price,
         "stop_note": lv.stop_note,
         "target_price": lv.target_price,
         "target_note": lv.target_note,
         "review_by": lv.review_by,
-        "episodes": o.episodes if o else 0,
-        "state_labels": {k: FEATURE_LABELS.get(k, {}).get(v, v) for k, v in rep.state.items()},
-        "templates": [
-            {
-                "key": tpl.key,
-                "label": tpl.label,
-                "explain": tpl.explain,
-                "now": check_belief(tpl.key, rep.state),
-            }
-            for tpl in BELIEF_TEMPLATES.values()
-        ],
+        "episodes": sug.episodes,
+        "state_labels": sug.state_labels,
+        "templates": sug.templates,
     }
 
 
@@ -175,11 +132,8 @@ async def list_plans(
     baserate_svc: Any = Depends(get_baserate_service),
 ) -> list[dict[str, Any]]:
     svc = PlanCheckService(session, quote_svc, _state_provider(baserate_svc))
-    evaluated = await svc.evaluate_open(_today_ict(), user_id)
-    order = {"do": 0, "vang": 1, "xanh": 2, "xam": 3}
-    rows = [_serialize(p, ev, px) for p, ev, px in evaluated]
-    rows.sort(key=lambda r: (order.get(r["light"], 9), r["ticker"]))
-    return rows
+    evaluated = await svc.evaluate_open_sorted(_today_ict(), user_id)
+    return [plan_view(p, ev, px) for p, ev, px in evaluated]
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
@@ -188,28 +142,28 @@ async def create(
     user_id: Annotated[str, Depends(get_current_user_id)],
     session: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
-    t = body.ticker.upper().strip()
-    if registry.get(t) is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Không có mã '{t}'.")
-    if body.stop_price and body.entry_price and body.stop_price >= body.entry_price:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="Stop-loss phải thấp hơn Entry.",
+    try:
+        t = require_known_ticker(body.ticker)
+        plan = await create_plan(
+            session,
+            user_id=user_id,
+            ticker=t,
+            title=body.title or f"Kế hoạch nắm giữ {t}",
+            entry_price=body.entry_price,
+            stop_price=body.stop_price,
+            target_price=body.target_price,
+            review_by=body.review_by,
+            beliefs=[NewBelief(b.text, b.check_key) for b in body.beliefs],
+            events=[NewEvent(e.text, e.expected_date) for e in body.events],
+            note=body.note,
+            today=_today_ict(),
         )
-    plan = await create_plan(
-        session,
-        user_id=user_id,
-        ticker=t,
-        title=body.title or f"Kế hoạch nắm giữ {t}",
-        entry_price=body.entry_price,
-        stop_price=body.stop_price,
-        target_price=body.target_price,
-        review_by=body.review_by,
-        beliefs=[NewBelief(b.text, b.check_key) for b in body.beliefs],
-        events=[NewEvent(e.text, e.expected_date) for e in body.events],
-        note=body.note,
-        today=_today_ict(),
-    )
+    except UnknownTickerError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except InvalidPlanLevelsError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
+        ) from exc
     await session.commit()
     return {"id": plan.id, "ticker": plan.ticker, "review_by": plan.review_by}
 
@@ -245,13 +199,12 @@ async def explain(
     from src.ai.agents.plan_explainer import PlanExplainer  # noqa: PLC0415
 
     svc = PlanCheckService(session, quote_svc, _state_provider(baserate_svc))
-    evaluated = await svc.evaluate_open(_today_ict(), user_id)
-    found = next(((p, ev, px) for p, ev, px in evaluated if p.id == plan_id), None)
+    found = await svc.evaluate_one(plan_id, user_id, _today_ict())
     if found is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Không tìm thấy kế hoạch."
         )
-    plan = _serialize(*found)
+    plan = plan_view(*found)
     baserate: dict[str, Any] | None = None
     try:
         rep = await baserate_svc.analyze(plan["ticker"])
