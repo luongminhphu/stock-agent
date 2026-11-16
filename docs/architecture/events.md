@@ -44,9 +44,9 @@ transaction.
 | `ThesisPostMortemReadyEvent` | `thesis/post_mortem_service.py` | — | `ai.MemoryInjectionListener`; `bot.PostMortemSubscriber` | Ghi memory; gửi embed Discord (chỉ khi phát trong bot) |
 | `ThesisReviewRequestedEvent` | `thesis/decision_service.py` | ✅ | `thesis.ThesisReviewListener` | AI review. **Đã commit (S-01)**, sau đó mới phát `ThesisInvalidated`. |
 | `ThesisInvalidatedEvent` | `thesis/thesis_review_listener.py` (dedup 60 phút) | ✅ | `bot.InvalidationSubscriber` | Gửi Discord |
-| `UserActionEvent` | `portfolio/trade_usecase.py` ✅ `publish_after_commit`; `bot/signal_reaction_listener.py` (chỉ owner) ⚠️ | trade ✅ / reaction ⚠️ | `core.UserActionListener` | Đóng thesis, đổi ưu tiên watchlist, ghi memory |
+| `UserActionEvent` | `portfolio/trade_usecase.py` ✅ `publish_after_commit`; `bot/signal_reaction_listener.py` (chỉ owner, `await`) | ✅ | `core.UserActionListener` | Đóng thesis, đổi ưu tiên watchlist, ghi memory |
 | `PretradeAdviceReconciledEvent` | `core/user_action_listener.py` | ✅ | `ai.memory.FeedbackLedger` | Ghi `UserBehaviorLog` |
-| `BriefFeedbackRecordedEvent` | `briefing/service.py` | ⚠️ | `ai.memory.FeedbackLedger` | Ghi `UserBehaviorLog` |
+| `BriefFeedbackRecordedEvent` | `briefing/service.py` | ✅ `publish_after_commit` | `ai.memory.FeedbackLedger` | Ghi `UserBehaviorLog` |
 
 ## Sơ đồ
 
@@ -89,8 +89,8 @@ flowchart LR
 - **A-02 / S-04:**
   - ✅ `TradeUseCase`: `UserActionEvent` qua `publish_after_commit`; replay sau SELL qua
     `spawn_after_commit` (session riêng, giữ tham chiếu task, bỏ qua khi rollback).
-  - `BriefFeedbackRecordedEvent` và reaction ⏭️ (`bot`) còn phát trước commit / `create_task`
-    không giữ tham chiếu.
+  - ✅ `BriefFeedbackRecordedEvent` qua `publish_after_commit`; reaction ⏭️ (`bot`) được
+    `await` trực tiếp (không có ghi DB trước nó).
 - **Scan events:**
   - Phát sau commit.
   - Bỏ `session.rollback()` giữa transaction ở `scan_service.py:598`.
