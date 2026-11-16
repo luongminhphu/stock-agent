@@ -33,9 +33,10 @@
 4. **AI chỉ diễn giải.**
    - Mọi đoạn AI có nhãn “AI diễn giải” kèm liên kết “xem số liệu”.
    - AI không bao giờ là nguồn của con số.
-5. **Tiếng Việt có dấu trên giao diện.**
-   - Giữ thuật ngữ quốc tế khi người dùng quen: Stop-loss, Target, P&L.
-   - Không pha nhãn tiếng Anh vào bảng (Win rate → Xác suất lãi, Edge → Chênh so với nền).
+5. **Tiếng Việt có dấu trên giao diện; thuật ngữ chứng khoán tiếng Anh** theo `docs/glossary.md`
+   (vd “Chưa có **Plan** nào đang mở”, “Giá chạm **Stop-loss**”).
+   - Thuật ngữ quốc tế dùng đúng như bảng glossary (Stop-loss, Target, P&L, Base rate, Win rate…);
+     câu chữ, nút và thông báo vẫn tiếng Việt. Trong một màn không dùng lẫn hai cách gọi.
 
 ## 2. Token
 

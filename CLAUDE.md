@@ -96,7 +96,9 @@ python -m src.bot                               # Discord bot + scheduler
   - **Luôn kèm** dấu `+`/`−`, mũi tên hoặc chữ (trần/sàn).
 - **Bình tĩnh:** không nhấp nháy, không đếm ngược, không gamification. Số đợt tiền lệ và độ tin
   cậy luôn đi cùng xác suất.
-- **Tiếng Việt có dấu trên giao diện và Discord; code + comment tiếng Anh.**
+- **Tiếng Việt có dấu trên giao diện và Discord; code + comment tiếng Anh.** Riêng **thuật ngữ
+  chứng khoán dùng tiếng Anh chuẩn quốc tế** theo `docs/glossary.md` (Entry, Stop-loss, P&L,
+  Base rate…), áp dụng cả `/app`, nhãn backend, Discord và văn bản AI.
 - **Cấu trúc:** `css/` (tokens → base → components → screens) · `js/core` · `js/components` ·
   `js/charts` · `js/screens/<màn>`. Mỗi màn có một store và một lệnh gọi `/api/v2/screens/*`.
 - **Class sinh động** (nối chuỗi từ dữ liệu) phải thêm vào `purgecss_safelist.json`. Tăng `?v=`

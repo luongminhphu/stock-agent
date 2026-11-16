@@ -75,7 +75,8 @@ trước**) and `CLAUDE.md` § Design. Skill order for UI work: `modern-web-guid
 - A probability always comes with its episode count and confidence (`fmtFreq`, `tally`,
   `confidenceLabel`); below `MIN_EPISODES` say there is not enough evidence.
 - Calm UI: no blinking, countdowns or gamification. Respect `prefers-reduced-motion`.
-- All visible text in Vietnamese **with diacritics**; code and comments in English. Dates and times
+- All visible text in Vietnamese **with diacritics**, except securities terms, which use the
+  English term from `docs/glossary.md` (Entry, Stop-loss, P&L, Base rate…); code and comments in English. Dates and times
   in ICT via `format.js`.
 - Ratios from the API are fractions (0.0533), formatted on the client.
 
