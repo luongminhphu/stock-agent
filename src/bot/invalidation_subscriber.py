@@ -1,20 +1,24 @@
 """
-Invalidation subscriber — bot segment.
+Invalidation alert delivery — bot segment.
 
-Subscribes ThesisInvalidatedEvent and pushes a Discord embed
-so the owner is notified immediately when a thesis is invalidated.
+Delivers outbox rows of kind ``thesis.notifications.THESIS_INVALIDATED_KIND`` as a Discord
+embed so the owner is notified when an AI review judges a thesis broken.
 
 Owner: bot segment (thin adapter — no domain logic).
-Emitter: thesis/thesis_review_listener.py
+Producer: thesis/thesis_review_listener.py writes the outbox row in the same transaction
+as the review (plan §3.2), so the alert survives restarts and also reaches Discord when
+the review ran in the API process. Delivery: bot.scheduler.OutboxWorker.
 """
 
 from __future__ import annotations
 
+from typing import Any
+
 import discord
 
-from src.platform.event_bus import get_event_bus
-from src.platform.events import ThesisInvalidatedEvent
 from src.platform.logging import get_logger
+from src.platform.outbox import register_outbox_handler
+from src.thesis.notifications import THESIS_INVALIDATED_KIND
 
 logger = get_logger(__name__)
 
@@ -27,13 +31,16 @@ _TRIGGER_DESC_MAX = 300
 
 
 class InvalidationSubscriber:
-    """Receives ThesisInvalidatedEvent → Discord embed for owner.
+    """Outbox handler: thesis invalidated → Discord embed for owner.
+
+    Raises when the alert cannot be sent (client not ready, channel missing, Discord
+    error) so the outbox retries it with backoff instead of losing it.
 
     Embed structure:
         Title   : 🚨 Thesis invalidated — {SYMBOL}
         Colour  : red (≥0.90) / orange (≥0.75) / yellow (< 0.90)
         Fields  : symbol, invalidation_score, trigger_description
-        Footer  : thesis_id + event_id
+        Footer  : thesis_id + review_id
     """
 
     def __init__(self, channel_id: int) -> None:
@@ -44,37 +51,27 @@ class InvalidationSubscriber:
         self._client = client
 
     def register(self) -> None:
-        bus = get_event_bus()
-        bus.subscribe_handler(ThesisInvalidatedEvent, self._handle)
+        register_outbox_handler(THESIS_INVALIDATED_KIND, self.deliver)
         logger.info("invalidation_subscriber.registered", channel_id=self._channel_id)
 
-    async def _handle(self, event: ThesisInvalidatedEvent) -> None:
+    async def deliver(self, payload: dict[str, Any]) -> None:
         if self._client is None:
-            logger.warning("invalidation_subscriber.no_client")
-            return
+            raise RuntimeError("discord client not ready")
 
         channel = self._client.get_channel(self._channel_id)
         if channel is None:
-            logger.warning(
-                "invalidation_subscriber.channel_not_found",
-                channel_id=self._channel_id,
-            )
-            return
+            raise RuntimeError(f"alert channel {self._channel_id} not found")
 
-        embed = self._build_embed(event)
-        try:
-            await channel.send(embed=embed)  # type: ignore[union-attr]
-            logger.warning(
-                "invalidation_subscriber.sent",
-                symbol=event.symbol,
-                thesis_id=event.thesis_id,
-                invalidation_score=event.invalidation_score,
-            )
-        except Exception as exc:
-            logger.exception("invalidation_subscriber.send_failed", error=str(exc))
+        await channel.send(embed=self._build_embed(payload))  # type: ignore[union-attr]
+        logger.warning(
+            "invalidation_subscriber.sent",
+            symbol=payload.get("symbol"),
+            thesis_id=payload.get("thesis_id"),
+            invalidation_score=payload.get("invalidation_score"),
+        )
 
-    def _build_embed(self, event: ThesisInvalidatedEvent) -> discord.Embed:
-        score = event.invalidation_score
+    def _build_embed(self, payload: dict[str, Any]) -> discord.Embed:
+        score = float(payload.get("invalidation_score") or 0.0)
         if score >= 0.90:
             colour = _COLOR_CRITICAL
         elif score >= 0.75:
@@ -82,7 +79,8 @@ class InvalidationSubscriber:
         else:
             colour = _COLOR_WARN
 
-        symbol_label = event.symbol.upper() if event.symbol else "(unknown)"
+        symbol = str(payload.get("symbol") or "")
+        symbol_label = symbol.upper() if symbol else "(unknown)"
         embed = discord.Embed(
             title=f"🚨 Thesis invalidated — {symbol_label}",
             colour=colour,
@@ -99,7 +97,7 @@ class InvalidationSubscriber:
             inline=True,
         )
 
-        description = (event.trigger_description or "").strip()
+        description = str(payload.get("trigger_description") or "").strip()
         if len(description) > _TRIGGER_DESC_MAX:
             description = description[:_TRIGGER_DESC_MAX] + "…"
         if description:
@@ -115,5 +113,7 @@ class InvalidationSubscriber:
             inline=False,
         )
 
-        embed.set_footer(text=f"thesis_id: {event.thesis_id}  •  event_id: {event.event_id}")
+        embed.set_footer(
+            text=f"thesis_id: {payload.get('thesis_id')}  •  review_id: {payload.get('review_id')}"
+        )
         return embed
