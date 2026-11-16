@@ -524,16 +524,9 @@ class ThesisMaintenanceScheduler:
 
         # -- Step 1: Auto-expire overdue catalysts (no AI, no token cost) --
         try:
-            from src.thesis.component_service import ComponentService
+            from src.thesis.jobs import expire_overdue_catalysts
 
-            async with AsyncSessionLocal() as session:
-                svc = ComponentService(session)
-                expired_count = await svc.auto_expire_overdue_catalysts(str(user_id))
-                await session.commit()
-            logger.info(
-                "scheduler.thesis_maintenance.expire_done",
-                expired_count=expired_count,
-            )
+            expired_count = await expire_overdue_catalysts(str(user_id))
         except Exception as exc:
             logger.error("scheduler.thesis_maintenance.expire_error", error=str(exc))
             await self._monitor.record_failure(task_name, exc)
@@ -756,7 +749,8 @@ class OutcomeFillerScheduler:
     so replay always reads fresh outcome_pnl_pct / outcome_verdict data.
 
     Bot is a thin timing adapter only. All business logic lives in
-    thesis.OutcomeFillerService. No Discord message is sent (silent job).
+    thesis.jobs.fill_decision_outcomes (OutcomeFillerService). No Discord message
+    is sent (silent job).
 
     Flow:
         1. OutcomeFillerService.fill_pending_outcomes(user_id)
@@ -797,22 +791,9 @@ class OutcomeFillerScheduler:
             return
 
         try:
-            from src.platform.bootstrap import get_quote_service
-            from src.thesis.outcome_filler_service import OutcomeFillerService
+            from src.thesis.jobs import fill_decision_outcomes
 
-            async with AsyncSessionLocal() as session:
-                svc = OutcomeFillerService(
-                    session=session,
-                    quote_service=get_quote_service(),
-                )
-                filled_count = await svc.fill_pending_outcomes(user_id=str(user_id))
-                await session.commit()
-
-            logger.info(
-                "scheduler.outcome_filler.done",
-                user_id=user_id,
-                filled_count=filled_count,
-            )
+            await fill_decision_outcomes(str(user_id))
             await self._monitor.record_success(task_name)
 
         except Exception as exc:
@@ -872,22 +853,9 @@ class DecisionReplayScheduler:
             return
 
         try:
-            from src.platform.bootstrap import get_quote_service, get_replay_agent
-            from src.thesis.decision_replay_scheduler import (
-                DecisionReplayScheduler as _ReplayBatch,
-            )
-            from src.thesis.decision_service import DecisionService
+            from src.thesis.jobs import run_decision_replay
 
-            # Trước đây gọi get_replay_agent().run(user_id=..., session=...) — method
-            # không tồn tại → job đêm luôn fail. Orchestration đúng nằm ở thesis.
-            async with AsyncSessionLocal() as session:
-                svc = DecisionService(
-                    session=session,
-                    quote_service=get_quote_service(),
-                    replay_agent=get_replay_agent(),
-                )
-                replay_result = await _ReplayBatch(svc).run_pending()
-                await session.commit()
+            replay_result = await run_decision_replay()
 
             if not replay_result:
                 await self._monitor.record_success(task_name)
@@ -1547,7 +1515,7 @@ class PlanCheckScheduler:
 
     Thay cho drift giá (mỗi giờ), drift niềm tin, watchdog AI và kiểm tra thủng stop:
     dùng giá đóng cửa đã đối soát (chụp 14:50/15:05), không gọi AI, chỉ gửi MỘT embed
-    cho các kế hoạch đổi đèn. Logic nằm ở thesis.plan_service; scheduler chỉ wire.
+    cho các kế hoạch đổi đèn. Logic nằm ở thesis.jobs (plan_service); scheduler chỉ wire.
     Catch-up khi khởi động sau 15:30 mà hôm nay chưa chạy.
     """
 
@@ -1587,7 +1555,9 @@ class PlanCheckScheduler:
             logger.warning("scheduler.plan_check.skipped", reason="scheduler_user_id not set")
             return
         try:
-            changes = await self._check(str(user_id), today_ict)
+            from src.thesis.jobs import run_plan_check
+
+            changes = await run_plan_check(str(user_id), today_ict)
             self._ran_date = today_ict
             await self._monitor.record_success(task_name)
         except Exception as exc:
@@ -1596,25 +1566,6 @@ class PlanCheckScheduler:
             return
         if changes:
             await self._notify(changes)
-
-    async def _check(self, user_id: str, today: datetime.date) -> list[Any]:
-        from src.market.baserate import BaseRateService
-        from src.platform.bootstrap import get_ohlcv_service, get_quote_service
-        from src.thesis.plan_service import PlanCheckService
-
-        baserate = BaseRateService(get_ohlcv_service())
-
-        async def state(ticker: str) -> dict[str, str] | None:
-            rep = await baserate.analyze(ticker)
-            return dict(rep.state) or None
-
-        async with AsyncSessionLocal() as session:
-            changes = await PlanCheckService(session, get_quote_service(), state).run(
-                today, user_id
-            )
-            await session.commit()
-        logger.info("scheduler.plan_check.done", changed=len(changes))
-        return changes
 
     async def _notify(self, changes: list[Any]) -> None:
         from src.bot.commands.thesis_embeds import build_plan_digest_embed

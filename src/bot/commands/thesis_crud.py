@@ -23,7 +23,6 @@ from src.bot.commands.thesis_aggregate_embeds import build_aggregate_embed
 from src.bot.commands.thesis_embeds import STATUS_ICON
 from src.platform.logging import get_logger
 from src.thesis import ThesisStatus
-from src.thesis.repository import ThesisRepository
 from src.thesis.service import CreateThesisInput, ThesisNotFoundError, ThesisService
 
 logger = get_logger(__name__)
@@ -244,7 +243,7 @@ class ThesisCrudCog(BaseCog):
                 from src.readmodel.dashboard_service import DashboardService
 
                 # ── Pre-fetch tickers of active theses ─────────────────
-                tickers = await ThesisRepository(session).list_active_tickers(user_id)
+                tickers = await ThesisService(session).list_active_tickers(user_id)
 
                 # ── Gather prices + positions in parallel ───────────────
                 if tickers:

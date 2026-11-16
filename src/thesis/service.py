@@ -233,6 +233,14 @@ class ThesisService:
     async def get(self, thesis_id: int, user_id: str) -> Thesis:
         return await self._get_owned(thesis_id, user_id)
 
+    async def find_by_id(self, thesis_id: int) -> Thesis | None:
+        """Thesis by id without the ownership check — the caller validates ``user_id``.
+
+        For callers that must tell "not found" apart from "not yours" (e.g. the
+        /link_thesis error messages). Use :meth:`get` everywhere else.
+        """
+        return await self._repo.get_by_id(thesis_id)
+
     async def list_for_user(
         self,
         user_id: str | None = None,
@@ -240,6 +248,14 @@ class ThesisService:
     ) -> list[Thesis]:
         user_id = _resolve_user_id(user_id)
         return await self._repo.list_by_user(user_id, status)
+
+    async def list_active_tickers(self, user_id: str) -> list[str]:
+        """Distinct tickers of the user's ACTIVE theses, newest first."""
+        return await self._repo.list_active_tickers(user_id)
+
+    async def latest_active_by_ticker(self, ticker: str, *, user_id: str) -> Thesis | None:
+        """Newest ACTIVE thesis of ``ticker`` owned by ``user_id`` (relations not loaded)."""
+        return await self._repo.latest_active_by_ticker(ticker, user_id=user_id)
 
     async def get_active_thesis_id_for_ticker(
         self,
