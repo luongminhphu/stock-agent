@@ -169,3 +169,14 @@ async def test_market_screen_envelope(app, bootstrapped_client) -> None:  # type
     data = r.json()["data"]
     assert [i["symbol"] for i in data["indices"]] == ["VNINDEX", "VN30"]
     assert data["catalysts"] == [] and isinstance(data["heatmap"], list)
+
+
+async def test_plans_screen_envelope(app, bootstrapped_client) -> None:  # type: ignore[no-untyped-def]
+    from src.api.deps import get_current_user_id
+
+    app.dependency_overrides[get_current_user_id] = lambda: "nobody-plans-v2"
+    r = await bootstrapped_client.get("/api/v2/screens/plans")
+    assert r.status_code == 200
+    data = r.json()["data"]
+    assert data["plans"] == [] and data["journal"] == []
+    assert data["tally"] == {"evaluated": 0, "correct": 0, "incorrect": 0, "mixed": 0, "pending": 0}

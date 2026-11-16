@@ -11,6 +11,8 @@ Endpoints (mounted under /api/v2, owner-only):
                          tickers, upcoming catalysts (RRG loads lazily elsewhere).
     GET /screens/derivatives — "Phái sinh": VN30F contracts, basis vs history, VN30
                          precedents, futures book, hedge plan for open stock positions.
+    GET /screens/plans — "Kế hoạch": open plans, decision journal + lessons, and how past
+                         decisions turned out (natural frequency + accuracy ledger).
     GET /screens/ticker/{ticker} — "Chi tiết mã": quote, precedents, 120 closes, plan,
                          position, last 10 decisions. Unknown ticker → 404 TICKER_NOT_FOUND.
 """
@@ -35,6 +37,7 @@ from src.api.dto.v2.screens import (
     BoardScreenOut,
     DerivativesScreenOut,
     MarketScreenOut,
+    PlansScreenOut,
     TickerScreenOut,
     TodayScreenOut,
 )
@@ -44,6 +47,7 @@ from src.market.registry import registry
 from src.readmodel.board_screen import BoardScreenQuery
 from src.readmodel.derivatives_screen import DerivativesScreenQuery
 from src.readmodel.market_screen import MarketScreenQuery
+from src.readmodel.plans_screen import PlansScreenQuery
 from src.readmodel.ticker_screen import TickerScreenQuery
 from src.readmodel.today_screen import TodayScreenQuery, default_phase
 
@@ -133,4 +137,16 @@ async def get_derivatives_screen(
     return Envelope(
         data=DerivativesScreenOut.model_validate(data),
         meta=Meta(as_of=today, generated_at=datetime.now(UTC), partial=partial),
+    )
+
+
+@router.get("/plans", response_model=Envelope[PlansScreenOut])
+async def get_plans_screen(
+    user_id: Annotated[str, Depends(get_current_user_id)],
+    session_factory: Any = Depends(get_session_factory),
+) -> Envelope[PlansScreenOut]:
+    data, partial = await PlansScreenQuery(session_factory).run(user_id)
+    return Envelope(
+        data=PlansScreenOut.model_validate(data),
+        meta=Meta(as_of=_today_ict(), generated_at=datetime.now(UTC), partial=partial),
     )

@@ -20,5 +20,6 @@ Envelope `{data, meta}` and error contract live in `dto/v2/__init__.py`; DTOs in
 | `GET /screens/today?phase=` | `routes/v2_screens.py` | `today_screen.TodayScreenQuery` (brief/attention/plans/decisions; phase from ICT time) |
 | `GET /screens/market` | `routes/v2_screens.py` | `market_screen.MarketScreenQuery` (indices, mood, sector heatmap, catalysts; RRG lazy via `/api/v1/rrg/thesis`) |
 | `GET /screens/derivatives` | `routes/v2_screens.py` | `derivatives_screen.DerivativesScreenQuery` (contracts, basis, VN30 precedents, book, hedge; `hedge_view` shared with v1 `/derivatives/hedge`) |
+| `GET /screens/plans` | `routes/v2_screens.py` | `plans_screen.PlansScreenQuery` (plans, journal + lessons, decision tally, accuracy ledger) |
 | `GET /screens/ticker/{ticker}` | `routes/v2_screens.py` | `ticker_screen.TickerScreenQuery` (6 panels; unknown ticker → 404 `TICKER_NOT_FOUND`) |
 | `GET /screens/board` | `routes/v2_screens.py` | `board_screen.BoardScreenQuery` (panels `board` + `plans`, one session each; `partial`: plans, quotes) |

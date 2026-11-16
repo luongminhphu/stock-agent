@@ -20,3 +20,5 @@ decisions; phase morning/session/eod from ICT time.
 sector, pending catalysts.
 `derivatives_screen` — "Phái sinh": VN30F contracts, basis vs history, VN30 precedents, futures
 book with marks, hedge plan (`hedge_view`, also used by `/api/v1/derivatives/hedge`).
+`plans_screen` — "Kế hoạch": open plans (stored check), decision journal + lessons, natural
+frequency of evaluated decisions, AccuracyProjection summary.

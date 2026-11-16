@@ -1,6 +1,5 @@
 /* screens — one section per screen (js/screens/<name>/). Filled in Giai đoạn 3. */
 @layer screens {
-  .placeholder { max-width: 62ch; display: grid; gap: var(--s3); }
   .kitchen { display: grid; gap: var(--s4); }
   .kitchen .row { display: flex; gap: var(--s3); align-items: center; flex-wrap: wrap; }
   .kitchen .state-demo { min-width: 260px; }
@@ -102,6 +101,22 @@
   .derivatives small, .derivatives td small { display: block; color: var(--text-muted); }
   .derivatives .num-table { background: var(--surface); }
 
+  /* sub-navigation inside a destination (Kế hoạch / Nhật ký / Kiểm chứng, Phái sinh / Giả lập) */
+  .subnav { display: flex; flex-wrap: wrap; gap: var(--s1); margin: calc(-1 * var(--s2)) 0 var(--s4); border-bottom: 1px solid var(--rule); }
+  .subnav a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--s3); text-decoration: none; color: var(--text-muted); font-weight: 500; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  .subnav a:hover { color: var(--text); }
+  .subnav a[aria-current="page"] { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
+  .plan-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s3); grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+  .plan-list .in { display: grid; gap: var(--s2); }
+  .plan-head { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
+  .plan-head .meta { margin-left: auto; font-size: var(--fs-xs); color: var(--text-muted); }
+  .plans .tk, .sim .tk { font-weight: 700; color: var(--text); text-decoration: none; display: inline-flex; align-items: center; min-height: 32px; font-size: var(--fs-lg); }
+  .lesson::before { content: "AI diễn giải"; }
+  .sim-status { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; margin-bottom: var(--s4); }
+  .sim .hero { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .sim .card { margin-top: var(--s4); }
+  .sim td small { display: block; color: var(--text-muted); }
+
   /* forms (dialogs) */
   .form { display: grid; gap: var(--s4); }
   .field { display: grid; gap: var(--s1); }
@@ -129,7 +144,8 @@
     .board .num-table--stack tr { grid-template-columns: 1fr auto; padding: var(--s3) var(--s4); }
     .board .num-table--stack td:nth-child(3), .board .num-table--stack td:nth-child(4), .board .num-table--stack td:nth-child(5) { grid-column: 1 / -1; }
     .tk-title { font-size: var(--fs-2xl); }
-    .derivatives .hero { grid-template-columns: minmax(0, 1fr); }
+    .derivatives .hero, .sim .hero { grid-template-columns: minmax(0, 1fr); }
+    .plan-list { grid-template-columns: minmax(0, 1fr); }
     .field-row { grid-template-columns: 1fr; }
     .field input, .field select, .field textarea { min-height: 44px; font-size: 16px; }
   }

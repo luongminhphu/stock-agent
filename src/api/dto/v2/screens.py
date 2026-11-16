@@ -340,3 +340,40 @@ class DerivativesScreenOut(_Out):
     book_unrealized_pnl: float
     book_margin: float
     hedge: HedgeOut | None
+
+
+# ── plans screen ─────────────────────────────────────────────────────────────
+
+
+class PlanRowOut(TickerPlanOut):
+    ticker: str
+
+
+class JournalRowOut(JournalItemOut):
+    ticker: str
+    lesson: str | None
+
+
+class DecisionTallyOut(_Out):
+    evaluated: int
+    correct: int
+    incorrect: int
+    mixed: int
+    pending: int
+
+
+class AccuracyOut(_Out):
+    verdict: str  # ai_edge | self_edge | mixed | low_adoption | insufficient | empty
+    headline: str
+    detail: str
+    days: int | None
+    pretrade_evaluated: int | None
+    pretrade_followed: int | None
+    pretrade_ignored: int | None
+
+
+class PlansScreenOut(_Out):
+    plans: list[PlanRowOut]
+    journal: list[JournalRowOut]
+    tally: DecisionTallyOut
+    accuracy: AccuracyOut | None
