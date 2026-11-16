@@ -241,6 +241,14 @@ class ThesisService:
         user_id = _resolve_user_id(user_id)
         return await self._repo.list_by_user(user_id, status)
 
+    async def list_active_tickers(self, user_id: str) -> list[str]:
+        """Distinct tickers of the user's ACTIVE theses, newest first."""
+        return await self._repo.list_active_tickers(user_id)
+
+    async def latest_active_by_ticker(self, ticker: str, *, user_id: str) -> Thesis | None:
+        """Newest ACTIVE thesis of ``ticker`` owned by ``user_id`` (relations not loaded)."""
+        return await self._repo.latest_active_by_ticker(ticker, user_id=user_id)
+
     async def get_active_thesis_id_for_ticker(
         self,
         ticker: str,
