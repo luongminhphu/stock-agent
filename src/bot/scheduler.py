@@ -28,6 +28,7 @@ Registered tasks (ICT; JobSpec name in brackets):
     PlanCheckScheduler._task                   — weekdays 15:30 [plan.check]
     DerivSimScheduler._task                    — every 5 min in derivatives session [deriv.sim]
     MemoryConsolidatorScheduler._consolidate_task — Sundays 09:00 [memory.consolidate]
+    OutboxWorker._task                         — every 20 s, every day (outbox delivery; no JobSpec)
 
 Note:
     MORNING_CHANNEL_ID and EOD_CHANNEL_ID must be set in settings.
@@ -1534,3 +1535,51 @@ class DerivSimScheduler:
             await channel.send(embed=build_deriv_sim_embed(events, now_utc))  # type: ignore[union-attr]
         except Exception as exc:  # noqa: BLE001 — lỗi Discord không làm hỏng lượt quét
             logger.warning("scheduler.deriv_sim.send_failed", error=str(exc))
+
+
+# ---------------------------------------------------------------------------
+# OutboxWorker — deliver external side effects written to the outbox (plan §3.2)
+# ---------------------------------------------------------------------------
+_OUTBOX_INTERVAL_SECONDS = 20
+
+
+class OutboxWorker:
+    """Every 20 s: deliver due ``outbox`` rows whose kind has a handler in this process.
+
+    Owner: bot segment — timing only. Claiming, retries and backoff live in
+    ``platform.outbox.run_outbox_once`` (never raises); handlers are registered with
+    ``platform.outbox.register_outbox_handler`` by the segment owning each side effect.
+    Not wrapped in ``guarded``: it runs every day, needs no ledger, and logging
+    ``job.start``/``job.end`` every 20 s would drown the logs — rounds that did work log
+    ``outbox.round`` themselves.
+    """
+
+    def __init__(self, client: discord.Client, session_factory: Any = None) -> None:
+        self._client = client
+        self._session_factory = session_factory  # None → platform AsyncSessionLocal
+
+    def start(self) -> None:
+        self._task.start()
+        logger.info("scheduler.outbox.started", interval_seconds=_OUTBOX_INTERVAL_SECONDS)
+
+    def stop(self) -> None:
+        self._task.cancel()
+
+    @tasks.loop(seconds=_OUTBOX_INTERVAL_SECONDS)
+    async def _task(self) -> None:
+        await self.run_once()
+
+    @_task.before_loop
+    async def _before(self) -> None:
+        await self._client.wait_until_ready()
+
+    async def run_once(self) -> dict[str, int]:
+        from src.platform.db import AsyncSessionLocal
+        from src.platform.outbox import outbox_handlers, run_outbox_once
+
+        try:
+            factory = self._session_factory or AsyncSessionLocal
+            return await run_outbox_once(factory, outbox_handlers())
+        except Exception as exc:  # noqa: BLE001 — never kill the loop
+            logger.error("scheduler.outbox.error", error_type=type(exc).__name__)
+            return {"sent": 0, "failed": 0, "gave_up": 0}
