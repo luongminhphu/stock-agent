@@ -105,7 +105,7 @@ async def suggest(
     except UnknownTickerError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except PlanSourceUnavailableError as exc:
-        what = "giá" if exc.source == "quote" else "tiền lệ"
+        what = "giá" if exc.source == "quote" else "Base rate"
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail=hide_exc(exc.__cause__ or exc, f"Không lấy được {what} {exc.ticker}"),
@@ -149,7 +149,7 @@ async def create(
             session,
             user_id=user_id,
             ticker=t,
-            title=body.title or f"Kế hoạch nắm giữ {t}",
+            title=body.title or f"Plan {t}",
             entry_price=body.entry_price,
             stop_price=body.stop_price,
             target_price=body.target_price,

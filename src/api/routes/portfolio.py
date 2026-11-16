@@ -395,7 +395,7 @@ async def adjust_position(
     except PositionNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Không có vị thế mở cho {body.ticker.upper()}",
+            detail=f"Không có Position mở cho {body.ticker.upper()}",
         ) from exc
     except Exception as exc:
         await session.rollback()

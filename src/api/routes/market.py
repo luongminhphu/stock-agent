@@ -59,7 +59,7 @@ async def get_symbol_info(ticker: TickerPath) -> SymbolInfoResponse:
     except SymbolNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Không có mã {ticker.upper()} trong danh sách niêm yết.",
+            detail=f"Không có Ticker {ticker.upper()} trong danh sách niêm yết.",
         ) from exc
     return SymbolInfoResponse(
         ticker=info.ticker,
@@ -83,7 +83,7 @@ async def get_quote(
     except SymbolNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Không có mã {ticker} trong danh sách niêm yết.",
+            detail=f"Không có Ticker {ticker} trong danh sách niêm yết.",
         ) from exc
 
     try:
@@ -131,7 +131,7 @@ async def get_ticker_context(
     except SymbolNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Không có mã {ticker} trong danh sách niêm yết.",
+            detail=f"Không có Ticker {ticker} trong danh sách niêm yết.",
         ) from exc
 
     try:
@@ -198,7 +198,7 @@ async def get_ohlcv(
     except SymbolNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Không có mã {ticker} trong danh sách niêm yết.",
+            detail=f"Không có Ticker {ticker} trong danh sách niêm yết.",
         ) from exc
 
     try:
@@ -243,7 +243,7 @@ async def get_base_rate(
     except SymbolNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Không có mã {ticker} trong danh sách niêm yết.",
+            detail=f"Không có Ticker {ticker} trong danh sách niêm yết.",
         ) from exc
 
     try:
@@ -256,7 +256,7 @@ async def get_base_rate(
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=hide_exc(exc, f"Chưa tính được tiền lệ {ticker}"),
+            detail=hide_exc(exc, f"Chưa tính được Base rate {ticker}"),
         ) from exc
 
     resp = baserate_response(rep)
@@ -278,7 +278,7 @@ async def get_base_rate_track_record(
     except SymbolNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Không có mã {ticker} trong danh sách niêm yết.",
+            detail=f"Không có Ticker {ticker} trong danh sách niêm yết.",
         ) from exc
     try:
         rec = await svc.track_record(ticker)
@@ -290,7 +290,7 @@ async def get_base_rate_track_record(
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=hide_exc(exc, f"Chưa tính được kiểm chứng {ticker}"),
+            detail=hide_exc(exc, f"Chưa tính được Backtest {ticker}"),
         ) from exc
     return TrackRecordResponse(
         **{k: v for k, v in vars(rec).items() if k not in ("signals", "calibration")},

@@ -115,7 +115,7 @@
   "light": "xam",
   "pnl_pct": 5.59,
   "reasons": [
-   "Kế hoạch đã đóng."
+   "Plan đã đóng."
   ],
   "summary": "2/2 điều tôi tin còn đúng · P&L +5,6% · cách Stop-loss 15,4% · còn 6 ngày tới hạn xem lại",
   "to_stop_pct": 15.37,
@@ -166,7 +166,7 @@
   "light": "vang",
   "pnl_pct": 17.8,
   "reasons": [
-   "Giá đã tới Target 138.000 — chốt lời hay nâng Target?",
+   "Giá đã tới Target 138.000 — Take-profit hay nâng Target?",
    "Còn 6 ngày tới hạn xem lại."
   ],
   "summary": "2/2 điều tôi tin còn đúng · P&L +17,8% · cách Stop-loss 28,7% · còn 6 ngày tới hạn xem lại",
@@ -243,7 +243,7 @@
   "light": "vang",
   "pnl_pct": 5.59,
   "reasons": [
-   "Đã tới hạn xem lại kế hoạch."
+   "Đã tới hạn xem lại Plan."
   ],
   "summary": "2/2 điều tôi tin còn đúng · P&L +5,6% · cách Stop-loss 15,4%",
   "to_stop_pct": 15.37,

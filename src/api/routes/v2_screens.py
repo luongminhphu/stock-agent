@@ -82,7 +82,7 @@ async def get_ticker_screen(
 ) -> Envelope[TickerScreenOut]:
     info = registry.get(ticker)
     if info is None:
-        raise api_error(404, "TICKER_NOT_FOUND", f"Không tìm thấy mã {ticker}.")
+        raise api_error(404, "TICKER_NOT_FOUND", f"Không tìm thấy Ticker {ticker}.")
     data, partial = await TickerScreenQuery(
         session_factory, quote_svc, baserate_svc, ohlcv_svc
     ).run(user_id, ticker)

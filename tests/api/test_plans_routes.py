@@ -88,7 +88,7 @@ async def test_suggest_create_list_check(overrides, bootstrapped_client) -> None
     r = await c.get("/api/v1/plans")
     assert r.status_code == 200
     [p] = r.json()
-    assert p["ticker"] == "HPG" and p["title"] == "Kế hoạch nắm giữ HPG"
+    assert p["ticker"] == "HPG" and p["title"] == "Plan HPG"
     assert p["light"] == "do", "giá 26.000 đã chạm Stop-loss 26.400"
     assert p["beliefs"][0] == {
         "text": "Giá đang rẻ so với lịch sử của chính mã",

@@ -15,9 +15,9 @@
  },
  {
   "review_by": "2027-05-15",
-  "stop_note": "Chưa đủ base rate — tạm đặt Stop-loss thấp hơn Entry 10%.",
+  "stop_note": "Chưa đủ Base rate — tạm đặt Stop-loss thấp hơn Entry 10%.",
   "stop_price": 55620.0,
-  "target_note": "Chưa đủ base rate để gợi ý Target.",
+  "target_note": "Chưa đủ Base rate để gợi ý Target.",
   "target_price": null
  }
 ]

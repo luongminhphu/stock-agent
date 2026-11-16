@@ -48,7 +48,7 @@ async def add_to_watchlist(
     except WatchlistItemAlreadyExistsError as exc:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail=f"{body.ticker} đã có trong danh sách theo dõi.",
+            detail=f"{body.ticker} đã có trong Watchlist.",
         ) from exc
     return WatchlistItemResponse.model_validate(item)
 
@@ -75,7 +75,7 @@ async def remove_from_watchlist(
     except WatchlistItemNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"{ticker.upper()} không có trong danh sách theo dõi.",
+            detail=f"{ticker.upper()} không có trong Watchlist.",
         ) from exc
 
 
@@ -101,7 +101,7 @@ async def update_watchlist_note(
     except WatchlistItemNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"{ticker.upper()} không có trong danh sách theo dõi.",
+            detail=f"{ticker.upper()} không có trong Watchlist.",
         ) from exc
 
     # Evict the user's cached screens once the note commits (D-28).
