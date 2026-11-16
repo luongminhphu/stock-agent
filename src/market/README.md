@@ -8,6 +8,34 @@ Owner: market data.
 
 **Do NOT put here:** thesis logic, watchlist state, AI prompts.
 
+`market` is upstream (contract `market-upstream`): it imports no readmodel, thesis, portfolio,
+briefing or watchlist. Callers pass ticker universes and jobs in.
+
+## Thành phần khác
+
+| Module | Vai trò |
+|---|---|
+| `baserate.py`, `baserate_actions.py` | Thống kê tiền lệ theo chính mã (khoá bằng characterization test); cache báo cáo LRU 500 mục (D-30) |
+| `candle_store.py` | Nến ngày lưu DB; xoá + upsert + cập nhật coverage trong **một** transaction (D-24) |
+| `ohlcv_service.py` | Nến theo yêu cầu, `_CandleCache` LRU (D-30) |
+| `rrg_service.py` | `RRGService.compute` cho biểu đồ xoay vòng |
+| `derivatives.py`, `deriv_sim.py` | HĐTL VN30: hợp đồng, basis, ký quỹ, giả lập |
+| `trading_calendar.py` | `VNTradingCalendar` (được inject vào `platform.scheduling`) |
+| `jobs.py` | Job `market.eod_close_capture` (14:50 + 15:05 ICT); bot chỉ đăng ký giờ và truyền danh sách mã |
+| `snapshot_scheduler.py` | Vỏ `tasks.loop` cho job `thesis.snapshot` (15:10 ICT, JobSpec ở đây, logic ở `thesis/snapshot_job.py`, inject từ `platform.bootstrap`) |
+
+## Giá dùng cho tính toán (Q5 / D-19)
+
+`Quote.settled_price` = `close` nếu phiên đã chốt, ngược lại `price`. Mọi panel, P&L và outcome
+dùng đúng quy tắc này.
+
+## Bảng giá dùng chung giữa API và bot (S-21)
+
+`QuoteService(shared_max_age_secs=…)` từ `QUOTE_SHARED_MAX_AGE_SECS`. **Mặc định 0 = tắt.** Khi
+> 0, trong giờ giao dịch, mã có dòng `market_quote_cache` lưu trong N giây được lấy từ DB; chỉ mã
+thiếu/cũ mới gọi CTCK. Lý do và lựa chọn: `docs/architecture/adr-0001-shared-quote-store.md`.
+Giới hạn tốc độ (`adapters/http_guard.py`) vẫn tính theo từng process.
+
 ## Nguồn dữ liệu
 
 | Vai trò | Adapter | Endpoint | Ghi chú |
