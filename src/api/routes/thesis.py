@@ -1,7 +1,7 @@
 """Thesis routes — CRUD for thesis, assumption, catalyst + AI review + AI suggest.
 
 Owner: api segment.
-No business logic here — delegates entirely to ThesisService, ScoringService,
+No business logic here — delegates entirely to ThesisService (incl. health score), SuggestService,
 ReviewService, ThesisSuggestAgent.
 
 Endpoints:
@@ -73,13 +73,12 @@ from src.api.dto.thesis import (
     ThesisUpdateRequest,
 )
 from src.api.errors import hide_exc
-from src.market.registry import SymbolNotFoundError, SymbolRegistry
+from src.market.registry import SymbolRegistry
 from src.readmodel.dashboard_service import DashboardService
 from src.readmodel.schemas import ConvictionTimelineResponse
 from src.readmodel.timeline_service import ThesisTimelineService
 from src.thesis import ThesisStatus
 from src.thesis.review_service import ReviewNotAllowedError, ReviewService
-from src.thesis.scoring_service import ScoringService, score_tier
 from src.thesis.service import (
     AddAssumptionInput,
     AddCatalystInput,
@@ -94,6 +93,7 @@ from src.thesis.service import (
     UpdateCatalystInput,
     UpdateThesisInput,
 )
+from src.thesis.suggest_service import SuggestService
 
 router = APIRouter(prefix="/thesis", tags=["thesis"])
 
@@ -114,6 +114,15 @@ def _not_found(exc: Exception) -> HTTPException:
 
 def _conflict(exc: Exception) -> HTTPException:
     return HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+
+
+def _breakdown(b: dict[str, float]) -> HealthScoreBreakdown:
+    return HealthScoreBreakdown(
+        assumption_health=b["assumption_health"],
+        catalyst_progress=b["catalyst_progress"],
+        risk_reward=b["risk_reward"],
+        review_confidence=b["review_confidence"],
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -142,27 +151,8 @@ async def suggest_thesis(
     Price hints (entry_price_hint, target_price_hint, stop_loss_hint) are
     AI estimates only — do NOT auto-save without user confirmation.
     """
-    # --- Resolve VN market context from registry (market segment) ---
-    company_name = ""
-    sector = ""
-    extra_context = ""
     try:
-        info = sym_registry.resolve(ticker)
-        company_name = info.name
-        sector = info.sector.value
-        if info.key_metrics:
-            extra_context = f"Key metrics cần theo dõi: {info.key_metrics}"
-    except SymbolNotFoundError:
-        # Graceful fallback: ticker không có trong registry → AI tự suy luận
-        pass
-
-    try:
-        return await agent.suggest(
-            ticker=ticker,
-            company_name=company_name,
-            sector=sector,
-            extra_context=extra_context,
-        )
+        return await SuggestService(agent, sym_registry).suggest(ticker)
     except ValueError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -246,24 +236,16 @@ async def get_thesis(
 ) -> ThesisResponse:
     """Get full thesis detail including assumptions and catalysts + health score."""
     try:
-        thesis = await svc.get(thesis_id, user_id)
+        found = await svc.get_with_health(thesis_id, user_id)
     except ThesisNotFoundError as exc:
         raise _not_found(exc) from exc
 
-    scoring = ScoringService()
-    total, breakdown = scoring.compute_with_breakdown(thesis)
-    tier_label, tier_icon = score_tier(total)
-
-    base = ThesisResponse.model_validate(thesis)
-    base.score = thesis.score if thesis.score is not None else total
-    base.score_tier = tier_label
-    base.score_tier_icon = tier_icon
-    base.score_breakdown = HealthScoreBreakdown(
-        assumption_health=breakdown["assumption_health"],
-        catalyst_progress=breakdown["catalyst_progress"],
-        risk_reward=breakdown["risk_reward"],
-        review_confidence=breakdown["review_confidence"],
-    )
+    health = found.health
+    base = ThesisResponse.model_validate(found.thesis)
+    base.score = health.score
+    base.score_tier = health.tier_label
+    base.score_tier_icon = health.tier_icon
+    base.score_breakdown = _breakdown(health.breakdown)
     return base
 
 
@@ -380,21 +362,12 @@ async def get_health_score(
 ) -> HealthScoreResponse:
     """Return composite health score (0-100) with 4-dimension breakdown."""
     try:
-        thesis = await svc.get(thesis_id, user_id)
+        health = (await svc.get_with_health(thesis_id, user_id)).health
     except ThesisNotFoundError as exc:
         raise _not_found(exc) from exc
 
-    scoring = ScoringService()
-    total, breakdown = scoring.compute_with_breakdown(thesis)
     return HealthScoreResponse(
-        thesis_id=thesis_id,
-        total=total,
-        breakdown=HealthScoreBreakdown(
-            assumption_health=breakdown["assumption_health"],
-            catalyst_progress=breakdown["catalyst_progress"],
-            risk_reward=breakdown["risk_reward"],
-            review_confidence=breakdown["review_confidence"],
-        ),
+        thesis_id=thesis_id, total=health.total, breakdown=_breakdown(health.breakdown)
     )
 
 

@@ -13,6 +13,7 @@ Timeline string parser                   → timeline_parser.py
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
@@ -88,6 +89,41 @@ def _emit_thesis_closed(session: AsyncSession, thesis: Thesis, close_reason: str
         publish_after_commit(session, event)
     except Exception as exc:  # noqa: BLE001
         logger.warning("thesis.closed_event.emit_failed", error=str(exc))
+
+
+@dataclass(frozen=True)
+class ThesisHealth:
+    """Health score of one thesis: computed total, 4-dimension breakdown and display score.
+
+    ``score`` is the precedence rule shown to users: the persisted ``thesis.score`` when
+    set, else the freshly computed ``total``; ``tier_label`` / ``tier_icon`` follow ``total``.
+    """
+
+    total: float
+    breakdown: dict[str, float]
+    score: float
+    tier_label: str
+    tier_icon: str
+
+
+@dataclass(frozen=True)
+class ThesisWithHealth:
+    thesis: Thesis
+    health: ThesisHealth
+
+
+def thesis_health(thesis: Thesis) -> ThesisHealth:
+    from src.thesis.scoring_service import ScoringService, score_tier  # noqa: PLC0415
+
+    total, breakdown = ScoringService().compute_with_breakdown(thesis)
+    tier_label, tier_icon = score_tier(total)
+    return ThesisHealth(
+        total=total,
+        breakdown=breakdown,
+        score=thesis.score if thesis.score is not None else total,
+        tier_label=tier_label,
+        tier_icon=tier_icon,
+    )
 
 
 class ThesisService:
@@ -229,6 +265,11 @@ class ThesisService:
         thesis = await self._get_owned(thesis_id, user_id)
         await self._repo.delete(thesis)
         logger.info("thesis.deleted", thesis_id=thesis_id)
+
+    async def get_with_health(self, thesis_id: int, user_id: str) -> ThesisWithHealth:
+        """Owned thesis + its health score (raises ThesisNotFoundError)."""
+        thesis = await self.get(thesis_id, user_id)
+        return ThesisWithHealth(thesis=thesis, health=thesis_health(thesis))
 
     async def get(self, thesis_id: int, user_id: str) -> Thesis:
         return await self._get_owned(thesis_id, user_id)
