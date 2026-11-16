@@ -8,6 +8,7 @@ Responsibilities:
   - correct_trade()    — fix price of a BUY trade and recalculate position avg_cost (VWAP)
   - record_dividend()  — record a cash or stock dividend received for a ticker
   - list_open()        — return all open positions for a user
+  - link_thesis()      — backfill thesis_id on an open position (validated)
 
 Does NOT calculate P&L for display — that is PnlService (read concern).
 Does NOT send Discord notifications — bot/adapter concern.
@@ -30,6 +31,8 @@ record_dividend():
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 from datetime import UTC, date, datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -60,6 +63,50 @@ class TradeNotFoundError(Exception):
 
 class InvalidOperationError(Exception):
     """Raised when the requested operation is not valid for the trade/position state."""
+
+
+# ---------------------------------------------------------------------------
+# link_thesis — thesis lookup port + typed errors
+# ---------------------------------------------------------------------------
+# portfolio must not import thesis (portfolio-independent): the caller injects a
+# lookup that returns the few thesis fields the link rules need.
+
+
+@dataclass(frozen=True)
+class ThesisRef:
+    """Minimal view of a thesis, as returned by the injected lookup."""
+
+    id: int
+    user_id: str
+    ticker: str
+    title: str | None = None
+
+
+ThesisRefLookup = Callable[[int], Awaitable[ThesisRef | None]]
+
+
+class ThesisAlreadyLinkedError(Exception):
+    """The open position is already linked to a different thesis."""
+
+    def __init__(self, current_thesis_id: int) -> None:
+        super().__init__(f"position already linked to thesis {current_thesis_id}")
+        self.current_thesis_id = current_thesis_id
+
+
+class LinkedThesisNotFoundError(Exception):
+    """The thesis to link does not exist."""
+
+
+class ThesisNotOwnedError(Exception):
+    """The thesis to link belongs to another user."""
+
+
+class ThesisTickerMismatchError(Exception):
+    """The thesis to link is for a different ticker than the position."""
+
+    def __init__(self, thesis_ticker: str) -> None:
+        super().__init__(f"thesis is for {thesis_ticker}")
+        self.thesis_ticker = thesis_ticker
 
 
 class PortfolioService:
@@ -663,3 +710,46 @@ class PortfolioService:
     async def list_open(self, user_id: str) -> list[Position]:
         """Return all open positions, ordered by ticker."""
         return await self._repo.list_open_positions(user_id)
+
+    # ------------------------------------------------------------------
+    # Link thesis (backfill)
+    # ------------------------------------------------------------------
+
+    async def link_thesis(
+        self,
+        user_id: str,
+        ticker: str,
+        thesis_id: int,
+        *,
+        thesis_lookup: ThesisRefLookup,
+    ) -> ThesisRef:
+        """Backfill ``thesis_id`` on the user's open position for ``ticker``.
+
+        Checks, in order:
+          - an open position exists                    → PositionNotFoundError
+          - it is not linked to a different thesis     → ThesisAlreadyLinkedError
+          - the thesis exists                          → LinkedThesisNotFoundError
+          - it belongs to ``user_id``                  → ThesisNotOwnedError
+          - its ticker matches the position            → ThesisTickerMismatchError
+
+        Returns the linked thesis. Flushed; caller must commit.
+        """
+        ticker_clean = ticker.upper().strip()
+        position = await self._repo.get_open_position(user_id, ticker_clean)
+        if position is None:
+            raise PositionNotFoundError(ticker_clean)
+
+        if position.thesis_id is not None and position.thesis_id != thesis_id:
+            raise ThesisAlreadyLinkedError(position.thesis_id)
+
+        thesis = await thesis_lookup(thesis_id)
+        if thesis is None:
+            raise LinkedThesisNotFoundError(thesis_id)
+        if thesis.user_id != user_id:
+            raise ThesisNotOwnedError(thesis_id)
+        if thesis.ticker.upper() != ticker_clean:
+            raise ThesisTickerMismatchError(thesis.ticker)
+
+        position.thesis_id = thesis_id
+        await self._repo.save_position(position)
+        return thesis

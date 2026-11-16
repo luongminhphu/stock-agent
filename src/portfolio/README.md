@@ -29,7 +29,7 @@ bot / briefing / ai
 
 | Symbol | Type | Description |
 |---|---|---|
-| `PortfolioService` | write-side service | buy, sell, correct_trade, list_open |
+| `PortfolioService` | write-side service | buy, sell, correct_trade, list_open, link_thesis |
 | `PnlService` | read-side service | unrealized PnL, realized summary, history |
 | `get_portfolio_context()` | async factory | **single entry point for AI / briefing** |
 | `PortfolioContext` | dataclass | immutable snapshot returned by factory |

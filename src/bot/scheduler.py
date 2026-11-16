@@ -1136,13 +1136,12 @@ class PortfolioSnapshotScheduler:
         await self._client.wait_until_ready()
 
     async def _emit(self, phase: str, task_name: str) -> None:
-        """Emit PortfolioSnapshotRequestedEvent — bot's only responsibility here.
+        """Emit PortfolioSnapshotRequestedEvent (portfolio.jobs) — bot's only responsibility here.
 
         portfolio.PortfolioSnapshotListener (subscribed at bootstrap) handles the rest:
         PnlService.get_portfolio_pnl() → build enriched snapshot → PortfolioSnapshotReadyEvent.
         """
-        from src.platform.event_bus import get_event_bus
-        from src.platform.events import PortfolioSnapshotRequestedEvent
+        from src.portfolio.jobs import request_portfolio_snapshot
 
         user_id = getattr(settings, "scheduler_user_id", None)
         if not user_id:
@@ -1154,17 +1153,7 @@ class PortfolioSnapshotScheduler:
             return
 
         try:
-            bus = get_event_bus()
-            await bus.publish(
-                PortfolioSnapshotRequestedEvent(
-                    user_id=str(user_id),
-                    phase=phase,
-                    triggered_by="scheduler",
-                )
-            )
-            logger.info(
-                "scheduler.portfolio_snapshot.event_emitted", phase=phase, user_id=str(user_id)
-            )
+            await request_portfolio_snapshot(str(user_id), phase)
             await self._monitor.record_success(task_name)
 
         except Exception as exc:
@@ -1195,7 +1184,7 @@ class EodPortfolioSnapshotScheduler:
     """Write EOD P&L snapshot for all open positions at 15:20 ICT (weekdays).
 
     Owner: bot segment — thin timing adapter only.
-    All snapshot logic lives in portfolio.EodSnapshotService.
+    All snapshot logic lives in portfolio.jobs (EodSnapshotService).
 
     Timing:
         15:20 ICT — 5 min after market close (15:15 ICT).
@@ -1257,18 +1246,16 @@ class EodPortfolioSnapshotScheduler:
             return
 
         try:
-            from src.platform.db import AsyncSessionLocal
-            from src.portfolio.repository import PortfolioRepository
+            from src.portfolio.jobs import has_eod_snapshot
 
             today = now_ict.date()
-            async with AsyncSessionLocal() as session:
-                if await PortfolioRepository(session).has_snapshot_for_date(str(user_id), today):
-                    logger.info(
-                        "scheduler.eod_portfolio_snapshot.catchup_skipped",
-                        reason="snapshot already exists for today",
-                        date=str(today),
-                    )
-                    return
+            if await has_eod_snapshot(str(user_id), today):
+                logger.info(
+                    "scheduler.eod_portfolio_snapshot.catchup_skipped",
+                    reason="snapshot already exists for today",
+                    date=str(today),
+                )
+                return
 
             logger.info(
                 "scheduler.eod_portfolio_snapshot.catchup_running",
@@ -1284,9 +1271,7 @@ class EodPortfolioSnapshotScheduler:
             )
 
     async def _run_snapshot(self, task_name: str) -> None:
-        from src.platform.bootstrap import get_quote_service
-        from src.platform.db import AsyncSessionLocal
-        from src.portfolio.eod_snapshot_service import EodSnapshotService
+        from src.portfolio.jobs import record_eod_snapshot
 
         user_id = getattr(settings, "scheduler_user_id", None)
         if not user_id:
@@ -1297,20 +1282,7 @@ class EodPortfolioSnapshotScheduler:
             return
 
         try:
-            async with AsyncSessionLocal() as session:
-                svc = EodSnapshotService(
-                    session=session,
-                    quote_service=get_quote_service(),
-                )
-                result = await svc.record_eod_snapshot(user_id=str(user_id))
-
-            logger.info(
-                "scheduler.eod_portfolio_snapshot.done",
-                user_id=str(user_id),
-                written=result.written,
-                skipped=result.skipped,
-                errors=list(result.errors.keys()),
-            )
+            await record_eod_snapshot(str(user_id))
             await self._monitor.record_success(task_name)
 
         except Exception as exc:
@@ -1553,7 +1525,7 @@ _DERIV_SIM_INTERVAL_MINUTES = 5
 class DerivSimScheduler:
     """Mỗi 5 phút trong giờ giao dịch phái sinh (08:45–11:30, 13:00–14:45 ICT, ngày giao dịch):
     chạy một lần quét giả lập cho mọi người dùng đang bật, gửi MỘT embed / người khi sổ
-    chính có sự kiện (mở/đóng/roll/cảnh báo margin). Logic ở portfolio.deriv_sim_service.
+    chính có sự kiện (mở/đóng/roll/cảnh báo margin). Logic ở portfolio.jobs (deriv_sim_service).
 
     Không gọi AI. Kênh: alert_channel_id (fallback morning_channel_id).
     """
@@ -1582,32 +1554,24 @@ class DerivSimScheduler:
 
     def _derivatives(self) -> Any:
         if self._deriv is None:
-            from src.market.adapters.factory import build_derivative_quote_source
-            from src.market.derivatives import DerivativesService
-            from src.platform.bootstrap import get_ohlcv_service
+            from src.portfolio.jobs import build_derivatives_service
 
-            self._deriv = DerivativesService(get_ohlcv_service(), build_derivative_quote_source())
+            self._deriv = build_derivatives_service()
         return self._deriv
 
     async def run_once(self, now_utc: datetime.datetime) -> dict[str, list[Any]]:
         """Một lượt quét; trả {user_id: sự kiện sổ chính} (để test)."""
         from src.market.deriv_sim import is_trading_slot
         from src.market.trading_calendar import VNTradingCalendar
-        from src.portfolio.deriv_sim_service import DerivSimService
+        from src.portfolio.jobs import run_deriv_sim_tick
 
         now_ict = now_utc.astimezone(datetime.timezone(datetime.timedelta(hours=7)))
         hhmm = now_ict.hour * 100 + now_ict.minute
         if not is_trading_slot(now_ict.date(), hhmm, VNTradingCalendar.is_trading_day):
             return {}
         task_name = "deriv.sim"
-        out: dict[str, list[Any]] = {}
         try:
-            async with AsyncSessionLocal() as session:
-                svc = DerivSimService(session, self._derivatives())
-                for uid in await svc.active_user_ids():
-                    events = await svc.run_tick(uid, now_utc, now_ict.date())
-                    out[uid] = [e for e in events if e.primary]
-                await session.commit()
+            out = await run_deriv_sim_tick(self._derivatives(), now_utc, now_ict.date())
             await self._monitor.record_success(task_name)
         except Exception as exc:
             logger.error("scheduler.deriv_sim.error", error=str(exc))

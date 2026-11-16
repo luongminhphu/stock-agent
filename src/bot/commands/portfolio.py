@@ -34,8 +34,13 @@ from src.portfolio.pnl_service import PnlService
 from src.portfolio.service import (
     InsufficientQtyError,
     InvalidOperationError,
+    LinkedThesisNotFoundError,
     PortfolioService,
     PositionNotFoundError,
+    ThesisAlreadyLinkedError,
+    ThesisNotOwnedError,
+    ThesisRef,
+    ThesisTickerMismatchError,
     TradeNotFoundError,
 )
 from src.portfolio.trade_usecase import TradeUseCase
@@ -320,61 +325,57 @@ class PortfolioCog(BaseCog):
 
         try:
             async with self.db_session() as session:
-                from src.portfolio.repository import PortfolioRepository  # noqa: PLC0415
+                from src.thesis.service import ThesisService  # noqa: PLC0415
 
-                port_repo = PortfolioRepository(session)
+                thesis_svc = ThesisService(session)
 
-                # Validate open position exists
-                position = await port_repo.get_open_position(user_id, ticker_clean)
-                if position is None:
-                    await self.send_error(
-                        interaction,
-                        "Không tìm thấy vị thế",
-                        f"Bạn chưa có vị thế mở nào với **{ticker_clean}**.",
-                    )
-                    return
+                async def lookup(tid: int) -> ThesisRef | None:
+                    t = await thesis_svc.find_by_id(tid)
+                    if t is None:
+                        return None
+                    return ThesisRef(id=t.id, user_id=t.user_id, ticker=t.ticker, title=t.title)
 
-                # Guard: already linked to a different thesis
-                if position.thesis_id is not None and position.thesis_id != thesis_id:
-                    await self.send_error(
-                        interaction,
-                        "Vị thế đã được gắn thesis khác",
-                        f"**{ticker_clean}** đang link thesis `#{position.thesis_id}`.\n"
-                        f"Nếu muốn ghi đè, dùng lại lệnh với `thesis_id={thesis_id}` sau khi xác nhận.",
-                    )
-                    return
-
-                # Validate thesis ownership + ticker match
-                from src.thesis.repository import ThesisRepository  # noqa: PLC0415
-
-                thesis = await ThesisRepository(session).get_by_id(thesis_id)
-                if thesis is None:
-                    await self.send_error(
-                        interaction,
-                        "Thesis không tồn tại",
-                        f"Không tìm thấy thesis `#{thesis_id}`.",
-                    )
-                    return
-                if thesis.user_id != user_id:
-                    await self.send_error(
-                        interaction,
-                        "Không có quyền",
-                        f"Thesis `#{thesis_id}` không thuộc về bạn.",
-                    )
-                    return
-                if thesis.ticker.upper() != ticker_clean:
-                    await self.send_error(
-                        interaction,
-                        "Ticker không khớp",
-                        f"Thesis `#{thesis_id}` là cho **{thesis.ticker}**, không phải **{ticker_clean}**.",
-                    )
-                    return
-
-                # Patch + commit
-                position.thesis_id = thesis_id
-                await port_repo.save_position(position)
+                thesis = await PortfolioService(session).link_thesis(
+                    user_id, ticker_clean, thesis_id, thesis_lookup=lookup
+                )
                 await session.commit()
 
+        except PositionNotFoundError:
+            await self.send_error(
+                interaction,
+                "Không tìm thấy vị thế",
+                f"Bạn chưa có vị thế mở nào với **{ticker_clean}**.",
+            )
+            return
+        except ThesisAlreadyLinkedError as exc:
+            await self.send_error(
+                interaction,
+                "Vị thế đã được gắn thesis khác",
+                f"**{ticker_clean}** đang link thesis `#{exc.current_thesis_id}`.\n"
+                f"Nếu muốn ghi đè, dùng lại lệnh với `thesis_id={thesis_id}` sau khi xác nhận.",
+            )
+            return
+        except LinkedThesisNotFoundError:
+            await self.send_error(
+                interaction,
+                "Thesis không tồn tại",
+                f"Không tìm thấy thesis `#{thesis_id}`.",
+            )
+            return
+        except ThesisNotOwnedError:
+            await self.send_error(
+                interaction,
+                "Không có quyền",
+                f"Thesis `#{thesis_id}` không thuộc về bạn.",
+            )
+            return
+        except ThesisTickerMismatchError as exc:
+            await self.send_error(
+                interaction,
+                "Ticker không khớp",
+                f"Thesis `#{thesis_id}` là cho **{exc.thesis_ticker}**, không phải **{ticker_clean}**.",
+            )
+            return
         except Exception as exc:
             await self.send_error(interaction, "Lỗi hệ thống", str(exc))
             return
