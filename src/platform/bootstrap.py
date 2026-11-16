@@ -502,6 +502,15 @@ def get_thesis_lookup() -> Any:
     return container.thesis_lookup
 
 
+def get_signal_lookup() -> Any:
+    """Watchlist adapter behind ``portfolio.ports.SignalLookup`` (built on first use)."""
+    if container.signal_lookup is None:
+        from src.watchlist.portfolio_signal_lookup import PortfolioSignalLookup
+
+        container.signal_lookup = PortfolioSignalLookup()
+    return container.signal_lookup
+
+
 def get_session_factory() -> Any:
     if container.session_factory is None:
         raise RuntimeError("bootstrap() has not been called")

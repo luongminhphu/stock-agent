@@ -49,6 +49,7 @@ class AppContainer:
     post_mortem_service: object | None = None  # Wave E: PostMortemService singleton
     # ── watchlist ──
     proactive_watch_listener: object | None = None  # watchlist: ProactiveWatchListener singleton
+    signal_lookup: object | None = None  # watchlist adapter for portfolio.ports.SignalLookup
     # ── briefing ──
     briefing_listener: object | None = None
     # ── portfolio ──
