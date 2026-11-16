@@ -30,7 +30,7 @@ from __future__ import annotations
 
 from dataclasses import asdict
 from datetime import date
-from typing import Annotated, Any
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
@@ -47,8 +47,8 @@ from src.api.dto.common import (
     V1RequestModel,
 )
 from src.api.errors import hide_exc
-from src.platform.db import AsyncSessionLocal
 from src.platform.logging import get_logger
+from src.portfolio.eod_snapshot_service import refresh_snapshot_after_commit
 from src.portfolio.service import (
     InsufficientQtyError,
     PortfolioService,
@@ -207,52 +207,6 @@ class TradeResponse(BaseModel):
 
 
 # ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
-
-
-async def _refresh_snapshot_after_commit(
-    quote_svc: Any,
-    user_id: str,
-    ticker: str,
-    position_closed: bool = False,
-) -> None:
-    """Refresh snapshot hôm nay sau khi trade/edit ĐÃ commit — isolated session.
-
-    Pattern bắt buộc cho mọi route thay đổi position (buy/sell/adjust/edit):
-      1. session.commit() TRƯỚC — positions/trades là source of truth.
-      2. Hàm này chạy SAU, trên AsyncSessionLocal riêng, nên:
-         - đọc được position vừa commit (read committed),
-         - lỗi snapshot (quote hang / DB error) KHÔNG poison transaction của
-           trade — trước đây refresh chạy trên shared session trước commit,
-           upsert snapshot fail khiến commit trade fail theo → user mất lệnh
-           dù lệnh đã đúng.
-    Dashboard đọc live positions (Wave 7.1) nên snapshot chỉ là close_price
-    fallback; nếu bước này fail, EOD job 15:20 tự sửa.
-    Never raises.
-    """
-    from src.portfolio.eod_snapshot_service import EodSnapshotService
-
-    try:
-        async with AsyncSessionLocal() as snap_session:
-            eod_svc = EodSnapshotService(session=snap_session, quote_service=quote_svc)
-            await eod_svc.refresh_after_trade(
-                user_id,
-                ticker,
-                position_closed=position_closed,
-            )
-            await snap_session.commit()
-    except Exception as exc:
-        logger.warning(
-            "portfolio.snapshot_refresh_after_commit_failed",
-            ticker=ticker,
-            position_closed=position_closed,
-            error=str(exc),
-            exc_info=True,
-        )
-
-
-# ---------------------------------------------------------------------------
 # Endpoints
 # ---------------------------------------------------------------------------
 
@@ -304,7 +258,7 @@ async def buy_stock(
             detail=hide_exc(exc, "Lỗi máy chủ, thử lại sau."),
         ) from exc
 
-    await _refresh_snapshot_after_commit(quote_svc, user_id, result.ticker)
+    await uc.after_commit(user_id, result)
 
     return TradeResponse(
         trade_id=result.trade_id,
@@ -374,13 +328,8 @@ async def sell_stock(
             detail=hide_exc(exc, "Lỗi máy chủ, thử lại sau."),
         ) from exc
 
-    # Full sell → position_closed=True để xoá snapshot hôm nay của ticker.
-    await _refresh_snapshot_after_commit(
-        quote_svc,
-        user_id,
-        result.ticker,
-        position_closed=result.position_closed,
-    )
+    # Post-commit hook (portfolio): full sell removes the ticker's snapshots.
+    await uc.after_commit(user_id, result)
 
     return TradeResponse(
         trade_id=result.trade_id,
@@ -427,16 +376,8 @@ async def adjust_position(
     Raises 422 khi ratio không hợp lệ.
     """
     svc = PortfolioService(session=session)
-    # capture old values cho response — pre-check để 404 sớm trước khi mutate
-    existing = await svc._repo.get_open_position(user_id, body.ticker.upper())
-    if existing is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Không có vị thế mở cho {body.ticker.upper()}",
-        )
-    old_qty, old_avg = existing.qty, existing.avg_cost
     try:
-        position, trade = await svc.apply_stock_split(
+        outcome = await svc.adjust_for_stock_event(
             user_id=user_id,
             ticker=body.ticker,
             ratio=body.ratio,
@@ -450,7 +391,10 @@ async def adjust_position(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
         ) from exc
     except PositionNotFoundError as exc:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Không có vị thế mở cho {body.ticker.upper()}",
+        ) from exc
     except Exception as exc:
         await session.rollback()
         raise HTTPException(
@@ -458,20 +402,21 @@ async def adjust_position(
             detail=hide_exc(exc, "Lỗi máy chủ, thử lại sau."),
         ) from exc
 
+    position = outcome.position
     # Refresh snapshot SAU commit — isolated session, never-raises.
-    await _refresh_snapshot_after_commit(quote_svc, user_id, position.ticker)
+    await refresh_snapshot_after_commit(quote_svc, user_id, position.ticker)
 
     return AdjustResponse(
-        trade_id=trade.id,
+        trade_id=outcome.trade.id,
         position_id=position.id,
         ticker=position.ticker,
         ratio=body.ratio,
         reason=body.reason,
-        old_qty=old_qty,
+        old_qty=outcome.old_qty,
         new_qty=position.qty,
-        old_avg_cost=old_avg,
+        old_avg_cost=outcome.old_avg_cost,
         new_avg_cost=position.avg_cost,
-        bonus_qty=position.qty - old_qty,
+        bonus_qty=outcome.bonus_qty,
     )
 
 
@@ -528,7 +473,7 @@ async def edit_position(
 
     # Refresh snapshot hôm nay SAU commit — dashboard phản ánh giá mới ngay.
     # Isolated session + never-raises: edit đã commit an toàn dù bước này lỗi.
-    await _refresh_snapshot_after_commit(get_quote_service(), user_id, position.ticker)
+    await refresh_snapshot_after_commit(get_quote_service(), user_id, position.ticker)
 
     return PositionEditResponse(
         position_id=position.id,

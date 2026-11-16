@@ -109,6 +109,20 @@ class ThesisTickerMismatchError(Exception):
         self.thesis_ticker = thesis_ticker
 
 
+@dataclass(frozen=True)
+class StockSplitOutcome:
+    """Result of a stock dividend / split adjustment, with before/after values."""
+
+    position: Position
+    trade: Trade
+    old_qty: float
+    old_avg_cost: float
+
+    @property
+    def bonus_qty(self) -> float:
+        return self.position.qty - self.old_qty
+
+
 class PortfolioService:
     def __init__(
         self,
@@ -414,6 +428,18 @@ class PortfolioService:
         reason: str = "split",
         note: str | None = None,
     ) -> tuple[Position, Trade]:
+        """Apply a stock dividend / split; see ``adjust_for_stock_event``."""
+        outcome = await self.adjust_for_stock_event(user_id, ticker, ratio, reason, note)
+        return outcome.position, outcome.trade
+
+    async def adjust_for_stock_event(
+        self,
+        user_id: str,
+        ticker: str,
+        ratio: float,
+        reason: str = "split",
+        note: str | None = None,
+    ) -> StockSplitOutcome:
         """Apply a stock dividend / split: qty × (1 + ratio), avg_cost ÷ (1 + ratio).
 
         Cost-preserving: total cost basis (qty × avg_cost) không đổi — investor
@@ -434,7 +460,8 @@ class PortfolioService:
             PositionNotFoundError: không có vị thế mở cho ticker.
 
         Returns:
-            (position, adjust_trade) — flushed, caller must commit.
+            StockSplitOutcome (position, adjust trade, qty/avg_cost before the event)
+            — flushed, caller must commit.
         """
         if ratio <= 0:
             raise ValueError(f"ratio phải lớn hơn 0, nhận được: {ratio}")
@@ -496,7 +523,9 @@ class PortfolioService:
             old_avg_cost=old_avg,
             new_avg_cost=position.avg_cost,
         )
-        return position, trade
+        return StockSplitOutcome(
+            position=position, trade=trade, old_qty=old_qty, old_avg_cost=old_avg
+        )
 
     # ------------------------------------------------------------------
     # Direct position edit (manual correction)
