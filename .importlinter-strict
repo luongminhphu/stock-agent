@@ -35,18 +35,6 @@ forbidden_modules =
     src.briefing.repository
     src.ai.memory.repository
 
-[importlinter:contract:ai-no-domain]
-name = ai không chứa rule thesis/watchlist/portfolio — ngữ cảnh vào ai dưới dạng DTO
-type = forbidden
-allow_indirect_imports = True
-source_modules =
-    src.ai
-forbidden_modules =
-    src.thesis
-    src.watchlist
-    src.portfolio
-    src.briefing
-
 [importlinter:contract:portfolio-independent]
 name = portfolio không import thesis/watchlist/briefing/ai (portfolio/README)
 type = forbidden

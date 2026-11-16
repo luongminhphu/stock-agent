@@ -110,3 +110,19 @@ forbidden_modules =
     src.ai.client
     src.market.adapters
     src.platform.bootstrap
+
+
+
+# Graduated from .importlinter-strict (Giai đoạn 2): ngữ cảnh domain vào ai qua
+# ai.context_ports (Protocol), provider ở thesis/portfolio, wire tại platform.bootstrap.
+[importlinter:contract:ai-no-domain]
+name = ai không chứa rule thesis/watchlist/portfolio — ngữ cảnh vào ai dưới dạng DTO
+type = forbidden
+allow_indirect_imports = True
+source_modules =
+    src.ai
+forbidden_modules =
+    src.thesis
+    src.watchlist
+    src.portfolio
+    src.briefing
