@@ -34,7 +34,7 @@ class TimelineEntry:
 def _edit_note(old_qty: float, new_qty: float, old_avg: float, new_avg: float) -> str:
     return (
         f"Sửa trực tiếp: {old_qty:,.0f} → {new_qty:,.0f} cp · "
-        f"giá vốn {old_avg:,.0f} → {new_avg:,.0f}"
+        f"Avg cost {old_avg:,.0f} → {new_avg:,.0f}"
     )
 
 

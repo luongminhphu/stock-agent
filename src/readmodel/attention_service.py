@@ -356,7 +356,7 @@ class AttentionService:
                                     ticker=row.ticker,
                                     thesis_id=row.id,
                                     message=(
-                                        f"{row.ticker}: giá đã XUYÊN stop_loss "
+                                        f"{row.ticker}: giá đã XUYÊN Stop-loss "
                                         f"{overshoot_pct:.1f}% "
                                         f"(giá: {current:,.0f} | SL: {row.stop_loss:,.0f}) "
                                         f"— thesis #{row.id} cần invalidate hoặc điều chỉnh"
@@ -381,7 +381,7 @@ class AttentionService:
                                     ticker=row.ticker,
                                     thesis_id=row.id,
                                     message=(
-                                        f"{row.ticker}: giá hiện tại cách stop_loss "
+                                        f"{row.ticker}: giá hiện tại cách Stop-loss "
                                         f"{distance_pct:.1f}% "
                                         f"(giá: {current:,.0f} | SL: {row.stop_loss:,.0f})"
                                     ),

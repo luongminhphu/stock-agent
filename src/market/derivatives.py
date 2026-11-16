@@ -496,7 +496,7 @@ class DerivativesService:
         rep.notes[:] = [n for n in rep.notes if "dữ liệu cơ bản" not in n]
         rep.notes.insert(
             0,
-            f"Tín hiệu HĐ tương lai theo tầm {self.SIGNAL_HORIZON} phiên, chi phí khứ hồi "
+            f"Signal Futures theo tầm {self.SIGNAL_HORIZON} phiên, chi phí khứ hồi "
             f"{self.FUTURES_ROUND_TRIP_COST:.2%}.",
         )
         return rep

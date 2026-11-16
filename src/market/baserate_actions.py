@@ -85,14 +85,14 @@ def next_step(rep: Any, *, holding: bool) -> NextStep:
         )
         if (path.stop_first or 0) > (path.target_first or 0) and path.target_pct:
             odds.append(
-                "Chạm Stop-loss trước nhiều hơn chạm Target — Target có thể quá xa so với tiền lệ, "
+                "Chạm Stop-loss trước nhiều hơn chạm Target — Target có thể quá xa so với Base rate, "
                 "cân nhắc hạ Target hoặc chờ trạng thái tốt hơn."
             )
     risk: list[str] = []
     if main is not None and main.avg_max_drawdown is not None and main.avg_max_drawdown < 0:
         risk.append(
             f"Các lần trước thường sụt tới {_pct(abs(main.avg_max_drawdown))} trong kỳ trước khi "
-            "có kết quả — chỉ vào lệnh với khối lượng chịu được mức sụt này."
+            "có kết quả — chỉ vào lệnh với Qty chịu được mức sụt này."
         )
 
     def mk(
@@ -112,15 +112,15 @@ def next_step(rep: Any, *, holding: bool) -> NextStep:
         if holding:
             return mk(
                 WATCH,
-                "Chưa đủ tiền lệ — giữ theo Kế hoạch nắm giữ hiện có.",
+                "Chưa đủ Sample — giữ theo Plan hiện có.",
                 ["Base rate không giúp gì thêm ở trạng thái này; dựa vào lý do nắm giữ ban đầu."],
                 with_levels=False,
             )
         return mk(
             WATCH,
-            "Chưa đủ tiền lệ để có lợi thế thống kê — không nên dựa vào base rate để mua.",
+            "Chưa đủ Sample để có lợi thế thống kê — không nên dựa vào Base rate để mua.",
             [
-                "Nếu vẫn muốn mua vì lý do riêng: lập Kế hoạch nắm giữ, Stop-loss tạm −10%.",
+                "Nếu vẫn muốn mua vì lý do riêng: lập Plan, Stop-loss tạm −10%.",
                 "Thêm vào Watchlist — app báo khi trạng thái đổi.",
             ],
             plan=True,
@@ -131,14 +131,14 @@ def next_step(rep: Any, *, holding: bool) -> NextStep:
         if holding:
             return mk(
                 ACT,
-                "Tiền lệ ủng hộ tiếp tục nắm giữ.",
-                [*levels, *odds, "Không cần làm gì thêm nếu Kế hoạch nắm giữ đã có các mức trên."],
+                "Base rate ủng hộ tiếp tục nắm giữ.",
+                [*levels, *odds, "Không cần làm gì thêm nếu Plan đã có các mức trên."],
                 plan=True,
             )
         if low_conf:
             return mk(
                 WATCH,
-                "Nghiêng mua nhưng ít tiền lệ — theo dõi, nếu mua thì chỉ mua thăm dò.",
+                "Lean buy nhưng ít Sample — theo dõi, nếu mua thì chỉ mua thăm dò.",
                 [
                     "Thêm vào Watchlist; chờ thêm xác nhận hoặc mua phần nhỏ.",
                     *levels,
@@ -149,9 +149,9 @@ def next_step(rep: Any, *, holding: bool) -> NextStep:
             )
         return mk(
             ACT,
-            "Tiền lệ ủng hộ mua — có thể mua thăm dò kèm Kế hoạch nắm giữ.",
+            "Base rate ủng hộ mua — có thể mua thăm dò kèm Plan.",
             [
-                "Lập Kế hoạch nắm giữ trước khi đặt lệnh, chia 2 lần mua.",
+                "Lập Plan trước khi đặt lệnh, chia 2 lần mua.",
                 *levels,
                 *odds,
                 *risk,
@@ -162,13 +162,13 @@ def next_step(rep: Any, *, holding: bool) -> NextStep:
     if sug == SUGGEST_LEAN_AVOID:
         if holding:
             tighten = (
-                f"Siết Stop-loss gần hơn (vd ~{_price(close * 0.95)}, −5%) hoặc giảm tỉ trọng."
+                f"Siết Stop-loss gần hơn (vd ~{_price(close * 0.95)}, −5%) hoặc giảm Weight."
                 if close
-                else "Siết Stop-loss gần hơn hoặc giảm tỉ trọng."
+                else "Siết Stop-loss gần hơn hoặc giảm Weight."
             )
             return mk(
                 CAUTION,
-                "Tiền lệ bất lợi khi đang nắm — xem lại Kế hoạch nắm giữ.",
+                "Base rate bất lợi khi đang nắm — xem lại Plan.",
                 [
                     tighten,
                     *risk,
@@ -179,7 +179,7 @@ def next_step(rep: Any, *, holding: bool) -> NextStep:
             )
         return mk(
             CAUTION,
-            "Tiền lệ bất lợi — chưa nên mua.",
+            "Base rate bất lợi — chưa nên mua.",
             [
                 "Thêm vào Watchlist và chờ trạng thái đổi (app báo khi đổi).",
                 *risk,
@@ -191,7 +191,7 @@ def next_step(rep: Any, *, holding: bool) -> NextStep:
     if holding:
         return mk(
             WATCH,
-            "Không có lợi thế thống kê — giữ theo Kế hoạch nắm giữ, không mua thêm.",
+            "Không có lợi thế thống kê — giữ theo Plan, không mua thêm.",
             [*levels, *odds],
             plan=True,
         )
@@ -199,7 +199,7 @@ def next_step(rep: Any, *, holding: bool) -> NextStep:
         WATCH,
         "Không có lợi thế thống kê — chưa cần hành động.",
         [
-            "Thêm vào Watchlist — app báo khi trạng thái chuyển Bullish/Bearish.",
+            "Thêm vào Watchlist — app báo khi trạng thái chuyển Lean buy/Lean avoid.",
             *risk,
         ],
         with_levels=False,

@@ -106,7 +106,7 @@ def build_summary(by_source: dict[str, Any]) -> dict[str, str]:
                 "verdict": "self_edge",
                 "headline": f"Bỏ qua AI đúng {_pct(i_hit)} · làm theo đúng {_pct(f_hit)}",
                 "detail": "Phán đoán riêng đang tốt hơn AI trong kỳ này. Xem lại các lệnh "
-                "làm theo bị sai để chỉnh thesis hoặc ngưỡng cảnh báo.",
+                "làm theo bị sai để chỉnh Thesis hoặc ngưỡng Alert.",
             }
         return {
             "verdict": "mixed",

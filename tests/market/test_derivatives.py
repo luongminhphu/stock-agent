@@ -261,5 +261,5 @@ async def test_vn30_signal_uses_20_session_horizon(monkeypatch: pytest.MonkeyPat
     svc = DerivativesService(_FakeOHLCV({"VN30": bars}))
     rep = await svc.vn30_baserate()
     assert rep.suggestion == _suggest(rep.outcomes[20], DerivativesService.FUTURES_ROUND_TRIP_COST)
-    assert rep.notes[0].startswith("Tín hiệu HĐ tương lai theo tầm 20 phiên")
+    assert rep.notes[0].startswith("Signal Futures theo tầm 20 phiên")
     assert not any("dữ liệu cơ bản" in n for n in rep.notes)

@@ -67,9 +67,9 @@ FEATURE_LABELS: dict[str, dict[str, str]] = {
         "up": "3 tháng qua tăng > 5%",
     },
     "volume": {
-        "dry": "Khối lượng cạn (TB20 < 0.8× TB120)",
-        "normal": "Khối lượng bình thường",
-        "heavy": "Khối lượng lớn (TB20 > 1.5× TB120)",
+        "dry": "Volume cạn (TB20 < 0.8× TB120)",
+        "normal": "Volume bình thường",
+        "heavy": "Volume lớn (TB20 > 1.5× TB120)",
     },
     "valuation": {
         "cheap": "P/E thuộc 1/3 thấp nhất lịch sử của mã",
@@ -77,9 +77,9 @@ FEATURE_LABELS: dict[str, dict[str, str]] = {
         "expensive": "P/E thuộc 1/3 cao nhất lịch sử của mã",
     },
     "market": {
-        "bull": "Thị trường (VN-Index) trên MA200 và 3 tháng không giảm",
-        "mixed": "Thị trường (VN-Index) giằng co",
-        "bear": "Thị trường (VN-Index) dưới MA200 và 3 tháng giảm",
+        "bull": "Market (VN-Index) trên MA200 và 3 tháng không giảm",
+        "mixed": "Market (VN-Index) giằng co",
+        "bear": "Market (VN-Index) dưới MA200 và 3 tháng giảm",
     },
     "earnings": {
         "declining": "EPS giảm so với cùng kỳ",
@@ -525,7 +525,7 @@ def analyze(
         dropped.append(keys.pop())
     if dropped:
         notes.append(
-            "Không đủ tiền lệ khớp toàn bộ trạng thái — đã bỏ điều kiện: " + ", ".join(dropped)
+            "Không đủ Sample khớp toàn bộ trạng thái — đã bỏ điều kiện: " + ", ".join(dropped)
         )
 
     # Số đợt độc lập theo từng tầm nhìn (tầm ngắn có nhiều đợt hơn)

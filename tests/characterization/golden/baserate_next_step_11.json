@@ -1,26 +1,26 @@
 {
  "holding": {
-  "headline": "Tiền lệ ủng hộ tiếp tục nắm giữ.",
+  "headline": "Base rate ủng hộ tiếp tục nắm giữ.",
   "plan_cta": true,
   "review_sessions": 120,
   "steps": [
    "Stop-loss ~13.869 (−10%), Target ~17.722 (+15%), xem lại sau 120 phiên.",
    "Với các mức này, 5 lần trước: 60% chạm Target trước, 40% chạm Stop-loss trước, 0% hết kỳ chưa chạm mức nào.",
-   "Không cần làm gì thêm nếu Kế hoạch nắm giữ đã có các mức trên."
+   "Không cần làm gì thêm nếu Plan đã có các mức trên."
   ],
   "stop_price": 13869.0,
   "target_price": 17721.5,
   "tone": "act"
  },
  "not_holding": {
-  "headline": "Nghiêng mua nhưng ít tiền lệ — theo dõi, nếu mua thì chỉ mua thăm dò.",
+  "headline": "Lean buy nhưng ít Sample — theo dõi, nếu mua thì chỉ mua thăm dò.",
   "plan_cta": true,
   "review_sessions": 120,
   "steps": [
    "Thêm vào Watchlist; chờ thêm xác nhận hoặc mua phần nhỏ.",
    "Stop-loss ~13.869 (−10%), Target ~17.722 (+15%), xem lại sau 120 phiên.",
    "Với các mức này, 5 lần trước: 60% chạm Target trước, 40% chạm Stop-loss trước, 0% hết kỳ chưa chạm mức nào.",
-   "Các lần trước thường sụt tới 8% trong kỳ trước khi có kết quả — chỉ vào lệnh với khối lượng chịu được mức sụt này."
+   "Các lần trước thường sụt tới 8% trong kỳ trước khi có kết quả — chỉ vào lệnh với Qty chịu được mức sụt này."
   ],
   "stop_price": 13869.0,
   "target_price": 17721.5,

@@ -15,7 +15,7 @@
  "matching_days": 26,
  "notes": [
   "Chưa có dữ liệu cơ bản (P/E, EPS) — chỉ so khớp theo giá/khối lượng.",
-  "Không đủ tiền lệ khớp toàn bộ trạng thái — đã bỏ điều kiện: volume, momentum_3m, range_52w"
+  "Không đủ Sample khớp toàn bộ trạng thái — đã bỏ điều kiện: volume, momentum_3m, range_52w"
  ],
  "outcomes": {
   "120": {
