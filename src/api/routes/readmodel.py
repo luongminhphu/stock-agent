@@ -28,7 +28,6 @@ from fastapi import APIRouter, HTTPException, Query
 
 from src.api.deps import DbSession, UserId
 from src.platform.bootstrap import get_quote_service, get_ticker_context_service
-from src.portfolio.eod_snapshot_service import EodSnapshotService
 from src.readmodel.dashboard_service import DashboardService
 from src.readmodel.enrichment import (
     build_price_map,
@@ -38,8 +37,7 @@ from src.readmodel.enrichment import (
     list_thesis_tickers,
     resolve_thesis_ticker,
 )
-from src.readmodel.lookups import open_positions
-from src.readmodel.portfolio_query_service import build_trades_payload
+from src.readmodel.portfolio_query_service import PortfolioTradesQuery
 from src.readmodel.schemas import (
     AttentionPanelResponse,
     ConvictionTimelineResponse,
@@ -340,26 +338,7 @@ async def get_portfolio_trades(user_id: UserId, session: DbSession) -> dict[str,
       3. Snapshot KHÔNG còn là nguồn qty/avg_cost — loại trừ stale khi snapshot
          chưa/miss ghi và loại vị thế đã đóng (snapshot cũ không bao giờ bị xoá).
     """
-    quote_svc = get_quote_service()
-    live_positions = [p for p in await open_positions(session, user_id) if p.qty > 0]
-
-    if not live_positions:
-        return build_trades_payload([], {}, {}, market_open=False)
-
-    # Snapshot gần nhất per ticker — CHỈ còn vai trò close_price fallback
-    eod_svc = EodSnapshotService(session=session, quote_service=quote_svc)
-    snapshots = await eod_svc.get_latest_snapshots(user_id)
-    snap_close: dict[str, tuple[float, str]] = {
-        s.ticker: (s.close_price, str(s.snapshot_date)) for s in snapshots
-    }
-
-    # 1 bulk quote call (dung chung build_price_map voi cac route khac);
-    # ticker fail/thieu trong batch -> roi ve snapshot close trong builder.
-    market_open = quote_svc.is_market_open()
-    await end_read_transaction(session)  # D-22: no idle-in-transaction over quotes
-    price_map = await build_price_map([pos.ticker for pos in live_positions], get_quote_service())
-
-    return build_trades_payload(live_positions, snap_close, price_map, market_open)
+    return await PortfolioTradesQuery(session).get(user_id, get_quote_service())
 
 
 # ---------------------------------------------------------------------------
