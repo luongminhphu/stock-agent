@@ -19,6 +19,8 @@ kê tiền lệ. **Không dự báo.** AI chỉ diễn giải các con số đã
 pip install -e ".[dev]" aiosqlite
 pytest                                          # toàn bộ test (gồm characterization)
 pytest tests/characterization                   # khoá kết quả tính toán
+TEST_ON_POSTGRES=1 DATABASE_URL=postgresql+asyncpg://…/db_tam TEST_PG_URL=… \
+  pytest tests/characterization tests/readmodel/test_savepoint_sources.py   # như job CI Postgres
 ruff format --check src tests && ruff check src tests
 PYTHONPATH=. lint-imports --no-cache            # contract blocking
 PYTHONPATH=. lint-imports --config .importlinter-strict --no-cache   # contract chặt (cảnh báo)
