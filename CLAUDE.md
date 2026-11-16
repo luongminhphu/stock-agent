@@ -11,7 +11,7 @@ kê tiền lệ. **Không dự báo.** AI chỉ diễn giải các con số đã
 - AI: Perplexity, chỉ gọi qua `src/ai/client.py` → `src/ai/agents/*`.
 - Frontend: vanilla JS (ES modules), không có framework hay build tool JS.
   - `src/api/static/app/`: giao diện mới, mount tại `/app`.
-  - `src/api/static/dashboard/`: giao diện cũ, gỡ dần.
+  - Dashboard cũ đã gỡ; `/dashboard` chuyển hướng 308 sang `/app`, đăng nhập ở `/app/login`.
 
 ## Lệnh
 
@@ -27,9 +27,8 @@ PYTHONPATH=. lint-imports --config .importlinter-strict --no-cache   # contract 
 mypy src/ --ignore-missing-imports
 node --test src/api/static/app/tests/*.test.js  # JS core
 python build_bundle.py --target app             # CSS giao diện mới (app.bundle.css)
-python build_bundle.py                          # CSS dashboard cũ (+ PurgeCSS nếu có)
 alembic upgrade head / alembic downgrade -1 / alembic check
-uvicorn src.api.app:app --reload --port 8000    # API + /app + /dashboard
+uvicorn src.api.app:app --reload --port 8000    # API + /app
 python -m src.bot                               # Discord bot + scheduler
 ```
 
@@ -75,7 +74,7 @@ python -m src.bot                               # Discord bot + scheduler
 
 ## Bảo mật
 
-- **API dashboard:** `require_api_access`, bằng cookie HttpOnly từ `/api/auth/login` hoặc header
+- **API:** `require_api_access`, bằng cookie HttpOnly từ `/api/auth/login` hoặc header
   `X-API-Key`.
   - `{user_id}` trong URL phải bằng `OWNER_USER_ID`.
   - Route mới phải nằm dưới router có `dependencies=[Depends(require_api_access)]`.
@@ -86,7 +85,6 @@ python -m src.bot                               # Discord bot + scheduler
 - **Frontend escape:**
   - Giao diện mới: chỉ dùng `html```  + `render()` từ `app/js/core/escape.js`; CI cấm `innerHTML`
     ở chỗ khác.
-  - Dashboard cũ: mọi dữ liệu vào `innerHTML` phải qua `esc()`.
 - **CSP** (`src/api/security_headers.py`): script inline duy nhất (theme bootstrap) được whitelist
   bằng hash tính lúc khởi động. Không thêm `onclick=` hay `<script>` inline.
 

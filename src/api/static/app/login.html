@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Đăng nhập — stock-agent</title>
+<link rel="stylesheet" href="/app/login.css?v=1">
+</head>
+<body>
+<main>
+  <h1>stock-agent</h1>
+  <p>Nhập khoá truy cập (biến <code>DASHBOARD_API_KEY</code> trên máy chủ).</p>
+  <form id="login" novalidate>
+    <label for="key">Khoá truy cập</label>
+    <input id="key" name="key" type="password" autocomplete="current-password" required aria-describedby="err">
+    <p id="err" role="alert"></p>
+    <button type="submit">Đăng nhập</button>
+  </form>
+</main>
+<script src="/app/js/login.js?v=1"></script>
+</body>
+</html>

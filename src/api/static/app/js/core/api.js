@@ -12,7 +12,7 @@ export class ApiError extends Error {
 }
 
 const inflight = new Map();
-let onUnauthorized = () => location.assign('/dashboard/login');
+let onUnauthorized = () => location.assign('/app/login');
 
 export function setUnauthorizedHandler(fn) { onUnauthorized = fn; }
 

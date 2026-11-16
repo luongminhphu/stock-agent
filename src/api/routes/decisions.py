@@ -10,7 +10,6 @@ Endpoints:
     GET    /decisions/              — list decisions (optional ?evaluated_only=true)
     POST   /decisions/{id}/evaluate — evaluate realized outcome (no AI)
     POST   /decisions/{id}/replay   — run AI replay analysis (persists the lesson)
-    GET    /decisions/{id}/replay   — deprecated alias for the legacy dashboard; removed with it
     GET    /lessons/                — list lesson snippets (optional ?ticker=VCB)
 
 All routes are scoped to the authenticated owner via get_current_user_id.
@@ -253,12 +252,6 @@ async def evaluate_decision(
     "/decisions/{decision_id}/replay",
     response_model=ReplayResponse,
     summary="Run AI replay analysis for a decision",
-)
-@router.get(
-    "/decisions/{decision_id}/replay",
-    response_model=ReplayResponse,
-    summary="Deprecated: use POST (calls AI and writes the lesson)",
-    deprecated=True,
 )
 async def replay_decision(
     decision_id: int,

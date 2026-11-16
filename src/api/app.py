@@ -6,9 +6,8 @@ No business logic — all domain work is delegated to segment services.
 
 Route groups:
     /health                — liveness + readiness probes
-    /dashboard             — static dashboard shell (wave 3 UI)
-    /dashboard/css/        — dashboard stylesheets
-    /dashboard/js/         — dashboard scripts
+    /app                   — UI shell (index.html, no-store) + assets; /app/login
+    /dashboard[/login]     — 308 redirects to /app (legacy bookmarks)
     /static/               — other static assets
     /api/v1/market         — quote, OHLCV
     /api/v1/thesis         — thesis CRUD + review
@@ -67,11 +66,9 @@ from src.platform.logging import get_logger
 logger = get_logger(__name__)
 
 _STATIC_DIR = Path(__file__).resolve().parent / "static"
-_DASHBOARD_DIR = _STATIC_DIR / "dashboard"
-_DASHBOARD_HTML = _DASHBOARD_DIR / "index.html"
-_LOGIN_HTML = _DASHBOARD_DIR / "login.html"
 _APP_DIR = _STATIC_DIR / "app"
 _APP_HTML = _APP_DIR / "index.html"
+_LOGIN_HTML = _APP_DIR / "login.html"
 
 # Inline SVG favicon — no file needed, no 404.
 _FAVICON_SVG = (
@@ -143,7 +140,7 @@ def create_app() -> FastAPI:
         redirect_slashes=False,
     )
 
-    csp = build_csp(inline_script_hashes(_DASHBOARD_HTML, _LOGIN_HTML, _APP_HTML))
+    csp = build_csp(inline_script_hashes(_LOGIN_HTML, _APP_HTML))
     app.middleware("http")(make_security_headers_middleware(csp))
     app.middleware("http")(request_context_middleware)
 
@@ -164,64 +161,36 @@ def create_app() -> FastAPI:
             headers={"cache-control": "public, max-age=86400"},
         )
 
-    # Mount generic static assets (non-dashboard).
+    # Mount generic static assets.
     if _STATIC_DIR.exists():
         app.mount("/static", _CacheBustedStaticFiles(directory=_STATIC_DIR), name="static")
 
-    # Serve dashboard HTML with no-store cache header so index.html is always
-    # fresh. This explicit route is registered BEFORE the /dashboard asset mount
-    # so FastAPI matches it first for the exact path GET /dashboard.
-    # New UI (design-system/stock-agent, Giai đoạn 2+). Runs alongside /dashboard until
-    # every screen has migrated; same login cookie.
+    # The UI (design-system/stock-agent). index.html is served with no-store so every deploy's
+    # ?v= asset URLs are picked up; assets come from the /app StaticFiles mount below.
+    # Explicit routes are registered BEFORE the mount so they win for their exact paths.
     @app.get("/app", include_in_schema=False, response_model=None)
     async def serve_app(request: Request) -> FileResponse | RedirectResponse:
         if not is_authenticated(request):
-            return RedirectResponse("/dashboard/login", status_code=303)
+            return RedirectResponse("/app/login", status_code=303)
         return FileResponse(_APP_HTML, headers={"cache-control": _CACHE_NO_STORE})
+
+    @app.get("/app/login", include_in_schema=False)
+    async def serve_login() -> FileResponse:
+        return FileResponse(_LOGIN_HTML, headers={"cache-control": _CACHE_NO_STORE})
+
+    # The legacy dashboard was removed once /app covered every action; keep old bookmarks
+    # working with permanent redirects.
+    @app.get("/dashboard", include_in_schema=False)
+    async def legacy_dashboard() -> RedirectResponse:
+        return RedirectResponse("/app", status_code=308)
+
+    @app.get("/dashboard/login", include_in_schema=False)
+    async def legacy_login() -> RedirectResponse:
+        return RedirectResponse("/app/login", status_code=308)
 
     if _APP_DIR.exists():
         app.mount(
             "/app", _CacheBustedStaticFiles(directory=_APP_DIR, html=False), name="app-assets"
-        )
-
-    @app.get("/dashboard/login", include_in_schema=False)
-    async def serve_login() -> FileResponse:
-        return FileResponse(_LOGIN_HTML, headers={"cache-control": _CACHE_NO_STORE})
-
-    @app.get("/dashboard", include_in_schema=False, response_model=None)
-    async def serve_dashboard(request: Request) -> FileResponse | RedirectResponse:
-        """Serve static dashboard shell with no-store cache header.
-
-        no-store prevents Cloudflare and the browser from caching index.html.
-        This is the anchor: fresh HTML means the browser sees updated JS ?v= URLs
-        on every deploy, so stale sub-resources are never silently reused.
-
-        HTML is at src/api/static/dashboard/index.html.
-        CSS/JS sub-resources are served by the /dashboard StaticFiles mount below.
-        API data is fetched client-side from /api/v1/readmodel/dashboard/{user_id}/...
-        """
-        if not is_authenticated(request):
-            return RedirectResponse("/dashboard/login", status_code=303)
-        return FileResponse(
-            _DASHBOARD_HTML,
-            headers={"cache-control": _CACHE_NO_STORE},
-        )
-
-    # Mount dashboard assets at /dashboard so that relative paths in index.html
-    # (css/variables.css, js/main.js, …) resolve correctly.
-    #
-    # Why html=False: the explicit @app.get("/dashboard") route above owns
-    # index.html serving (with no-store). html=False prevents StaticFiles from
-    # intercepting GET /dashboard and serving the file with the wrong cache header.
-    #
-    # Mount order: registered AFTER the explicit route. FastAPI's router checks
-    # exact routes before mounts, so GET /dashboard → FileResponse (no-store);
-    # GET /dashboard/css/variables.css → StaticFiles (must-revalidate).
-    if _DASHBOARD_DIR.exists():
-        app.mount(
-            "/dashboard",
-            _CacheBustedStaticFiles(directory=_DASHBOARD_DIR, html=False),
-            name="dashboard-assets",
         )
 
     # Register API routers — order matters for OpenAPI grouping
