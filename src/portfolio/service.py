@@ -117,7 +117,7 @@ class PortfolioService:
             raise ValueError(f"price phải lớn hơn 0, nhận được: {price}")
 
         ticker = ticker.upper()
-        position = await self._repo.get_open_position(user_id, ticker)
+        position = await self._repo.get_open_position(user_id, ticker, for_update=True)
 
         # Wave 1: buy fee is folded into cost basis so that realized PnL
         # (sell) and unrealized PnL (pnl_service) are net of acquisition
@@ -246,7 +246,7 @@ class PortfolioService:
             raise ValueError(f"price phải lớn hơn 0, nhận được: {price}")
 
         ticker = ticker.upper()
-        position = await self._repo.get_open_position(user_id, ticker)
+        position = await self._repo.get_open_position(user_id, ticker, for_update=True)
 
         if position is None:
             raise PositionNotFoundError(f"No open position for {ticker}")
@@ -404,7 +404,7 @@ class PortfolioService:
             raise ValueError(f"reason phải là 'stock_dividend' hoặc 'split', nhận được: {reason}")
 
         ticker = ticker.upper()
-        position = await self._repo.get_open_position(user_id, ticker)
+        position = await self._repo.get_open_position(user_id, ticker, for_update=True)
         if position is None:
             raise PositionNotFoundError(f"No open position for {ticker}")
 
@@ -529,7 +529,7 @@ class PortfolioService:
                 raise ValueError("locked_reason toi da 64 ky tu")
 
         ticker = ticker.upper()
-        position = await self._repo.get_open_position(user_id, ticker)
+        position = await self._repo.get_open_position(user_id, ticker, for_update=True)
         if position is None:
             raise PositionNotFoundError(f"No open position for {ticker}")
 
@@ -635,7 +635,7 @@ class PortfolioService:
             raise ValueError(f"dividend_per_share phải lớn hơn 0, nhận được: {dividend_per_share}")
 
         ticker = ticker.upper()
-        position = await self._repo.get_open_position(user_id, ticker)
+        position = await self._repo.get_open_position(user_id, ticker, for_update=True)
         position_id = position.id if position is not None else None
         total_amount = qty * dividend_per_share
 

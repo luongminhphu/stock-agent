@@ -31,7 +31,18 @@ import enum
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 
-from sqlalchemy import Date, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import (
+    Date,
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    text,
+)
 from sqlalchemy import Enum as SAEnum
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -99,6 +110,18 @@ class Position(Base):
     """
 
     __tablename__ = "positions"
+    __table_args__ = (
+        # D-01: at most one OPEN position per (user, ticker). Partial unique index; closed
+        # positions keep their history. Migration 0005.
+        Index(
+            "uq_positions_open_user_ticker",
+            "user_id",
+            "ticker",
+            unique=True,
+            postgresql_where=text("closed_at IS NULL"),
+            sqlite_where=text("closed_at IS NULL"),
+        ),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     user_id: Mapped[str] = mapped_column(String(64), index=True, nullable=False)

@@ -29,14 +29,23 @@ class PortfolioRepository:
     # Position
     # ------------------------------------------------------------------
 
-    async def get_open_position(self, user_id: str, ticker: str) -> Position | None:
-        """Return the open position for user+ticker, or None."""
+    async def get_open_position(
+        self, user_id: str, ticker: str, *, for_update: bool = False
+    ) -> Position | None:
+        """Return the open position for user+ticker, or None.
+
+        ``for_update=True`` locks the row (``SELECT … FOR UPDATE``; no-op on SQLite) so two
+        concurrent buys/sells of the same ticker serialise instead of overwriting each
+        other's qty/avg_cost (D-01). Write paths in PortfolioService pass it.
+        """
         stmt = (
             select(Position)
             .where(Position.user_id == user_id)
             .where(Position.ticker == ticker.upper())
             .where(Position.closed_at.is_(None))
         )
+        if for_update:
+            stmt = stmt.with_for_update()
         result = await self._session.execute(stmt)
         return result.scalar_one_or_none()
 

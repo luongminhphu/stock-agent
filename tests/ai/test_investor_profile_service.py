@@ -86,14 +86,14 @@ async def _make_decision(
     return d
 
 
-async def _make_position(session, sector: str, market_value: float):
+async def _make_position(session, sector: str, market_value: float, ticker: str = "VCB"):
     """Insert an open Position row."""
     from src.portfolio.models import Position
 
     # Position không có market_value/is_open làm cột — exposure = qty * avg_cost.
     p = Position(
         user_id=USER_ID,
-        ticker="VCB",
+        ticker=ticker,
         sector=sector,
         qty=100,
         avg_cost=market_value / 100,
@@ -199,7 +199,7 @@ class TestBuildSnapshotDecisions:
 class TestBuildSnapshotPortfolio:
     async def test_portfolio_bias_calculated(self, session):
         await _make_position(session, sector="Banking", market_value=4_000_000)
-        await _make_position(session, sector="Real Estate", market_value=1_000_000)
+        await _make_position(session, sector="Real Estate", market_value=1_000_000, ticker="VHM")
 
         svc = InvestorProfileService(session)
         snapshot = await svc.build_snapshot(user_id=USER_ID)
