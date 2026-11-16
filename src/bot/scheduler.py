@@ -1,7 +1,11 @@
 """Scheduler — orchestrate recurring bot tasks.
 
 Owner: bot segment (adapter only).
-No business logic — calls domain services on schedule.
+No business logic and no DB access: each task calls its segment's ``jobs`` module
+(briefing / thesis / watchlist / portfolio / market / ai.memory) and readmodel
+queries, then delivers to Discord. This file keeps the ``tasks.loop`` times, the
+JobSpecs (``@guarded``: calendar, job_runs ledger, catch-up), monitor bookkeeping
+and embeds.
 
 Registered tasks:
     InvestorProfileScheduler.snapshot_task     — weekdays 08:20 ICT (before maintenance + brief)
@@ -73,7 +77,6 @@ from src.bot.commands.thesis_embeds import (
 )
 from src.bot.commands.watchlist_embeds import build_scan_embed
 from src.platform.config import settings
-from src.platform.db import AsyncSessionLocal
 from src.platform.logging import get_logger
 from src.platform.scheduler_monitor import SchedulerMonitor, get_monitor
 from src.platform.scheduling import JobSpec, catch_up, guarded, set_trading_calendar
@@ -486,13 +489,11 @@ class ThesisMaintenanceScheduler:
 
         # -- Step 1b: Fetch upcoming catalysts (no AI, isolated session, non-blocking) --
         try:
-            from src.readmodel.thesis_query_service import ThesisQueryService
+            from src.readmodel.thesis_query_service import fetch_upcoming_catalysts
 
-            async with AsyncSessionLocal() as session:
-                query_svc = ThesisQueryService(session)
-                all_upcoming = await query_svc.get_upcoming_catalysts(
-                    str(user_id), days=_CATALYST_LOOKAHEAD_DAYS
-                )
+            all_upcoming = await fetch_upcoming_catalysts(
+                str(user_id), days=_CATALYST_LOOKAHEAD_DAYS
+            )
 
             new_upcoming = [
                 c for c in all_upcoming if c.get("id") not in self._notified_catalyst_ids
@@ -862,7 +863,7 @@ class MemoryConsolidatorScheduler:
     Flow:
         1. get_memory_consolidator() — retrieve singleton from bootstrap.
            Returns None if scheduler_user_id is not configured → graceful skip.
-        2. Open AsyncSessionLocal → call consolidator.run(session).
+        2. Open a session → call consolidator.run(session) (ai.memory.jobs).
            MemoryConsolidator handles its own commit; session is closed here.
         3. Log snapshot_id + episode_count from the returned MemorySnapshot.
            Returns None when episodes < 3 or AI/DB error — both are non-fatal.
