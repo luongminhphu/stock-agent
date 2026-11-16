@@ -39,6 +39,14 @@ def _secrets() -> tuple[str, ...]:
     return _secret_cache
 
 
+def redact_text(text: str) -> str:
+    """Replace every configured secret in ``text`` with ``***`` (for persisted error text)."""
+    for sec in _secrets():
+        if sec in text:
+            text = text.replace(sec, "***")
+    return text
+
+
 def redact_secrets(_logger: Any, _method: str, event_dict: EventDict) -> EventDict:
     """structlog processor: never let a configured secret reach the log sink."""
     secrets = _secrets()

@@ -35,6 +35,7 @@ import src.ai.memory.models  # noqa: E402,F401
 import src.ai.memory.user_behavior_log  # noqa: E402,F401
 import src.briefing.models  # noqa: E402,F401
 import src.market.models  # noqa: E402,F401
+import src.platform.outbox  # noqa: E402,F401
 import src.platform.scheduling  # noqa: E402,F401
 import src.portfolio.models  # noqa: E402,F401
 import src.thesis.models  # noqa: E402,F401

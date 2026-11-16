@@ -28,6 +28,25 @@ Trạng thái ngày 15/11/2026, sau Giai đoạn 2. Nguồn rà soát chi tiết
 - **Hai process, hai bus:** process `api` và `bot` không chia sẻ sự kiện với nhau. Sự kiện phát
   trong API thì chỉ subscriber của API nhận được.
 
+**Outbox** — `src/platform/outbox.py`, bảng `outbox` (migration `0014_outbox`):
+
+- Dành cho side effect ra ngoài (gửi Discord, gọi AI tốn tiền). Bus chỉ còn cho việc nội bộ
+  không quan trọng (làm mới cache…).
+- **Ghi:** `await enqueue_outbox(session, kind, dedup_key, payload)` trong **cùng transaction**
+  với thay đổi nghiệp vụ.
+  - Rollback thì không có dòng nào.
+  - `UNIQUE(kind, dedup_key)`: ghi lại cùng khoá là no-op (`ON CONFLICT DO NOTHING`).
+  - `payload` là JSON, không chứa secret.
+- **Gửi:** `run_outbox_once(session_factory, handlers)`, chạy trong process bot.
+  - Mỗi dòng một transaction: khoá bằng `SELECT … FOR UPDATE SKIP LOCKED` (PostgreSQL), gọi
+    handler (timeout 60 giây), rồi đặt `sent_at`.
+  - Giao **ít nhất một lần**: process chết giữa lúc gửi và commit thì dòng đó được gửi lại.
+  - Lỗi: `attempts` + 1, lùi `available_at` theo cấp số nhân (30 giây → 1 giờ), giữ
+    `last_error` ngắn, đã che secret. Sau 8 lần thì dừng thử, dòng vẫn nằm lại để xem.
+  - Worker chỉ nhận các `kind` có handler trong process đó; `kind` chưa nối dây thì vẫn chờ.
+- **Handler:** segment sở hữu side effect đăng ký bằng
+  `register_outbox_handler(kind, fn)` lúc wiring.
+
 **Phát sau commit** — `publish_after_commit(session, event)`:
 
 - Đưa event vào hàng đợi ở hook `after_commit` của SQLAlchemy; nếu rollback thì bỏ event.
@@ -104,10 +123,11 @@ flowchart LR
 - **Scan events:**
   - Phát sau commit.
   - Bỏ `session.rollback()` giữa transaction ở `scan_service.py:598`.
-- **Outbox** (`outbox(kind, dedup_key UNIQUE, payload, sent_at, attempts)`):
-  - Side effect gửi Discord và AI post-mortem ghi trong cùng transaction.
-  - Worker trong bot gửi bằng `FOR UPDATE SKIP LOCKED`.
-  - Giải quyết việc API và bot dùng hai bus khác nhau, và việc mất sự kiện khi deploy.
+- **Outbox:**
+  - ✅ Bảng `outbox`, `enqueue_outbox`, `run_outbox_once` (`FOR UPDATE SKIP LOCKED`, backoff).
+  - Còn lại: chuyển dần các side effect gửi Discord và AI post-mortem sang outbox. Việc này giải
+    quyết chuyện API và bot dùng hai bus khác nhau, và chuyện mất sự kiện khi deploy.
+  - Còn lại: job dọn dòng đã gửi quá 30 ngày.
 - **Event không ai nghe:** xoá `SignalDetectedEvent`, hoặc thêm subscriber (gửi alert). Xoá job
   `portfolio_snapshot.morning`, hoặc thêm consumer cho `PortfolioSnapshotReadyEvent`.
 - **Dedup:** ✅ chỉ ghi dedup sau khi giao thành công; ✅ `dead_letters` có giới hạn; ✅ timeout
