@@ -72,8 +72,9 @@ python -m src.bot                               # Discord bot + scheduler
 
 ## Bảo mật
 
-- **API:** `require_api_access`, bằng cookie HttpOnly từ `/api/auth/login` hoặc header
-  `X-API-Key`.
+- **API:** `require_api_access`, bằng cookie HttpOnly từ `/api/auth/login`, header
+  `X-API-Key`, hoặc JWT Cloudflare Access đã kiểm chữ ký (`src/api/cf_access.py`, khi đặt
+  `CF_ACCESS_*`).
   - `{user_id}` trong URL phải bằng `OWNER_USER_ID`.
   - Route mới phải nằm dưới router có `dependencies=[Depends(require_api_access)]`.
 - **Discord:** `OwnerOnlyTree` / `OwnerOnlyView` / `is_owner`. Reaction từ người khác bị bỏ qua.

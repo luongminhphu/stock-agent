@@ -90,6 +90,8 @@ than **2 segments** under `src/`; pure backend PRs never carry UI changes.
 
 ## API and Discord
 
+- Auth = session cookie / `X-API-Key` (`DASHBOARD_API_KEY`) or a verified Cloudflare Access JWT
+  (`src/api/cf_access.py`, `CF_ACCESS_*`). `is_authenticated` is async.
 - Routes live under a router included with `dependencies=[Depends(require_api_access)]`;
   `{user_id}` must equal `OWNER_USER_ID`.
 - 5xx: `detail=hide_exc(exc, "<thông điệp tiếng Việt>")` (`api/errors.py`). Never `str(exc)`.

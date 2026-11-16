@@ -41,6 +41,14 @@ class Settings(BaseSettings):
     # receives an HttpOnly cookie; scripts send it as the X-API-Key header.
     # Empty = only loopback clients (127.0.0.1/::1) and ENVIRONMENT=test are allowed.
     dashboard_api_key: SecretStr = SecretStr("")
+    # Cloudflare Access (src/api/cf_access.py). With both set, a valid Access JWT signs the
+    # owner in (e.g. Google login at Cloudflare) and DASHBOARD_API_KEY becomes optional.
+    # Team domain like "myteam.cloudflareaccess.com"; AUD = the Access application's
+    # "Application Audience (AUD) Tag". Allowed emails: comma-separated; empty = anyone the
+    # Access policy lets through.
+    cf_access_team_domain: str = ""
+    cf_access_aud: str = ""
+    cf_access_allowed_emails_raw: str = ""
     # Bind address for `python -m src.api` (container entrypoint passes its own --host).
     api_host: str = "127.0.0.1"
 
@@ -154,9 +162,26 @@ class Settings(BaseSettings):
             )
         return v
 
+    @field_validator("cf_access_team_domain")
+    @classmethod
+    def _bare_team_domain(cls, v: str) -> str:
+        v = v.strip().lower().removeprefix("https://").removeprefix("http://").rstrip("/")
+        if v and ("/" in v or not v.endswith(".cloudflareaccess.com")):
+            raise ValueError("CF_ACCESS_TEAM_DOMAIN must look like 'myteam.cloudflareaccess.com'.")
+        return v
+
     # ------------------------------------------------------------------
     # Derived properties
     # ------------------------------------------------------------------
+
+    @property
+    def cf_access_enabled(self) -> bool:
+        return bool(self.cf_access_team_domain and self.cf_access_aud.strip())
+
+    @property
+    def cf_access_allowed_emails(self) -> frozenset[str]:
+        raw = self.cf_access_allowed_emails_raw
+        return frozenset(e.strip().lower() for e in raw.split(",") if e.strip())
 
     @property
     def is_production(self) -> bool:
