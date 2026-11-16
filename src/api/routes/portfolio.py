@@ -55,6 +55,7 @@ from src.portfolio.service import (
     PositionNotFoundError,
 )
 from src.portfolio.trade_usecase import TradeUseCase
+from src.readmodel.cache_subscriber import invalidate_after_commit
 from src.readmodel.portfolio_history_query import PortfolioHistoryQuery
 
 logger = get_logger(__name__)
@@ -384,6 +385,7 @@ async def adjust_position(
             reason=body.reason,
             note=body.note,
         )
+        invalidate_after_commit(session, user_id)  # D-28: evicted only if it commits
         # Commit TRƯỚC — snapshot refresh chạy sau trên session riêng.
         await session.commit()
     except ValueError as exc:
@@ -455,6 +457,7 @@ async def edit_position(
             locked_reason=body.locked_reason,
             locked_until=body.locked_until,
         )
+        invalidate_after_commit(session, user_id)  # D-28: evicted only if it commits
         # Commit edit TRƯỚC — positions là source of truth. Snapshot refresh
         # chạy sau, trên session riêng: lỗi snapshot không rollback edit.
         await session.commit()

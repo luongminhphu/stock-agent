@@ -57,3 +57,13 @@ sector, pending catalysts.
 book with marks, hedge plan (`hedge_view`, also used by `/api/v1/derivatives/hedge`).
 `plans_screen` — "Kế hoạch": open plans (stored check), decision journal + lessons, natural
 frequency of evaluated decisions, AccuracyProjection summary.
+
+## Cache invalidation (D-28)
+
+- `DashboardTTLCache` is per process. The API assumes a single worker; with more workers,
+  invalidation does not propagate and staleness is bounded only by the TTL.
+- Write paths evict with `cache_subscriber.invalidate_after_commit(session, user_id, ...)`:
+  the eviction runs only after the session commits (dropped on rollback), so a concurrent
+  read can no longer re-cache pre-commit rows.
+- `CacheSubscriber` also evicts `thesis_detail`, `stats`, `attention`, `recent_signals` on
+  `UserActionEvent` (trades) and `ThesisClosedEvent`, both published after commit.

@@ -104,13 +104,10 @@ async def update_watchlist_note(
             detail=f"{ticker.upper()} không có trong danh sách theo dõi.",
         ) from exc
 
-    # Bust readmodel cache so dashboard reflects the new note immediately
-    try:
-        from src.readmodel.cache_subscriber import get_cache
+    # Evict the user's cached screens once the note commits (D-28).
+    from src.readmodel.cache_subscriber import invalidate_after_commit
 
-        get_cache().invalidate_user(user_id)
-    except Exception:
-        pass  # cache bust is best-effort — never fail the write
+    invalidate_after_commit(db, user_id, None)
 
     return WatchlistItemResponse.model_validate(item)
 

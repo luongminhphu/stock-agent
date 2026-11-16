@@ -37,10 +37,15 @@ Design notes:
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+from typing import Any
+
 from src.platform.event_bus import get_event_bus
 from src.platform.events import (
     BriefFeedbackRecordedEvent,
     BriefingReadyEvent,
+    ThesisClosedEvent,
+    UserActionEvent,
     WatchlistScanCompletedEvent,
 )
 from src.platform.logging import get_logger
@@ -65,6 +70,85 @@ def get_cache() -> DashboardTTLCache:
         get_cache().invalidate("scan_latest", user_id)
     """
     return _ds._cache
+
+
+# Views that read theses, positions or decisions (D-28).
+THESIS_VIEW_NAMESPACES: tuple[str, ...] = ("thesis_detail", "stats", "attention", "recent_signals")
+
+_PENDING_KEY = "_readmodel_cache_invalidate_pending"
+
+
+def _attention_cache() -> DashboardTTLCache:
+    # AttentionService keeps its own TTL cache instance.
+    from src.readmodel import attention_service  # noqa: PLC0415
+
+    return attention_service._cache
+
+
+def invalidate_user_views(
+    user_id: str,
+    namespaces: Iterable[str] | None = THESIS_VIEW_NAMESPACES,
+    *,
+    thesis_id: int | None = None,
+) -> None:
+    """Evict cached screens of ``user_id`` now.
+
+    ``namespaces=None`` evicts every entry of the user. ``thesis_detail`` is narrowed to
+    ``thesis_id`` when given, else every thesis of the user is evicted.
+    """
+    cache = get_cache()
+    if namespaces is None:
+        cache.invalidate_user(user_id)
+        _attention_cache().invalidate_user(user_id)
+        return
+    for ns in namespaces:
+        if ns == "attention":
+            _attention_cache().invalidate_all_extras(ns, user_id)
+        elif ns == "thesis_detail" and thesis_id is not None:
+            cache.invalidate(ns, user_id, extra=str(thesis_id))
+        else:
+            cache.invalidate_all_extras(ns, user_id)
+
+
+def invalidate_after_commit(
+    session: Any,
+    user_id: str,
+    namespaces: Iterable[str] | None = THESIS_VIEW_NAMESPACES,
+    *,
+    thesis_id: int | None = None,
+) -> None:
+    """Evict cached screens of ``user_id`` only once ``session`` commits (D-28).
+
+    Invalidating before commit let a concurrent read re-cache pre-commit rows for the TTL.
+    On rollback nothing is evicted (nothing changed). A session without SQLAlchemy
+    ``info`` (test doubles) is invalidated immediately. The cache is per process: this
+    assumes a single API worker (see readmodel/README.md).
+    """
+    target = (user_id, None if namespaces is None else tuple(namespaces), thesis_id)
+    sync_session = getattr(session, "sync_session", session)
+    info = getattr(sync_session, "info", None)
+    if not isinstance(info, dict):
+        invalidate_user_views(target[0], target[1], thesis_id=target[2])
+        return
+    info.setdefault(_PENDING_KEY, []).append(target)
+    if info.get(_PENDING_KEY + "_hooked"):
+        return
+    info[_PENDING_KEY + "_hooked"] = True
+
+    from sqlalchemy import event as sa_event  # noqa: PLC0415
+
+    def _after_commit(sess: Any) -> None:
+        for uid, nss, tid in sess.info.pop(_PENDING_KEY, []):
+            try:
+                invalidate_user_views(uid, nss, thesis_id=tid)
+            except Exception:  # noqa: BLE001 — never break the caller's commit
+                logger.exception("cache.invalidate_after_commit_failed", user_id=uid)
+
+    def _after_rollback(sess: Any) -> None:
+        sess.info.pop(_PENDING_KEY, None)
+
+    sa_event.listen(sync_session, "after_commit", _after_commit)
+    sa_event.listen(sync_session, "after_rollback", _after_rollback)
 
 
 class CacheSubscriber:
@@ -133,6 +217,18 @@ class CacheSubscriber:
             # D-27: brief_latest carries feedback_outcome; refresh it after feedback.
             get_cache().invalidate_all_extras("brief_latest", event.user_id)
 
+        @bus.subscribe(UserActionEvent)
+        async def _on_user_action(event: UserActionEvent) -> None:
+            # D-28: trades (TradeUseCase, published after commit) and other user actions
+            # change positions / theses behind these screens.
+            if event.user_id:
+                invalidate_user_views(event.user_id, thesis_id=event.thesis_id)
+
+        @bus.subscribe(ThesisClosedEvent)
+        async def _on_thesis_closed(event: ThesisClosedEvent) -> None:
+            if event.user_id:
+                invalidate_user_views(event.user_id, thesis_id=event.thesis_id or None)
+
         _registered = True
         logger.info(
             "CacheSubscriber.registered",
@@ -140,5 +236,7 @@ class CacheSubscriber:
                 "WatchlistScanCompletedEvent",
                 "BriefingReadyEvent",
                 "BriefFeedbackRecordedEvent",
+                "UserActionEvent",
+                "ThesisClosedEvent",
             ],
         )

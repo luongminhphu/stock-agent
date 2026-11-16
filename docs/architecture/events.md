@@ -74,11 +74,11 @@ transaction.
 | `WatchlistScanCompletedEvent` | `watchlist/scan_service.py` | ⚠️ | `readmodel.CacheSubscriber` | Xoá cache |
 | ~~`PortfolioSnapshotRequestedEvent`~~ / ~~`PortfolioSnapshotReadyEvent`~~ | — | — | — | **Đã xoá** cùng job `portfolio_snapshot.morning` (08:15): kết quả không ai dùng. Việc kiểm tra `PositionRisk` vẫn chạy khi brief sáng 08:30 tính P&L. |
 | `PositionRiskBreachedEvent` | `portfolio/pnl_service.py` (dedup 6 giờ) | — | `bot.PositionRiskSubscriber` | Gửi Discord (chỉ khi phát trong process bot) |
-| `ThesisClosedEvent` | `thesis/service.py` (`close`, `invalidate`); `watchlist/review_outcome_reactor.py` | ✅ `publish_after_commit` | `thesis.PostMortemService` | AI post-mortem qua `ai.agents.PostMortemAgent`, phát `PostMortemReady` |
+| `ThesisClosedEvent` | `thesis/service.py` (`close`, `invalidate`); `watchlist/review_outcome_reactor.py` | ✅ `publish_after_commit` | `thesis.PostMortemService`; `readmodel.CacheSubscriber` | AI post-mortem qua `ai.agents.PostMortemAgent`, phát `PostMortemReady`; xoá cache màn thesis (D-28) |
 | `ThesisPostMortemReadyEvent` | `thesis/post_mortem_service.py` | — | `ai.MemoryInjectionListener`; `bot.PostMortemSubscriber` | Ghi memory; gửi embed Discord (chỉ khi phát trong bot) |
 | `ThesisReviewRequestedEvent` | `thesis/decision_service.py` | ✅ | `thesis.ThesisReviewListener` | AI review. Nếu thesis bị vô hiệu thì ghi outbox `discord.thesis_invalidated` **trong cùng transaction** với review (S-01). |
 | ~~`ThesisInvalidatedEvent`~~ | — | — | — | Không còn phát; cảnh báo Discord đi qua outbox (bảng trên). |
-| `UserActionEvent` | `portfolio/trade_usecase.py` ✅ `publish_after_commit`; `bot/signal_reaction_listener.py` (chỉ owner, `await`) | ✅ | `core.UserActionListener` | Đóng thesis, đổi ưu tiên watchlist, ghi memory |
+| `UserActionEvent` | `portfolio/trade_usecase.py` ✅ `publish_after_commit`; `bot/signal_reaction_listener.py` (chỉ owner, `await`) | ✅ | `core.UserActionListener`; `readmodel.CacheSubscriber` | Đóng thesis, đổi ưu tiên watchlist, ghi memory; xoá cache `thesis_detail`/`stats`/`attention`/`recent_signals` (D-28) |
 | `PretradeAdviceReconciledEvent` | `core/user_action_listener.py` | ✅ | `ai.memory.FeedbackLedger` | Ghi `UserBehaviorLog` |
 | `BriefFeedbackRecordedEvent` | `briefing/service.py` | ✅ `publish_after_commit` | `ai.memory.FeedbackLedger` | Ghi `UserBehaviorLog` |
 

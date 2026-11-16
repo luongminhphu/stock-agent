@@ -74,7 +74,7 @@ from src.api.dto.thesis import (
 )
 from src.api.errors import hide_exc
 from src.market.registry import SymbolRegistry
-from src.readmodel.dashboard_service import DashboardService
+from src.readmodel.cache_subscriber import invalidate_after_commit
 from src.readmodel.schemas import ConvictionTimelineResponse
 from src.readmodel.timeline_service import ThesisTimelineService
 from src.thesis import ThesisStatus
@@ -99,8 +99,8 @@ router = APIRouter(prefix="/thesis", tags=["thesis"])
 
 
 def _bust_thesis_cache(thesis_id: int, user_id: str, session: AsyncSession) -> None:
-    """Invalidate thesis_detail cache after any write that mutates thesis/assumptions/catalysts."""
-    DashboardService(session).invalidate_thesis_detail(user_id, thesis_id)
+    """Evict thesis screens once the write commits (get_db commits after the handler, D-28)."""
+    invalidate_after_commit(session, user_id, thesis_id=thesis_id)
 
 
 # ---------------------------------------------------------------------------
