@@ -12,3 +12,5 @@ Owner: read-optimized projections for UI and queries.
 not percents) and ticker search (accent-insensitive, the user's known tickers first).
 `board_screen` — "Danh mục": position board + natural frequency (wins/episodes) + stored plan
 lights; ratios as fractions; row errors as flags (never exception text).
+`ticker_screen` — "Chi tiết mã": quote, precedents (natural frequency per horizon, episode
+returns, path to Stop/Target), 120 closes, stored plan, position, last 10 decisions.

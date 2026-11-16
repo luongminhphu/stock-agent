@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 
 from pydantic import BaseModel, ConfigDict
 
@@ -73,3 +73,109 @@ class BoardSummaryOut(_Out):
 class BoardScreenOut(_Out):
     summary: BoardSummaryOut
     rows: list[BoardRowOut]
+
+
+# ── ticker screen ────────────────────────────────────────────────────────────
+
+
+class QuoteOut(_Out):
+    price: float
+    change: float
+    change_ratio: float
+    ref: float
+    ceiling: float
+    floor: float
+    at: datetime
+
+
+class StateItemOut(_Out):
+    key: str
+    label: str
+    matched: bool  # used to find the precedents (others were dropped for lack of data)
+
+
+class HorizonOut(_Out):
+    horizon: int
+    episodes: int
+    wins: int | None
+    win_prob: float
+    prob_low: float
+    prob_high: float
+    base_win: float
+    median: float | None
+    p10: float | None
+    p90: float | None
+    typical_drawdown: float | None
+
+
+class EpisodeOut(_Out):
+    entry_date: date
+    ret: float  # 120-session return of that episode
+
+
+class PathOut(_Out):
+    stop_pct: float | None
+    target_pct: float | None
+    episodes: int
+    target_first: float | None
+    stop_first: float | None
+    neither: float | None
+
+
+class TickerEvidenceOut(_Out):
+    as_of: date
+    state: list[StateItemOut]
+    suggestion: str
+    confidence: str
+    horizons: list[HorizonOut]
+    episodes: list[EpisodeOut]
+    path: PathOut | None
+    notes: list[str]
+
+
+class CandleOut(_Out):
+    date: date
+    close: float
+
+
+class TickerPlanOut(_Out):
+    id: int
+    title: str | None
+    light: str | None
+    summary: str | None
+    reasons: list[str]
+    entry_price: float | None
+    stop_price: float | None
+    target_price: float | None
+    review_by: date | None
+    checked_at: datetime | None
+
+
+class PositionOut(_Out):
+    qty: float
+    avg_cost: float | None
+    market_value: float | None
+    pnl: float | None
+
+
+class JournalItemOut(_Out):
+    id: int
+    type: str  # BUY | SELL | HOLD | ADD | REDUCE
+    at: datetime
+    price: float | None
+    quantity: int | None
+    rationale: str
+    verdict: str | None  # CORRECT | INCORRECT | MIXED | None (not evaluated yet)
+    pnl: float | None
+
+
+class TickerScreenOut(_Out):
+    ticker: str
+    name: str | None
+    exchange: str | None
+    quote: QuoteOut | None
+    evidence: TickerEvidenceOut | None
+    candles: list[CandleOut]
+    plan: TickerPlanOut | None
+    position: PositionOut | None
+    journal: list[JournalItemOut]

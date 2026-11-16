@@ -305,8 +305,55 @@
   .notice { padding: var(--s2) var(--s3); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--text-muted); font-size: var(--fs-sm); margin-bottom: var(--s3); }
   .footnote { margin-top: var(--s5); font-size: var(--fs-xs); color: var(--text-muted); max-width: 80ch; }
 
+  
+  .back { display: inline-flex; align-items: center; min-height: 40px; margin-bottom: var(--s1); text-decoration: none; font-size: var(--fs-sm); }
+  .tk-title { font-size: var(--fs-3xl); letter-spacing: -0.03em; margin-bottom: 0; }
+  .tk-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: var(--s3); margin-bottom: var(--s2); }
+  .tk-px { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s2); }
+  .tk-px .big { font-size: var(--fs-2xl); font-weight: 600; }
+  .tk-pos { margin-bottom: var(--s4); color: var(--text-muted); }
+  .tk-pos b { color: var(--text); }
+  .tk-grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: var(--s4); margin-top: var(--s4); }
+  .tk-grid > * { min-width: 0; }
+  .tk-grid > :empty { display: none; }
+  .span-4 { grid-column: span 4; } .span-5 { grid-column: span 5; } .span-7 { grid-column: span 7; } .span-8 { grid-column: span 8; }
+  .tk-grid .card { height: 100%; }
+  .answer-grid { display: grid; gap: var(--s3); }
+  .answer { font-size: var(--fs-xl); line-height: 1.4; font-weight: 500; letter-spacing: -0.01em; }
+  .answer b { font-weight: 700; }
+  .kv { display: grid; grid-template-columns: 1fr auto; gap: var(--s2) var(--s4); margin: 0; font-size: var(--fs-sm); }
+  .kv dt { color: var(--text-muted); } .kv dd { margin: 0; text-align: right; font-family: var(--font-num); }
+  .kv dd small { display: block; color: var(--text-muted); }
+  .beliefs { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--s2); font-size: var(--fs-sm); }
+  .beliefs li { display: flex; gap: var(--s3); justify-content: space-between; padding: var(--s2) var(--s3); border-radius: var(--radius-sm); background: var(--surface-2); }
+  .beliefs li > :first-child { color: var(--text-muted); }
+  .beliefs li > :last-child { text-align: right; }
+  .notes { margin: var(--s3) 0 0; padding-left: var(--s5); font-size: var(--fs-sm); color: var(--text-muted); display: grid; gap: var(--s1); }
+  .journal { list-style: none; margin: 0; padding: 0; display: grid; }
+  .journal li { padding: var(--s3) 0; border-top: 1px solid var(--rule); display: grid; gap: var(--s1); font-size: var(--fs-sm); }
+  .journal li:first-child { border-top: 0; padding-top: 0; }
+  .journal li > div { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
+  .ticker .card > header .btn { margin-left: auto; }
+
+  
+  .form { display: grid; gap: var(--s4); }
+  .field { display: grid; gap: var(--s1); }
+  .field label { font-weight: 600; font-size: var(--fs-sm); }
+  .field .hint { font-size: var(--fs-xs); color: var(--text-muted); }
+  .field input, .field select, .field textarea { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--graphic); border-radius: var(--radius-sm); padding: var(--s2) var(--s3); min-height: 40px; }
+  .field [aria-invalid="true"] { border-color: var(--down); }
+  .field-error { color: var(--down); font-size: var(--fs-sm); }
+  .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); }
+  .error-summary { border: 1px solid var(--down); border-radius: var(--radius-sm); padding: var(--s3); font-size: var(--fs-sm); }
+  .error-summary ul { margin: var(--s1) 0 0; padding-left: var(--s5); }
+  .error-summary a { color: var(--down); }
+  .form-actions { display: flex; justify-content: flex-end; }
+
   @media (max-width: 1180px) {
     .hero { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (max-width: 1180px) {
+    .span-4, .span-5, .span-7, .span-8 { grid-column: span 12; }
   }
   @media (max-width: 760px) {
     .hero { gap: var(--s2); }
@@ -314,5 +361,8 @@
     .legend { margin-left: 0; width: 100%; }
     .board .num-table--stack tr { grid-template-columns: 1fr auto; padding: var(--s3) var(--s4); }
     .board .num-table--stack td:nth-child(3), .board .num-table--stack td:nth-child(4), .board .num-table--stack td:nth-child(5) { grid-column: 1 / -1; }
+    .tk-title { font-size: var(--fs-2xl); }
+    .field-row { grid-template-columns: 1fr; }
+    .field input, .field select, .field textarea { min-height: 44px; font-size: 16px; }
   }
 }

@@ -98,3 +98,49 @@ async def test_board_screen_requires_credentials_when_exposed(app, monkeypatch) 
     transport = ASGITransport(app=app, client=("203.0.113.7", 5555))
     async with AsyncClient(transport=transport, base_url="http://test") as remote:
         assert (await remote.get("/api/v2/screens/board")).status_code == 401
+
+
+async def test_ticker_screen_validation_and_unknown(app, client, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    from src.api.deps import get_baserate_service, get_ohlcv_service, get_quote_service
+    from src.market.registry import registry
+
+    for dep in (get_quote_service, get_baserate_service, get_ohlcv_service):
+        app.dependency_overrides[dep] = object
+
+    assert (await client.get("/api/v2/screens/ticker/fpt")).status_code == 422  # lower-case
+    monkeypatch.setattr(registry, "get", lambda t: None)
+    r = await client.get("/api/v2/screens/ticker/ZZZ9")
+    assert r.status_code == 404
+    assert r.json()["detail"]["code"] == "TICKER_NOT_FOUND"
+
+
+async def test_ticker_screen_envelope_with_failing_panels(app, client) -> None:  # type: ignore[no-untyped-def]
+    from src.api.deps import (
+        get_baserate_service,
+        get_ohlcv_service,
+        get_quote_service,
+        get_session_factory,
+    )
+
+    class Broken:
+        async def get_quote(self, t: str) -> None:
+            raise RuntimeError("secret-token-123")
+
+        async def analyze(self, t: str) -> None:
+            raise RuntimeError("secret-token-123")
+
+        async def get_latest_candles(self, t: str, n: int) -> list[object]:
+            return []
+
+    def no_db() -> None:
+        raise RuntimeError("db down")
+
+    for dep in (get_quote_service, get_baserate_service, get_ohlcv_service):
+        app.dependency_overrides[dep] = Broken
+    app.dependency_overrides[get_session_factory] = lambda: no_db
+    r = await client.get("/api/v2/screens/ticker/FPT")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["data"]["ticker"] == "FPT" and body["data"]["name"]
+    assert body["meta"]["partial"] == ["quote", "evidence", "plan", "position", "journal"]
+    assert "secret-token" not in r.text
