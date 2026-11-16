@@ -162,7 +162,9 @@ def _parse_price_board(data: list[dict[str, Any]]) -> list[Quote]:
             if ticker and name:
                 meta.append({"ticker": ticker, "name": name, "board": board})
         except (KeyError, TypeError, ValueError) as exc:
-            symbol = item.get("listingInfo", {}).get("symbol", "?")
+            # VCI returns ``listingInfo: null`` for symbols it does not list (indices such as
+            # VNINDEX/VN30, old-style futures codes): skip the row, keep the rest of the board.
+            symbol = (item.get("listingInfo") or {}).get("symbol", "?")
             logger.warning("vci.parse_error", symbol=symbol, error=str(exc))
     # Fire-and-forget enrich registry with company names from VCI listing data
     if meta:
