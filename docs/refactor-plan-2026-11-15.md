@@ -884,7 +884,7 @@ chưa có số PR (chưa merge lên `main`) ghi theo SHA ngắn.
 | thesis | `SuggestService` (A-15), `ThesisService.get_with_health` (A-16) | ✅ `cfc7cb9` |
 | memory | `MemoryService` | ✅ #104, #105 |
 | `/thesis aggregate` | readmodel | ⏭ một phần: tickers qua `ThesisService`, nhưng cog vẫn tự lấy giá và vị thế (A-21) |
-| briefing | `platform.bootstrap.build_briefing_service` | ⏭ một phần: api dùng factory (`full_context=False`); cog và `BriefingListener` còn tự wire (A-22) |
+| briefing | `platform.bootstrap.build_briefing_service` | ⏭ một phần: api dùng factory (ngữ cảnh đầy đủ, Q6 đã duyệt); cog và `BriefingListener` còn tự wire (A-22) |
 | reaction listener | ref có cấu trúc, dedup `source_ref` | ✅ A-23 |
 
 **Giai đoạn 4 (tài liệu)**
@@ -899,10 +899,12 @@ chưa có số PR (chưa merge lên `main`) ghi theo SHA ngắn.
 **Chờ chủ dự án**
 
 - **Q4 Decimal:** hoãn; tiền và giá vẫn là `Float`.
-- **Q6 / A-22 brief đủ ngữ cảnh qua API:** `build_briefing_service(full_context=True)` đã có;
-  api vẫn `full_context=False` cho tới khi duyệt đổi nội dung brief.
-- **Luật backend Target > Entry** (`thesis.plan_service.validate_plan_levels`, trả 422 mới): chờ
-  xác nhận.
+
+**Đã chốt (2026-11-16)**
+
+- **Q6 / A-22:** brief tạo qua API dùng ngữ cảnh đầy đủ (P&L, thesis, bài học, hồ sơ nhà đầu tư),
+  giống `/morning_brief`.
+- **Luật Target > Entry** (`thesis.plan_service.validate_plan_levels`, 422): giữ.
 
 **Side effect và vận hành**
 

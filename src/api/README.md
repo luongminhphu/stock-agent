@@ -70,7 +70,7 @@ Writes from `/app` (buy/sell, plans, derivatives positions, simulator, watchlist
 | `/plans/*` suggest, check, explain | `thesis.plan_service` (`PlanCheckService`, `validate_plan_levels`, `explain_plan` → `ai.PlanExplainer`) |
 | `/thesis/suggest`, `GET /thesis/{id}` score | `thesis.SuggestService`, `ThesisService.get_with_health` |
 | `/memory/snapshot` | `ai.memory.MemoryService` |
-| `/briefing/*` | `platform.bootstrap.build_briefing_service(full_context=False)` |
+| `/briefing/*` | `platform.bootstrap.build_briefing_service` (full context: P&L, thesis, lessons, investor profile) |
 
 Still in routes: RRG ticker merge/trail/cache (`routes/rrg.py`), the sizing route's live-quote
 fallback (`routes/portfolio.py`, A-29), private `_today_ict` imports (A-27).
