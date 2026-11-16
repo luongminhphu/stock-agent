@@ -32,12 +32,12 @@ from __future__ import annotations
 
 from datetime import UTC, date, datetime
 
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.platform.config import get_settings
 from src.platform.logging import get_logger
 from src.portfolio.models import DividendRecord, DividendType, Position, Trade, TradeType
+from src.portfolio.ports import ThesisLookup, default_thesis_lookup
 from src.portfolio.repository import PortfolioRepository
 
 logger = get_logger(__name__)
@@ -69,9 +69,12 @@ class PortfolioService:
         *,
         trade_fee_pct: float | None = None,
         sell_tax_pct: float | None = None,
+        thesis_lookup: ThesisLookup | None = None,
     ) -> None:
         self._session = session
         self._repo = PortfolioRepository(session)
+        # None → resolved from platform.bootstrap at call time (portfolio.ports).
+        self._thesis_lookup = thesis_lookup
         # Wave 1: VN trading costs. Default from settings; injectable in tests.
         _s = get_settings()
         self._trade_fee_pct = trade_fee_pct if trade_fee_pct is not None else _s.trade_fee_pct
@@ -189,32 +192,20 @@ class PortfolioService:
           - thesis belongs to user_id
           - thesis.actual_entry_price is currently None (first buy guard)
 
-        Intentionally uses direct SA query (no ThesisService import) to
-        avoid cross-segment dependency. This is a narrow, single-field
-        write — acceptable at this boundary.
+        The thesis write goes through the injected ThesisLookup port
+        (portfolio must not import thesis); it uses this service's session,
+        so it commits or rolls back together with the trade.
         """
         if thesis_id is None:
             return
 
-        # Lazy import to keep the cross-segment surface minimal.
-        from src.thesis.models import Thesis  # noqa: PLC0415
-
-        result = await self._session.execute(
-            select(Thesis).where(
-                Thesis.id == thesis_id,
-                Thesis.user_id == user_id,
-            )
+        lookup = self._thesis_lookup or default_thesis_lookup()
+        await lookup.record_actual_entry_price(
+            self._session,
+            thesis_id=thesis_id,
+            user_id=user_id,
+            actual_price=actual_price,
         )
-        thesis = result.scalar_one_or_none()
-        if thesis is not None and thesis.actual_entry_price is None:
-            thesis.actual_entry_price = actual_price
-            logger.info(
-                "thesis.actual_entry_price_set",
-                thesis_id=thesis_id,
-                ticker=thesis.ticker,
-                actual_entry_price=actual_price,
-                entry_price=thesis.entry_price,
-            )
 
     # ------------------------------------------------------------------
     # Sell

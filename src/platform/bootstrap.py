@@ -489,6 +489,19 @@ def get_pnl_service() -> Any:
     return get_pnl_service_class()
 
 
+def get_thesis_lookup() -> Any:
+    """Thesis adapter behind ``portfolio.ports.ThesisLookup``.
+
+    Stateless, so it is built on first use: portfolio services work without
+    ``bootstrap()`` having run (scripts, tests), as they did before the port.
+    """
+    if container.thesis_lookup is None:
+        from src.thesis.portfolio_lookup import PortfolioThesisLookup
+
+        container.thesis_lookup = PortfolioThesisLookup()
+    return container.thesis_lookup
+
+
 def get_session_factory() -> Any:
     if container.session_factory is None:
         raise RuntimeError("bootstrap() has not been called")

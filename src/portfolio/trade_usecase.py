@@ -44,6 +44,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.platform.logging import get_logger
+from src.portfolio.ports import ThesisLookup, default_thesis_lookup
 from src.portfolio.service import (
     PortfolioService,
 )
@@ -104,9 +105,17 @@ class TradeUseCase:
         # map result → Discord embed
     """
 
-    def __init__(self, session: AsyncSession, quote_service: Any) -> None:
+    def __init__(
+        self,
+        session: AsyncSession,
+        quote_service: Any,
+        *,
+        thesis_lookup: ThesisLookup | None = None,
+    ) -> None:
         self._session = session
         self._quote_service = quote_service
+        # None → resolved from platform.bootstrap at call time (portfolio.ports).
+        self._thesis_lookup = thesis_lookup
 
     # ------------------------------------------------------------------
     # Public interface
@@ -170,7 +179,7 @@ class TradeUseCase:
                 thesis_id = resolved
                 thesis_auto_wired = True
 
-        svc = PortfolioService(self._session)
+        svc = PortfolioService(self._session, thesis_lookup=self._thesis_lookup)
         position, trade = await svc.buy(
             user_id=user_id,
             ticker=ticker_clean,
@@ -250,7 +259,7 @@ class TradeUseCase:
             PositionNotFoundError: No open position for this ticker.
             InsufficientQtyError:  sell qty > current position qty.
         """
-        svc = PortfolioService(self._session)
+        svc = PortfolioService(self._session, thesis_lookup=self._thesis_lookup)
         position, trade = await svc.sell(
             user_id=user_id,
             ticker=ticker.upper().strip(),
@@ -368,10 +377,8 @@ class TradeUseCase:
             thesis.id (int) if an active thesis was found, else None.
         """
         try:
-            from src.thesis.repository import ThesisRepository  # noqa: PLC0415
-
-            repo = ThesisRepository(self._session)
-            thesis = await repo.get_active_by_user_and_ticker(user_id, ticker)
+            lookup = self._thesis_lookup or default_thesis_lookup()
+            thesis = await lookup.get_active(self._session, user_id, ticker)
             if thesis is not None:
                 logger.info(
                     "portfolio.auto_wire_thesis",
@@ -505,13 +512,10 @@ class TradeUseCase:
             )
 
         try:
-            from src.thesis.decision_service import DecisionService  # noqa: PLC0415
-
-            svc = DecisionService(
-                session=self._session,
+            lookup = self._thesis_lookup or default_thesis_lookup()
+            await lookup.log_decision(
+                self._session,
                 quote_service=self._quote_service,
-            )
-            await svc.log_decision(
                 user_id=user_id,
                 thesis_id=thesis_id,
                 ticker=ticker,

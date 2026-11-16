@@ -54,6 +54,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.platform.config import get_settings
 from src.platform.logging import get_logger
+from src.portfolio.ports import ThesisLookup, default_thesis_lookup
 
 logger = get_logger(__name__)
 
@@ -110,12 +111,19 @@ class SizingResult:
 class PositionSizingService:
     """Compute max position size for a prospective trade.
 
-    Deps: session only. Reads portfolio positions (own segment) and the
-    active thesis stop_loss (thesis segment, read-only via repository).
+    Deps: session, plus an optional ThesisLookup port (portfolio.ports) for
+    the active thesis stop_loss; defaults to the one wired in bootstrap.
     """
 
-    def __init__(self, session: AsyncSession) -> None:
+    def __init__(
+        self,
+        session: AsyncSession,
+        *,
+        thesis_lookup: ThesisLookup | None = None,
+    ) -> None:
         self._session = session
+        # None → resolved from platform.bootstrap at call time (portfolio.ports).
+        self._thesis_lookup = thesis_lookup
 
     def _knobs(self) -> tuple[float, float, float, float, float, float]:
         """Read settings at call time (not __init__) so tests and runtime
@@ -455,11 +463,8 @@ class PositionSizingService:
     ) -> tuple[float, str]:
         """Stop from active thesis; fallback entry × (1 − default_stop_loss_pct)."""
         try:
-            from src.thesis.repository import ThesisRepository
-
-            thesis = await ThesisRepository(self._session).get_active_by_user_and_ticker(
-                user_id=user_id, ticker=ticker
-            )
+            lookup = self._thesis_lookup or default_thesis_lookup()
+            thesis = await lookup.get_active(self._session, user_id, ticker)
             if thesis is not None and thesis.stop_loss is not None and thesis.stop_loss > 0:
                 return float(thesis.stop_loss), "thesis"
         except Exception as exc:
