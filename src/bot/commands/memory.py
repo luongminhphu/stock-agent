@@ -51,10 +51,7 @@ class MemoryCog(BaseCog):
                 mem_ctx = await MemoryService.get_memory_context(session, user_id=user_id)
 
                 # --- Pattern synthesis block from latest snapshot ---
-                from src.ai.memory.repository import MemorySnapshotRepository
-
-                snapshot_repo = MemorySnapshotRepository(session)
-                latest = await snapshot_repo.get_latest(user_id=user_id)
+                latest = await MemoryService.get_latest_snapshot(session, user_id)
 
             if mem_ctx.is_empty() and latest is None:
                 await self.send_info(
