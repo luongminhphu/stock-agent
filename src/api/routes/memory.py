@@ -46,12 +46,9 @@ async def get_memory_snapshot(
     Returns MemoryContext fields even when snapshot is absent (episodes may exist).
     """
     from src.ai.memory.memory_service import MemoryService
-    from src.ai.memory.repository import MemorySnapshotRepository
 
     mem_ctx = await MemoryService.get_memory_context(session, user_id=user_id)
-
-    snapshot_repo = MemorySnapshotRepository(session)
-    snapshot = await snapshot_repo.get_latest(user_id=user_id)
+    snapshot = await MemoryService.get_latest_snapshot(session, user_id)
 
     if mem_ctx.is_empty() and snapshot is None:
         raise HTTPException(
@@ -83,7 +80,6 @@ async def refresh_memory(
     """
     from src.ai.memory.consolidator import MemoryConsolidator
     from src.ai.memory.memory_service import MemoryService
-    from src.ai.memory.repository import MemorySnapshotRepository
 
     try:
         consolidator = MemoryConsolidator(client=ai_client, user_id=user_id)  # type: ignore[arg-type]
@@ -104,8 +100,7 @@ async def refresh_memory(
         )
 
     # Reload the just-persisted snapshot so we can return episode_count + period_end
-    snapshot_repo = MemorySnapshotRepository(session)
-    snapshot = await snapshot_repo.get_latest(user_id=user_id)
+    snapshot = await MemoryService.get_latest_snapshot(session, user_id)
 
     mem_ctx = await MemoryService.get_memory_context(session, user_id=user_id)
 
