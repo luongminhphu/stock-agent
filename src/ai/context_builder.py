@@ -5,17 +5,19 @@ Callers: ai/agents/*.py only.
 
 Builds an InvestorContext from:
   - ai.memory.investor_profile (static profile + risk settings)
-  - thesis segment (ThesisHealthSnapshot — typed, urgency-aware)  ← V3 upgrade
-  - thesis.lesson_service (recent decision lessons)
-  - portfolio segment (portfolio bias — sector exposure, P&L tilt)
+  - thesis segment via ThesisContextSource (health snapshots, lessons,
+    exit patterns, behavioral DNA)
+  - portfolio segment via PortfolioContextSource (portfolio bias)
   - market.registry (sector key_metrics per position ticker)  ← V2-3
   - ai.memory (MemoryContext — episodic + semantic memory)    ← V2
   - ai.memory (PatternSynthesisOutput — synthesized patterns) ← Wave 8
-  - ai.agents.replay (LessonService pattern summary)          ← Wave 9
 
-Boundary rule:
-  ContextBuilder knows ABOUT domain segments but does NOT own their logic.
-  It calls their public read APIs; never writes to them.
+Boundary rule (contract ``ai-no-domain``):
+  ContextBuilder does NOT import thesis/portfolio. Domain data arrives through the
+  ``DomainContextSources`` ports (``src/ai/context_ports.py``), implemented by the
+  owning segments and wired by ``platform.bootstrap``. Pass ``sources=`` explicitly
+  (tests, custom wiring) or let the constructor resolve the bootstrap default.
+  Prompt formatting stays here; sources return plain data and never write.
 
 Backward compatibility:
   ContextBuilder(session) still works exactly as before.
@@ -72,6 +74,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
+from src.ai.context_ports import DomainContextSources, require_sources, resolve_domain_sources
 from src.platform.logging import get_logger
 
 if TYPE_CHECKING:
@@ -145,10 +148,18 @@ class ContextBuilder:
 
         ctx = await ContextBuilder(session).build(user_id="user_001")
         profile_str = render_for_agent(ctx)
+
+    ``sources`` defaults to the bootstrap-wired ``DomainContextSources``; when none can be
+    resolved every domain fetch degrades to an empty block (logged), as on any failure.
     """
 
-    def __init__(self, session: AsyncSession) -> None:
+    def __init__(
+        self,
+        session: AsyncSession,
+        sources: DomainContextSources | None = None,
+    ) -> None:
         self._session = session
+        self._sources = sources if sources is not None else resolve_domain_sources()
 
     async def build(self, user_id: str | None = None) -> InvestorContext:
         """Fetch all context layers sequentially, each in an isolated SAVEPOINT.
@@ -199,7 +210,7 @@ class ContextBuilder:
         try:
             from src.ai.memory.investor_profile import InvestorProfileService
 
-            svc = InvestorProfileService(self._session)
+            svc = InvestorProfileService(self._session, sources=self._sources)
             profile = await svc.get_profile(user_id=user_id)
             return profile if isinstance(profile, dict) else {}
         except Exception as exc:
@@ -216,12 +227,11 @@ class ContextBuilder:
         if not user_id:
             return ""
         try:
-            from src.thesis.health_snapshot import build_thesis_health_snapshots
-
+            thesis_src = require_sources(self._sources).thesis
             ticker_ctx, quote_svc = _resolve_price_sources()
-            snapshots = await build_thesis_health_snapshots(
+            snapshots = await thesis_src.health_snapshots(
                 self._session,
-                user_id=user_id,
+                user_id,
                 ticker_context_service=ticker_ctx,
                 quote_service=quote_svc,
             )
@@ -259,17 +269,15 @@ class ContextBuilder:
     async def _fetch_thesis_summary_fallback(self, user_id: str | None) -> str:
         """Legacy flat thesis summary — used as fallback only."""
         try:
-            from src.thesis.service import ThesisService
-
-            svc = ThesisService(self._session)
-            theses = await svc.list_active(user_id=user_id)
+            thesis_src = require_sources(self._sources).thesis
+            theses = await thesis_src.active_theses(self._session, user_id)
             if not theses:
                 return ""
             lines = []
             for t in theses[:5]:
-                ticker = getattr(t, "ticker", "?")
-                direction = getattr(t, "direction", "")
-                summary = getattr(t, "summary", "") or ""
+                ticker = t.ticker
+                direction = t.direction
+                summary = t.summary or ""
                 line = f"  - {ticker}"
                 if direction:
                     line += f" ({direction})"
@@ -285,15 +293,12 @@ class ContextBuilder:
         if not user_id:
             return ""
         try:
-            from src.thesis.lesson_service import LessonService
-
-            svc = LessonService(self._session)
-            lessons = await svc.get_recent(user_id=user_id, limit=3)
+            thesis_src = require_sources(self._sources).thesis
+            lessons = await thesis_src.recent_lesson_texts(self._session, user_id, limit=3)
             if not lessons:
                 return ""
             lines = []
-            for les in lessons:
-                text = getattr(les, "lesson_text", "") or ""
+            for text in lessons:
                 if text:
                     lines.append(f"  - {text[:150]}")
             if not lines:
@@ -316,9 +321,9 @@ class ContextBuilder:
             return ""
         try:
             from src.market.registry import registry
-            from src.portfolio import get_portfolio_context
 
-            port_ctx = await get_portfolio_context(self._session, user_id)
+            portfolio_src = require_sources(self._sources).portfolio
+            port_ctx = await portfolio_src.portfolio_context(self._session, user_id)
             if not port_ctx.has_positions:
                 return ""
 
@@ -510,16 +515,8 @@ class ContextBuilder:
         if not user_id:
             return ""
         try:
-            from src.thesis.lesson_service import LessonService  # noqa: PLC0415
-
-            svc = LessonService(self._session)
-            summary = await svc.get_pattern_summary(user_id=user_id)
-            if not summary:
-                return ""
-            # get_pattern_summary returns PatternCounter or str — handle both
-            if hasattr(summary, "format_for_prompt"):
-                return summary.format_for_prompt()
-            return str(summary) if summary else ""
+            thesis_src = require_sources(self._sources).thesis
+            return await thesis_src.exit_pattern_block(self._session, user_id)
         except Exception as exc:
             logger.warning(
                 "context_builder.replay_pattern_failed",
@@ -542,11 +539,8 @@ class ContextBuilder:
         if not user_id:
             return ""
         try:
-            from src.thesis.behavioral_dna_service import BehavioralDNAService  # noqa: PLC0415
-
-            svc = BehavioralDNAService(self._session)
-            dna = await svc.analyze(user_id)
-            return dna.format_for_prompt()
+            thesis_src = require_sources(self._sources).thesis
+            return await thesis_src.behavioral_dna_block(self._session, user_id)
         except Exception as exc:
             logger.warning(
                 "context_builder.behavioral_dna_failed",

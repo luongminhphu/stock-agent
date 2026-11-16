@@ -39,6 +39,7 @@ class AppContainer:
     replay_agent: object | None = None
     memory_consolidator: object | None = None
     memory_injection_listener: object | None = None  # Wave E: MemoryInjectionListener singleton
+    ai_context_sources: object | None = None  # ai.context_ports.DomainContextSources
     # ── core ──
     user_action_listener: object | None = None  # core: UserActionFeedbackListener (feedback loop)
     feedback_ledger_subscriber: object | None = None  # ai.memory: FeedbackLedgerSubscriber (E3a)
