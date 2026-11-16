@@ -33,8 +33,10 @@ from src.thesis.plan import (
     BELIEF_TRUE,
     BELIEF_UNKNOWN,
     BeliefInput,
+    LevelSuggestion,
     PlanEvaluation,
     evaluate_plan,
+    suggest_levels,
 )
 
 logger = get_logger(__name__)
@@ -56,6 +58,91 @@ class PlanChange:
     reasons: list[str]
 
 
+class PlanError(Exception):
+    """Base class for plan use-case errors (adapters map them to HTTP / Discord)."""
+
+
+class UnknownTickerError(PlanError):
+    def __init__(self, ticker: str) -> None:
+        super().__init__(f"Không có mã '{ticker}'.")
+        self.ticker = ticker
+
+
+class InvalidPlanLevelsError(PlanError, ValueError):
+    """Entry / Stop-loss / Target are inconsistent (Stop-loss < Entry < Target)."""
+
+
+class PlanSourceUnavailableError(PlanError):
+    """An upstream source (quote / base rate) failed; the cause is chained."""
+
+    def __init__(self, ticker: str, source: str) -> None:
+        super().__init__(f"{source} unavailable for {ticker}")
+        self.ticker = ticker
+        self.source = source  # "quote" | "baserate"
+
+
+LIGHT_ORDER = {"do": 0, "vang": 1, "xanh": 2, "xam": 3}
+
+
+def require_known_ticker(ticker: str) -> str:
+    """Normalise ``ticker`` and check it is a listed symbol; raise UnknownTickerError."""
+    from src.market.registry import registry  # noqa: PLC0415
+
+    t = ticker.upper().strip()
+    if registry.get(t) is None:
+        raise UnknownTickerError(t)
+    return t
+
+
+def plan_entry_price(thesis: Thesis) -> float | None:
+    """Entry of a plan: the actual fill when recorded, else the planned entry."""
+    return thesis.actual_entry_price or thesis.entry_price
+
+
+def validate_plan_levels(
+    entry_price: float | None, stop_price: float | None, target_price: float | None
+) -> None:
+    """Stop-loss must be below Entry and Target above Entry (when both are given)."""
+    if stop_price and entry_price and stop_price >= entry_price:
+        raise InvalidPlanLevelsError("Stop-loss phải thấp hơn Entry.")
+    if target_price and entry_price and target_price <= entry_price:
+        raise InvalidPlanLevelsError("Target phải cao hơn Entry.")
+
+
+def plan_view(thesis: Thesis, ev: PlanEvaluation, price: float | None) -> dict[str, Any]:
+    """Plan + its evaluation as a plain dict (API payload and AI explain input)."""
+    return {
+        "id": thesis.id,
+        "ticker": thesis.ticker,
+        "title": thesis.title,
+        "status": thesis.status.value if hasattr(thesis.status, "value") else thesis.status,
+        "light": ev.light,
+        "reasons": ev.reasons,
+        "summary": ev.summary,
+        "price": price,
+        "entry_price": plan_entry_price(thesis),
+        "stop_price": thesis.stop_loss,
+        "target_price": thesis.target_price,
+        "review_by": thesis.review_by,
+        "days_left": ev.days_left,
+        "pnl_pct": ev.pnl_pct,
+        "to_stop_pct": ev.to_stop_pct,
+        "to_target_pct": ev.to_target_pct,
+        "beliefs": [
+            {"text": b.text, "check_key": b.check_key, "result": b.result} for b in ev.beliefs
+        ],
+        "events": [
+            {
+                "text": c.description,
+                "expected_date": c.expected_date.date() if c.expected_date else None,
+                "status": c.status.value if hasattr(c.status, "value") else c.status,
+            }
+            for c in getattr(thesis, "catalysts", []) or []
+        ],
+        "checked_at": thesis.plan_checked_at,
+    }
+
+
 def evaluate_thesis(
     thesis: Thesis,
     price: float | None,
@@ -72,7 +159,7 @@ def evaluate_thesis(
     ]
     return evaluate_plan(
         closed=thesis.status not in OPEN_STATUSES,
-        entry_price=thesis.actual_entry_price or thesis.entry_price,
+        entry_price=plan_entry_price(thesis),
         stop_price=thesis.stop_loss,
         target_price=thesis.target_price,
         review_by=thesis.review_by,
@@ -102,7 +189,7 @@ class PlanCheckService:
         self._state = state_provider
         self._sem = asyncio.Semaphore(_MAX_CONCURRENT_STATES)
 
-    async def _open_plans(self, user_id: str | None) -> list[Thesis]:
+    async def _open_plans(self, user_id: str | None, plan_id: int | None = None) -> list[Thesis]:
         stmt = (
             select(Thesis)
             .where(Thesis.status.in_(OPEN_STATUSES))
@@ -111,6 +198,8 @@ class PlanCheckService:
         )
         if user_id is not None:
             stmt = stmt.where(Thesis.user_id == user_id)
+        if plan_id is not None:
+            stmt = stmt.where(Thesis.id == plan_id)
         return list((await self._session.execute(stmt)).scalars().all())
 
     async def _prices(self, tickers: list[str]) -> dict[str, float]:
@@ -143,7 +232,25 @@ class PlanCheckService:
         self, today: date, user_id: str | None = None
     ) -> list[tuple[Thesis, PlanEvaluation, float | None]]:
         """Đánh giá mọi kế hoạch đang mở (không ghi DB) — dùng cho API xem trực tiếp."""
-        plans = await self._open_plans(user_id)
+        return await self._evaluate(await self._open_plans(user_id), today)
+
+    async def evaluate_open_sorted(
+        self, today: date, user_id: str | None = None
+    ) -> list[tuple[Thesis, PlanEvaluation, float | None]]:
+        """Like ``evaluate_open``, most urgent light first (red, amber, green, grey), then ticker."""
+        evaluated = await self.evaluate_open(today, user_id)
+        return sorted(evaluated, key=lambda row: (LIGHT_ORDER.get(row[1].light, 9), row[0].ticker))
+
+    async def evaluate_one(
+        self, plan_id: int, user_id: str, today: date
+    ) -> tuple[Thesis, PlanEvaluation, float | None] | None:
+        """Evaluate one open plan of ``user_id`` (no DB write); None when not found / closed."""
+        evaluated = await self._evaluate(await self._open_plans(user_id, plan_id), today)
+        return evaluated[0] if evaluated else None
+
+    async def _evaluate(
+        self, plans: list[Thesis], today: date
+    ) -> list[tuple[Thesis, PlanEvaluation, float | None]]:
         tickers = sorted({p.ticker.upper() for p in plans})
         prices, states = await asyncio.gather(self._prices(tickers), self._states(tickers))
         out = []
@@ -214,10 +321,12 @@ async def create_plan(
     """Tạo kế hoạch (thesis) kèm điều tôi tin (assumption) và sự kiện tôi chờ (catalyst).
 
     check_key không hợp lệ bị bỏ (điều đó thành "tự kiểm"); hạn xem lại mặc định 6 tháng.
+    Raises InvalidPlanLevelsError unless Stop-loss < Entry < Target (when given).
     """
     from src.thesis.models import Assumption, Catalyst  # noqa: PLC0415
     from src.thesis.plan import BELIEF_TEMPLATES, DEFAULT_REVIEW_DAYS  # noqa: PLC0415
 
+    validate_plan_levels(entry_price, stop_price, target_price)
     today = today or datetime.now(UTC).date()
     thesis = Thesis(
         user_id=user_id,
@@ -251,3 +360,78 @@ async def create_plan(
     await session.flush()
     logger.info("plan.created", thesis_id=thesis.id, ticker=thesis.ticker)
     return thesis
+
+
+# ── Gợi ý khi tạo kế hoạch ───────────────────────────────────────────────────
+
+SUGGEST_HORIZON = 120  # sessions (~6 months): the horizon the level suggestion reads
+
+
+@dataclass(frozen=True)
+class PlanSuggestion:
+    ticker: str
+    entry_price: float
+    levels: LevelSuggestion
+    episodes: int
+    state_labels: dict[str, str]
+    templates: list[dict[str, Any]]
+
+
+async def suggest_for_ticker(
+    ticker: str,
+    entry: float | None,
+    *,
+    quote_service: Any,
+    baserate_service: Any,
+    today: date,
+) -> PlanSuggestion:
+    """Which beliefs currently hold for ``ticker`` + Stop-loss / Target from its base rate.
+
+    ``entry`` defaults to the settled quote. Levels use the 120-session outcome and are
+    rounded to the exchange tick. Raises UnknownTickerError or PlanSourceUnavailableError
+    (``source`` "quote" / "baserate", cause chained).
+    """
+    from src.market.baserate import FEATURE_LABELS  # noqa: PLC0415
+    from src.market.price_rules import snap_to_tick  # noqa: PLC0415
+    from src.market.registry import registry  # noqa: PLC0415
+    from src.thesis.plan import BELIEF_TEMPLATES, check_belief  # noqa: PLC0415
+
+    t = ticker.upper()
+    info = registry.get(t)
+    if info is None:
+        raise UnknownTickerError(t)
+    if entry is None:
+        try:
+            entry = (await quote_service.get_quote(t)).settled_price
+        except Exception as exc:  # noqa: BLE001 — adapter maps to 502
+            raise PlanSourceUnavailableError(t, "quote") from exc
+    try:
+        rep = await baserate_service.analyze(t)
+    except Exception as exc:  # noqa: BLE001 — adapter maps to 502
+        raise PlanSourceUnavailableError(t, "baserate") from exc
+    o = rep.outcomes.get(SUGGEST_HORIZON)
+    exchange = getattr(info.exchange, "value", "")
+    levels = suggest_levels(
+        float(entry),
+        today,
+        typical_drawdown=o.avg_max_drawdown if o else None,
+        median_return=o.median_return if o else None,
+        p90_return=o.p90_return if o else None,
+        round_to=lambda x: snap_to_tick(x, exchange),
+    )
+    return PlanSuggestion(
+        ticker=t,
+        entry_price=entry,
+        levels=levels,
+        episodes=o.episodes if o else 0,
+        state_labels={k: FEATURE_LABELS.get(k, {}).get(v, v) for k, v in rep.state.items()},
+        templates=[
+            {
+                "key": tpl.key,
+                "label": tpl.label,
+                "explain": tpl.explain,
+                "now": check_belief(tpl.key, rep.state),
+            }
+            for tpl in BELIEF_TEMPLATES.values()
+        ],
+    )
