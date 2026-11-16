@@ -8,8 +8,6 @@ Endpoints:
   GET  /briefing/latest?phase={morning|eod}  — read snapshot, 0 AI call (dashboard)
   GET  /briefing/feedback-summary            — feedback stats (dashboard)
   POST /briefing/{phase}/generate            — explicit AI trigger (user intent)
-  GET  /briefing/morning                     — backward compat (bot / scheduler)
-  GET  /briefing/eod                         — backward compat (bot / scheduler)
   POST /briefing/{snapshot_id}/feedback      — record feedback, append-only
 """
 
@@ -106,39 +104,9 @@ async def generate_brief(
     return BriefResponse(snapshot_id=brief.snapshot_id, **brief.output.model_dump())
 
 
-# ── BACKWARD COMPAT — bot / scheduler ─────────────────────────────────────────
-
-
-@router.get("/morning", response_model=BriefResponse)
-async def get_morning_brief(
-    user_id: str = Depends(get_current_user_id),
-    briefing_svc: Any = Depends(get_briefing_service),
-) -> BriefResponse:
-    """Generate + return morning brief. Kept for bot adapters."""
-    try:
-        brief = await briefing_svc.generate_morning_brief(user_id=user_id)
-    except Exception as exc:
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=hide_exc(exc, "Không tạo được bản tin sáng"),
-        ) from exc
-    return BriefResponse(snapshot_id=brief.snapshot_id, **brief.output.model_dump())
-
-
-@router.get("/eod", response_model=BriefResponse)
-async def get_eod_brief(
-    user_id: str = Depends(get_current_user_id),
-    briefing_svc: Any = Depends(get_briefing_service),
-) -> BriefResponse:
-    """Generate + return EOD brief. Kept for bot adapters."""
-    try:
-        brief = await briefing_svc.generate_eod_brief(user_id=user_id)
-    except Exception as exc:
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=hide_exc(exc, "Không tạo được bản tin cuối ngày"),
-        ) from exc
-    return BriefResponse(snapshot_id=brief.snapshot_id, **brief.output.model_dump())
+# A-25: the old GET /briefing/morning and GET /briefing/eod generated an AI brief on every
+# GET (cost + side effect on a safe method). Removed: reads use GET /briefing/latest, AI
+# runs only on POST /briefing/{phase}/generate; the bot and scheduler call the service.
 
 
 # ── FEEDBACK ──────────────────────────────────────────────────────────────────

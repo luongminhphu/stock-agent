@@ -25,11 +25,9 @@ from dataclasses import asdict
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, HTTPException, Query
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.api.deps import DbSession, UserId
-from src.platform.bootstrap import get_quote_service, get_ticker_context_service
-from src.platform.db import AsyncSessionLocal
+from src.platform.bootstrap import get_quote_service
 from src.portfolio.eod_snapshot_service import EodSnapshotService
 from src.portfolio.repository import PortfolioRepository
 from src.readmodel.dashboard_service import DashboardService
@@ -49,7 +47,6 @@ from src.readmodel.schemas import (
 )
 from src.readmodel.timeline_service import ThesisTimelineService
 from src.readmodel.today_loop_query_service import TodayLoopQueryService
-from src.watchlist.scan_service import ScanService
 
 router = APIRouter(prefix="/readmodel", tags=["readmodel"])
 
@@ -66,33 +63,6 @@ def _paginated(items: list[Any]) -> dict[str, Any]:
 
 def _not_found(thesis_id: int) -> HTTPException:
     return HTTPException(status_code=404, detail=f"Thesis {thesis_id} not found")
-
-
-async def _ensure_scan_snapshot(
-    session: AsyncSession,
-    user_id: str,
-) -> dict[str, Any] | None:
-    svc = DashboardService(session)
-    latest = await svc.get_scan_latest(user_id)
-    if latest is not None:
-        return latest
-
-    # Use a dedicated session for ScanService to prevent ISCE.
-    # DashboardService.get_scan_latest() above leaves the shared session in a
-    # "provisioning" state; running ScanService queries (has_recent_signal et al.)
-    # on the same session triggers InvalidRequestError: concurrent operations not
-    # permitted. A separate AsyncSession isolates the scan write path entirely.
-    async with AsyncSessionLocal() as scan_session:
-        scan_svc = ScanService(
-            session=scan_session,
-            quote_service=get_quote_service(),
-            ticker_context_service=get_ticker_context_service(),
-        )
-        await scan_svc.scan_user_if_stale(user_id=user_id, max_age_minutes=30)
-        await scan_session.commit()
-
-    # Re-read the freshly written snapshot through the request session.
-    return await svc.get_scan_latest(user_id)
 
 
 # ---------------------------------------------------------------------------
@@ -230,7 +200,12 @@ async def get_upcoming_catalysts(
 @router.get("/dashboard/scan/latest")
 @router.get("/dashboard/{user_id}/scan/latest")
 async def get_scan_latest(user_id: UserId, session: DbSession) -> dict[str, Any] | None:
-    return await _ensure_scan_snapshot(session, user_id)
+    """Latest stored scan snapshot, or null. Read-only (A-01).
+
+    Before, a GET with no snapshot ran a full watchlist scan, which could fire alerts.
+    Scanning is now only POST /watchlist/scan (user intent) or the scheduled job.
+    """
+    return await DashboardService(session).get_scan_latest(user_id)
 
 
 # ---------------------------------------------------------------------------
