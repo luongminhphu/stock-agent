@@ -101,7 +101,7 @@ class PositionRiskSubscriber:
 
         # Loss vs threshold
         embed.add_field(
-            name="Unrealized loss",
+            name="Unrealized P&L",
             value=f"`{event.current_value:.1f}%`",
             inline=True,
         )
@@ -120,12 +120,12 @@ class PositionRiskSubscriber:
         if urgency == "CRITICAL":
             action = (
                 f"`{symbol}` đang lỗ **{abs(event.current_value):.1f}%** — vượt ngưỡng tối. "
-                "Kiểm tra stop-loss ngay: `/portfolio` hoặc review thesis gốc."
+                "Kiểm tra Stop-loss ngay: `/portfolio` hoặc review Thesis gốc."
             )
         else:
             action = (
                 f"`{symbol}` đang lỗ **{abs(event.current_value):.1f}%**. "
-                "Xem xét review thesis hoặc điều chỉnh position size."
+                "Xem xét review Thesis hoặc điều chỉnh Position sizing."
             )
 
         embed.add_field(name="Next step", value=action, inline=False)

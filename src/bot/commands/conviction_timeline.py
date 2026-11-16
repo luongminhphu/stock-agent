@@ -30,10 +30,10 @@ class ConvictionTimelineCog(BaseCog, name="conviction"):
 
     @app_commands.command(
         name="conviction",
-        description="Xem Conviction Score Timeline của một thesis theo mã cổ phiếu",
+        description="Xem Conviction Score Timeline của một Thesis theo Ticker",
     )
     @app_commands.describe(
-        ticker="Mã cổ phiếu (vd: VCB, VNM, HPG)",
+        ticker="Ticker (vd: VCB, VNM, HPG)",
         limit="Số snapshot tối đa hiển thị (mặc định 20)",
     )
     async def conviction(

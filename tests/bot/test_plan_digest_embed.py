@@ -34,7 +34,7 @@ def test_digest_orders_red_first_and_shows_reasons() -> None:
     e = build_plan_digest_embed(
         changes, datetime.datetime(2026, 11, 11, 8, 30, tzinfo=datetime.UTC)
     )
-    assert e.fields[0].name.startswith("🔴 HPG — Kế hoạch đã sai (trước: Đúng kế hoạch)")
+    assert e.fields[0].name.startswith("🔴 HPG — Plan đã sai (trước: Đúng Plan)")
     assert "chạm mức chấp nhận sai" in e.fields[0].value
     assert e.fields[1].name.startswith("🟡 VNM")
     assert e.colour.value == 0xDC2626

@@ -37,8 +37,8 @@ _CONDITION_LABELS: dict[str, str] = {
     "VOLUME_SURGE": "Volume đột biến",
     "MA_CROSS": "MA cross",
     "RSI_EXTREME": "RSI cực trị",
-    "SUPPORT_BREAK": "Hỗ trợ gãy",
-    "RESISTANCE_TOUCH": "Chạm kháng cự",
+    "SUPPORT_BREAK": "Gãy Support",
+    "RESISTANCE_TOUCH": "Chạm Resistance",
 }
 
 _PHASE_LABELS: dict[str, str] = {
@@ -112,7 +112,7 @@ def build_proactive_watch_batch_embed(
     if not alerts:
         return discord.Embed(
             title="\U0001f4e1 Proactive Watch",
-            description="Không có tín hiệu mới.",
+            description="Không có Signal mới.",
             color=COLORS.TEAL,
         )
 
@@ -134,7 +134,7 @@ def build_proactive_watch_batch_embed(
         )
 
     embed = discord.Embed(
-        title=f"\U0001f6a8 Proactive Watch \u2014 {len(alerts)} tín hiệu",
+        title=f"\U0001f6a8 Proactive Watch \u2014 {len(alerts)} Signal",
         description=truncate("\n".join(lines), 4096),
         color=color,
     )

@@ -80,7 +80,7 @@ def build_aggregate_embed(data: dict[str, Any]) -> discord.Embed:
         if pnl_abs is not None:
             pnl_line += f"  ({_fmt_vnd(pnl_abs)})"
         embed.add_field(
-            name="\U0001f4b0 P&L tổng danh mục",
+            name="\U0001f4b0 P&L tổng Portfolio",
             value=(
                 f"Vốn: `{_fmt_vnd(cost)}`\nMarket value: `{_fmt_vnd(market)}`\nP&L: `{pnl_line}`"
             ),
@@ -88,16 +88,14 @@ def build_aggregate_embed(data: dict[str, Any]) -> discord.Embed:
         )
     else:
         embed.add_field(
-            name="\U0001f4b0 P&L tổng danh mục",
-            value="_Chưa có dữ liệu position / giá._",
+            name="\U0001f4b0 P&L tổng Portfolio",
+            value="_Chưa có dữ liệu Position / giá._",
             inline=False,
         )
 
     embed.add_field(
         name="\U0001f4c1 Coverage",
-        value=(
-            f"Có open position: **{with_pos}** / {total}\nĐã review AI: **{reviewed}** / {total}"
-        ),
+        value=(f"Có Position mở: **{with_pos}** / {total}\nĐã review AI: **{reviewed}** / {total}"),
         inline=False,
     )
 

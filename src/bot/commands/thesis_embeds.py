@@ -124,7 +124,7 @@ def build_review_embed(review: object) -> discord.Embed:
 
     confidence = float(getattr(review, "confidence", 0.0) or 0.0)
     embed.add_field(
-        name="Độ tin cậy",
+        name="Confidence",
         value=f"{confidence_bar(confidence)} `{confidence:.0%}`",
         inline=False,
     )
@@ -164,7 +164,7 @@ def build_maintenance_embed(
     lines: list[str] = []
     if expired_count:
         lines.append(
-            f"\u23f0 **{expired_count}** catalyst \u0111\u00e3 h\u1ebft h\u1ea1n \u2192 EXPIRED"
+            f"\u23f0 **{expired_count}** Catalyst \u0111\u00e3 h\u1ebft h\u1ea1n \u2192 EXPIRED"
         )
     for r in reviews:
         try:
@@ -242,9 +242,9 @@ def build_maintenance_embed(
 
 _PLAN_LIGHT_ICON = {"do": "🔴", "vang": "🟡", "xanh": "🟢", "xam": "⚪"}
 _PLAN_LIGHT_NAME = {
-    "do": "Kế hoạch đã sai",
+    "do": "Plan đã sai",
     "vang": "Cần xem lại",
-    "xanh": "Đúng kế hoạch",
+    "xanh": "Đúng Plan",
     "xam": "Đã đóng",
 }
 _PLAN_COLOUR = {"do": 0xDC2626, "vang": 0xD97706, "xanh": 0x16A34A}
@@ -256,8 +256,8 @@ def build_plan_digest_embed(changes: list[Any], now_utc: datetime.datetime) -> d
     changes = sorted(changes, key=lambda c: (order.get(c.new_light, 9), c.ticker))
     worst = changes[0].new_light if changes else "xanh"
     embed = discord.Embed(
-        title="📋 Kiểm tra kế hoạch nắm giữ",
-        description="Các kế hoạch vừa đổi trạng thái sau phiên hôm nay.",
+        title="📋 Plan status",
+        description="Các Plan vừa đổi trạng thái sau Session hôm nay.",
         colour=_PLAN_COLOUR.get(worst, 0x64748B),
         timestamp=now_utc,
     )
@@ -272,5 +272,5 @@ def build_plan_digest_embed(changes: list[Any], now_utc: datetime.datetime) -> d
             inline=False,
         )
     if len(changes) > 20:
-        embed.set_footer(text=f"… và {len(changes) - 20} kế hoạch khác — xem dashboard.")
+        embed.set_footer(text=f"… và {len(changes) - 20} Plan khác — xem dashboard.")
     return embed

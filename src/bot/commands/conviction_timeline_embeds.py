@@ -153,7 +153,7 @@ def build_conviction_embed(result: ConvictionTimelineResponse) -> discord.Embed:
         embed.add_field(name="Snapshot date", value=ts_str, inline=True)
 
     if latest_pt and latest_pt.price:
-        pnl_str = f" \u00b7 PnL {latest_pt.pnl_pct:+.1f}%" if latest_pt.pnl_pct is not None else ""
+        pnl_str = f" \u00b7 P&L {latest_pt.pnl_pct:+.1f}%" if latest_pt.pnl_pct is not None else ""
         embed.add_field(
             name="Price at last snapshot",
             value=f"{latest_pt.price:,.0f} VND{pnl_str}",
@@ -173,8 +173,8 @@ def build_conviction_not_found_embed(
 
     if thesis_id is None:
         description = (
-            f"Không tìm thấy thesis đang **active** cho **{ticker_upper}**.\n"
-            "\u2192 Dùng `/thesis add` để tạo thesis mới."
+            f"Không tìm thấy Thesis đang **active** cho **{ticker_upper}**.\n"
+            "\u2192 Dùng `/thesis add` để tạo Thesis mới."
         )
     else:
         description = (

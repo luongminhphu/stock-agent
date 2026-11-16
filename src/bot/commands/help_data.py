@@ -49,26 +49,26 @@ HELP_DATA: dict[str, GroupEntry] = {
         "label": "Market & Analysis",
         "emoji": "📈",
         "colour": 0x0078D7,
-        "intro": "Tra giá realtime và bản tin thị trường.",
+        "intro": "Tra giá realtime và bản tin Market.",
         "commands": [
             {
                 "usage": "/quote <ticker>",
-                "description": "Giá realtime cho một mã (HOSE/HNX/UPCoM).",
+                "description": "Giá realtime cho một Ticker (HOSE/HNX/UPCoM).",
                 "example": "/quote HPG",
             },
             {
                 "usage": "/quote_bulk <tickers>",
-                "description": "Giá cho nhiều mã cùng lúc, cách nhau dấu phẩy (tối đa 10).",
+                "description": "Giá cho nhiều Ticker cùng lúc, cách nhau dấu phẩy (tối đa 10).",
                 "example": "/quote_bulk HPG,VNM,FPT",
             },
             {
                 "usage": "/morning_brief",
-                "description": "Bản tin buổi sáng: tổng quan thị trường, watchlist highlight, macro/sector context.",
+                "description": "Bản tin buổi sáng: tổng quan Market, Watchlist highlight, macro/Sector context.",
                 "example": None,
             },
             {
                 "usage": "/eod_brief",
-                "description": "Bản tin cuối phiên: diễn biến ngày, phân tích watchlist, điểm cần theo dõi ngày mai.",
+                "description": "Bản tin cuối Session: diễn biến ngày, phân tích Watchlist, điểm cần theo dõi ngày mai.",
                 "example": None,
             },
         ],
@@ -81,26 +81,26 @@ HELP_DATA: dict[str, GroupEntry] = {
         "label": "Thesis & Research",
         "emoji": "📋",
         "colour": 0x7B2FBE,
-        "intro": "Tạo, theo dõi, review AI và stress-test investment thesis của bạn.",
+        "intro": "Tạo, theo dõi, review AI và stress-test Thesis của bạn.",
         "commands": [
             {
                 "usage": "/thesis add <ticker> <title> <entry_price> <target_price> <stop_loss> [summary]",
-                "description": "Tạo investment thesis mới với giá vào, mục tiêu, và stop-loss.",
+                "description": "Tạo Thesis mới với Entry, Target, và Stop-loss.",
                 "example": "/thesis add HPG Thesis Q2 45000 60000 40000",
             },
             {
                 "usage": "/thesis list [status]",
-                "description": "Xem danh sách thesis. Status: `active` (default), `paused`, `closed`, `invalidated`, `all`.",
+                "description": "Xem danh sách Thesis. Status: `active` (default), `paused`, `closed`, `invalidated`, `all`.",
                 "example": "/thesis list active",
             },
             {
                 "usage": "/thesis close <thesis_id> <reason>",
-                "description": "Đóng thesis (`closed` = đạt target/exit) hoặc huỷ (`invalidated` = thesis không còn valid).",
+                "description": "Đóng Thesis (`closed` = đạt Target/exit) hoặc huỷ (`invalidated` = Thesis không còn valid).",
                 "example": "/thesis close 12 closed",
             },
             {
                 "usage": "/review_thesis <thesis_id>",
-                "description": "Chạy AI review: verdict (Bullish/Bearish/Neutral/Watchlist), risk signals, next watch items, confidence score.",
+                "description": "Chạy AI review: verdict (Bullish/Bearish/Neutral/Watchlist), risk Signal, next watch items, Confidence score.",
                 "example": "/review_thesis 12",
             },
             {
@@ -130,15 +130,15 @@ HELP_DATA: dict[str, GroupEntry] = {
                 "usage": "/log_decision <thesis_id> <action> <rationale> [horizon_days]",
                 "description": (
                     "Ghi lại quyết định BUY/SELL/HOLD/ADD/REDUCE tại thời điểm thực tế. "
-                    "Hệ thống đóng băng giá và thesis score hiện tại. "
+                    "Hệ thống đóng băng giá và Thesis score hiện tại. "
                     "Sau `horizon_days` ngày (mặc định 30), outcome sẽ được evaluate tự động."
                 ),
-                "example": "/log_decision 5 BUY Breakout volume xác nhận, thesis còn valid 30",
+                "example": "/log_decision 5 BUY Breakout volume xác nhận, Thesis còn valid 30",
             },
             {
                 "usage": "/replay <decision_id>",
                 "description": (
-                    "AI phân tích một quyết định đã qua horizon: so sánh giá vào với giá thực tế, "
+                    "AI phân tích một quyết định đã qua horizon: so sánh Entry với giá thực tế, "
                     "verdict CORRECT/INCORRECT/MIXED, những gì đúng/sai, key lesson, pattern phát hiện, "
                     "và gợi ý điều chỉnh cho lần sau. "
                     "Lấy `decision_id` từ output của `/log_decision`."
@@ -151,7 +151,7 @@ HELP_DATA: dict[str, GroupEntry] = {
                     "Xem tổng hợp bài học AI đã rút ra từ các quyết định đã replay. "
                     "Mỗi bài học kèm verdict (CORRECT/INCORRECT/MIXED), pattern phát hiện, "
                     "và ngày ra quyết định. "
-                    "`ticker` để lọc theo mã cụ thể. `limit` tối đa 50, mặc định 10."
+                    "`ticker` để lọc theo Ticker cụ thể. `limit` tối đa 50, mặc định 10."
                 ),
                 "example": "/lessons VCB 5",
             },
@@ -166,36 +166,36 @@ HELP_DATA: dict[str, GroupEntry] = {
         "label": "Portfolio & Watchlist",
         "emoji": "💼",
         "colour": 0x2ECC71,
-        "intro": "Ghi nhận giao dịch, theo dõi P&L, quản lý watchlist và kiểm tra trước khi vào lệnh.",
+        "intro": "Ghi nhận giao dịch, theo dõi P&L, quản lý Watchlist và Pre-trade check trước khi vào lệnh.",
         "commands": [
             {
                 "usage": "/buy <ticker> <qty> <price> [note]",
-                "description": "Ghi nhận lệnh mua vào portfolio. Tự động tính giá vốn trung bình khi mua thêm.",
+                "description": "Ghi nhận lệnh Buy vào Portfolio. Tự động tính Avg cost khi Buy thêm.",
                 "example": "/buy VCB 1000 85000",
             },
             {
                 "usage": "/sell <ticker> <qty> <price> [note]",
-                "description": "Ghi nhận lệnh bán. Hiển thị realized P&L ngay sau khi bán.",
+                "description": "Ghi nhận lệnh Sell. Hiển thị Realized P&L ngay sau khi Sell.",
                 "example": "/sell VCB 500 92000",
             },
             {
                 "usage": "/correct_trade <trade_id> <new_price>",
                 "description": (
-                    "Sửa giá mua sai của một BUY trade và tính lại giá vốn trung bình (VWAP). "
+                    "Sửa Fill price sai của một BUY trade và tính lại Avg cost (VWAP). "
                     "Lấy trade_id từ `/history` (hiển thị `#ID` cạnh mỗi BUY) "
                     "hoặc footer của lệnh `/buy`. "
-                    "Chỉ áp dụng cho BUY trade trên vị thế đang mở."
+                    "Chỉ áp dụng cho BUY trade trên Position đang mở."
                 ),
                 "example": "/correct_trade 42 85000",
             },
             {
                 "usage": "/portfolio [ticker] [view]",
                 "description": (
-                    "Xem danh mục hiện tại. "
-                    "**view=trades** (mặc định): P&L unrealized theo giao dịch thực tế, "
+                    "Xem Portfolio hiện tại. "
+                    "**view=trades** (mặc định): Unrealized P&L theo giao dịch thực tế, "
                     "có thể lọc theo `ticker` cụ thể. "
                     "**view=thesis**: góc nhìn conviction — verdict AI (🐂 BULLISH / 🐻 BEARISH / ⚖️ NEUTRAL / 👁 WATCHLIST), "
-                    "health score, P&L tính từ entry_price thesis và giá realtime."
+                    "health score, P&L tính từ Entry của Thesis và giá realtime."
                 ),
                 "example": "/portfolio view:thesis",
             },
@@ -204,34 +204,34 @@ HELP_DATA: dict[str, GroupEntry] = {
                 "description": (
                     "Lịch sử giao dịch đã thực hiện (20 lệnh gần nhất). "
                     "BUY trade hiển thị `#ID` để dùng với `/correct_trade`. "
-                    "Kèm tổng kết realized P&L và win rate."
+                    "Kèm tổng kết Realized P&L và win rate."
                 ),
                 "example": "/history VCB",
             },
             {
                 "usage": "/watchlist add <ticker> [note]",
-                "description": "Thêm mã vào watchlist, kèm ghi chú tuỳ chọn.",
+                "description": "Thêm Ticker vào Watchlist, kèm ghi chú tuỳ chọn.",
                 "example": "/watchlist add VNM Theo dõi breakout",
             },
             {
                 "usage": "/watchlist remove <ticker>",
-                "description": "Xoá mã khỏi watchlist.",
+                "description": "Xoá Ticker khỏi Watchlist.",
                 "example": "/watchlist remove VNM",
             },
             {
                 "usage": "/watchlist list",
-                "description": "Hiển thị toàn bộ watchlist kèm giá realtime.",
+                "description": "Hiển thị toàn bộ Watchlist kèm giá realtime.",
                 "example": None,
             },
             {
                 "usage": "/watchlist scan",
-                "description": "Quét tín hiệu kỹ thuật và kiểm tra cảnh báo đang active trên toàn bộ watchlist.",
+                "description": "Quét Signal kỹ thuật và kiểm tra Alert đang active trên toàn bộ Watchlist.",
                 "example": None,
             },
             {
                 "usage": "/watchlist alert <ticker> <condition> <threshold>",
                 "description": (
-                    "Đặt cảnh báo giá/thay đổi/volume. Condition: "
+                    "Đặt Alert giá/thay đổi/Volume. Condition: "
                     "`price_above`, `price_below`, `change_pct_up`, `change_pct_down`, `volume_spike`."
                 ),
                 "example": "/watchlist alert HPG price_above 55000",
@@ -239,12 +239,12 @@ HELP_DATA: dict[str, GroupEntry] = {
             {
                 "usage": "/pretrade <ticker> [action] [quantity]",
                 "description": (
-                    "Kiểm tra trước lệnh sắp đặt (Mua / Bán / Giảm / Giữ): đối chiếu thesis "
-                    "đang active, tín hiệu scan, brief gần nhất, thị trường chung và vị thế "
+                    "Pre-trade check cho lệnh sắp đặt (Buy / Sell / Giảm / Giữ): đối chiếu Thesis "
+                    "đang active, Signal scan, brief gần nhất, Market chung và Position "
                     "hiện tại. Output: GO / KHÔNG NÊN cho đúng lệnh đó + vấn đề cần xử lý "
-                    "+ lộ trình điều kiện + cỡ vị thế (khi mua)."
+                    "+ lộ trình điều kiện + Position sizing (khi Buy)."
                 ),
-                "example": "/pretrade HPG action:Bán toàn bộ quantity:1000",
+                "example": "/pretrade HPG action:Sell toàn bộ quantity:1000",
             },
         ],
     },

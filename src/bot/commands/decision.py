@@ -44,10 +44,10 @@ class DecisionCog(BaseCog):
 
     @app_commands.command(
         name="log_decision",
-        description="Ghi lại quyết định BUY/SELL/HOLD/ADD/REDUCE vào thesis",
+        description="Ghi lại quyết định BUY/SELL/HOLD/ADD/REDUCE vào Thesis",
     )
     @app_commands.describe(
-        thesis_id="ID của thesis (dùng /thesis list để xem)",
+        thesis_id="ID của Thesis (dùng /thesis list để xem)",
         action="Loại quyết định: BUY, SELL, HOLD, ADD, REDUCE",
         rationale="Lý do quyết định (tối đa 500 ký tự)",
         horizon_days="Số ngày để evaluate outcome (mặc định: 30)",
@@ -106,7 +106,7 @@ class DecisionCog(BaseCog):
             color=discord.Color.green(),
         )
         embed.add_field(name="\U0001f4cc Decision ID", value=f"`#{row.id}`", inline=True)
-        embed.add_field(name="\U0001f4b0 Gi\u00e1 l\u00fac v\u00e0o", value=price_str, inline=True)
+        embed.add_field(name="\U0001f4b0 Entry", value=price_str, inline=True)
         embed.add_field(name="\U0001f4ca Thesis score", value=score_str, inline=True)
         embed.set_footer(
             text=f"Outcome s\u1ebd \u0111\u01b0\u1ee3c evaluate sau {horizon_days} ng\u00e0y  \u00b7  stock-agent"
@@ -182,7 +182,7 @@ class DecisionCog(BaseCog):
         description="Xem t\u1ed5ng h\u1ee3p b\u00e0i h\u1ecdc AI r\u00fat ra t\u1eeb c\u00e1c quy\u1ebft \u0111\u1ecbnh \u0111\u00e3 replay",
     )
     @app_commands.describe(
-        ticker="L\u1ecdc theo m\u00e3 c\u1ed5 phi\u1ebfu (tu\u1ef3 ch\u1ecdn, v\u00ed d\u1ee5: VCB)",
+        ticker="L\u1ecdc theo Ticker (tu\u1ef3 ch\u1ecdn, v\u00ed d\u1ee5: VCB)",
         limit="S\u1ed1 b\u00e0i h\u1ecdc mu\u1ed1n xem (1\u201350, m\u1eb7c \u0111\u1ecbnh 10)",
     )
     async def lessons(

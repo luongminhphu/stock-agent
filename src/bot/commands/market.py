@@ -156,7 +156,7 @@ def _build_quote_embed(q: object) -> discord.Embed:
     embed.add_field(name="Open", value=f"{getattr(q, 'open', 0):,.0f}", inline=True)
     embed.add_field(name="High", value=f"{getattr(q, 'high', 0):,.0f}", inline=True)
     embed.add_field(name="Low", value=f"{getattr(q, 'low', 0):,.0f}", inline=True)
-    embed.add_field(name="Ref Price", value=f"{getattr(q, 'ref_price', 0):,.0f}", inline=True)
+    embed.add_field(name="Ref", value=f"{getattr(q, 'ref_price', 0):,.0f}", inline=True)
     embed.add_field(name="Ceiling", value=f"{getattr(q, 'ceiling', 0):,.0f}", inline=True)
     embed.add_field(name="Floor", value=f"{getattr(q, 'floor', 0):,.0f}", inline=True)
 

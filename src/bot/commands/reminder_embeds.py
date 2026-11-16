@@ -21,8 +21,8 @@ def build_reminder_embed(
     embed = discord.Embed(
         title=f"\u23f0 Nh\u1eafc nh\u1edf {freq_label}: {ticker}",
         description=(
-            f"B\u1ea1n \u0111ang theo d\u00f5i **{ticker}** trong watchlist.\n"
-            f"H\u00e3y ki\u1ec3m tra l\u1ea1i thesis v\u00e0 di\u1ec5n bi\u1ebfn gi\u00e1 h\u00f4m nay."
+            f"B\u1ea1n \u0111ang theo d\u00f5i **{ticker}** trong Watchlist.\n"
+            f"H\u00e3y ki\u1ec3m tra l\u1ea1i Thesis v\u00e0 di\u1ec5n bi\u1ebfn gi\u00e1 h\u00f4m nay."
         ),
         color=COLORS.TEAL,
     )
