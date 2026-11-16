@@ -110,22 +110,36 @@ async def build_position_map(session: AsyncSession, user_id: str) -> PositionMap
         return {}
 
 
+async def end_read_transaction(session: AsyncSession) -> None:
+    """D-22: end the request's read transaction before network I/O.
+
+    An AsyncSession keeps its pooled connection checked out (PostgreSQL shows it
+    "idle in transaction") until the transaction ends. Read paths call this between
+    their DB reads and a quote/context fetch so the connection goes back to the pool
+    for the duration of the network call; the next query autobegins a new transaction.
+
+    No-op when nothing is open or inside a SAVEPOINT. Commits rather than rolls back so
+    it can never discard changes — the same outcome ``get_db`` reaches at request end.
+    """
+    if session.in_transaction() and not session.in_nested_transaction():
+        await session.commit()
+
+
 async def fetch_price_and_position(
     session: AsyncSession,
     user_id: str,
     tickers: list[str],
     quote_service: Any,
 ) -> tuple[dict[str, float], PositionMap]:
-    """Sequential fetch: price_map roi position_map.
+    """Sequential fetch: position_map (DB) first, then price_map (network).
 
-    AsyncSession khong ho tro concurrent operations — chay
-    build_price_map (network) va build_position_map (DB) song song bang
-    asyncio.gather gay InvalidRequestError khi session dang provisioning
-    connection tu query truoc cua caller. Hai await chay tuan tu; do tre
-    khong dang ke vi build_price_map la network I/O, khong phai DB query.
+    AsyncSession does not support concurrent operations, so the two run one after
+    the other. D-22: the DB read runs first and the read transaction is ended before
+    the quote fetch, so no pooled connection sits idle in transaction during it.
     """
-    price_map = await build_price_map(tickers, quote_service)
     position_map = await build_position_map(session, user_id)
+    await end_read_transaction(session)
+    price_map = await build_price_map(tickers, quote_service)
     return price_map, position_map
 
 
@@ -141,13 +155,15 @@ async def fetch_market_context_and_position(
 
     Neu context fetch that bai (tra {}), fallback build_price_map de P&L
     van co gia — dashboard khong mat gia chi vi thieu OHLCV.
-    Sequential nhu fetch_price_and_position (AsyncSession khong concurrent).
+    Sequential nhu fetch_price_and_position (AsyncSession khong concurrent):
+    DB read first, then the read transaction ends before network I/O (D-22).
     """
+    position_map = await build_position_map(session, user_id)
+    await end_read_transaction(session)
     context_map = await build_market_context_map(tickers, context_service)
     price_map = price_map_from_context(context_map)
     if not price_map and tickers:
         price_map = await build_price_map(tickers, quote_service)
-    position_map = await build_position_map(session, user_id)
     return context_map, price_map, position_map
 
 
