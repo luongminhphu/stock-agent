@@ -159,18 +159,30 @@ class PersistentOHLCVAdapter(OHLCVAdapter):
             ]
 
     async def _replace(self, ticker: str, candles: list[Candle], first: date, last: date) -> None:
+        """Price adjustment: drop the ticker's history and write the adjusted series."""
+        await self._save(ticker, candles, first, last, replace=True)
+
+    async def _save(
+        self,
+        ticker: str,
+        candles: list[Candle],
+        first: date,
+        last: date,
+        *,
+        replace: bool = False,
+    ) -> None:
+        """Write bars and coverage in **one** transaction (D-24).
+
+        Before: the DELETE was committed, then bars were upserted chunk by chunk, each in its
+        own transaction, and coverage last. A failure in between left coverage claiming
+        ``[first, last]`` over missing bars, so baserate/RRG silently ran on partial history
+        forever. Now the delete, every chunk and the coverage row commit together or not at
+        all; the caller sees the exception and the next call retries.
+        """
         from sqlalchemy import delete  # noqa: PLC0415
 
-        from src.market.models import DailyCandle  # noqa: PLC0415
-
-        async with self._sf() as session:
-            await session.execute(delete(DailyCandle).where(DailyCandle.ticker == ticker))
-            await session.commit()
-        await self._save(ticker, candles, first, last)
-
-    async def _save(self, ticker: str, candles: list[Candle], first: date, last: date) -> None:
         from src.market.models import CandleCoverage, DailyCandle  # noqa: PLC0415
-        from src.platform.db import upsert_rows  # noqa: PLC0415
+        from src.platform.db import upsert_in_session  # noqa: PLC0415
 
         rows = [
             {
@@ -185,20 +197,30 @@ class PersistentOHLCVAdapter(OHLCVAdapter):
             for c in candles
             if c.date <= last
         ]
-        for i in range(0, len(rows), _UPSERT_CHUNK):
-            ok = await upsert_rows(
-                self._sf,
-                DailyCandle,
-                rows[i : i + _UPSERT_CHUNK],
-                conflict_columns=["ticker", "date"],
-                log_event="candle_store.upsert_failed",
-            )
-            if not ok:
-                raise RuntimeError("candle upsert failed")
-        await upsert_rows(
-            self._sf,
-            CandleCoverage,
-            {"ticker": ticker, "first_date": first, "last_date": last, "updated_at": _now_ict()},
-            conflict_columns=["ticker"],
-            log_event="candle_store.coverage_failed",
-        )
+        coverage = {
+            "ticker": ticker,
+            "first_date": first,
+            "last_date": last,
+            "updated_at": _now_ict(),
+        }
+        async with self._sf() as session:
+            try:
+                if replace:
+                    await session.execute(delete(DailyCandle).where(DailyCandle.ticker == ticker))
+                for i in range(0, len(rows), _UPSERT_CHUNK):
+                    await upsert_in_session(
+                        session,
+                        DailyCandle,
+                        rows[i : i + _UPSERT_CHUNK],
+                        conflict_columns=["ticker", "date"],
+                    )
+                await upsert_in_session(
+                    session, CandleCoverage, [coverage], conflict_columns=["ticker"]
+                )
+                await session.commit()
+            except Exception as exc:
+                await session.rollback()
+                logger.warning(
+                    "candle_store.save_failed", ticker=ticker, replace=replace, error=str(exc)
+                )
+                raise RuntimeError("candle save failed") from exc

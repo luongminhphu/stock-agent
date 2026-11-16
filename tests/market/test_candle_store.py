@@ -69,3 +69,47 @@ def test_detect_adjustment() -> None:
     fresh = [Candle("X", d, 1, 1, 1, 100.2, 1, 0)]
     assert not detect_adjustment({d: 100.0}, fresh)
     assert detect_adjustment({d: 110.0}, fresh)
+
+
+@pytest.mark.anyio
+async def test_failed_replace_keeps_old_history_and_coverage(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """D-24: a failure half-way through an adjustment must not lose the stored history."""
+    from sqlalchemy import func, select
+
+    from src.market.models import CandleCoverage, DailyCandle
+    from src.platform import db as platform_db
+
+    src = _Source()
+    store = PersistentOHLCVAdapter(src, AsyncSessionLocal)
+    start = date(2026, 6, 1)
+    await store.fetch_candles("DDD", start, date(2026, 11, 1))
+
+    async def count() -> int:
+        async with AsyncSessionLocal() as s:
+            return int(await s.scalar(select(func.count()).where(DailyCandle.ticker == "DDD")) or 0)
+
+    before = await count()
+    async with AsyncSessionLocal() as s:
+        cov_before = (await s.get(CandleCoverage, "DDD")).last_date  # type: ignore[union-attr]
+
+    real = platform_db.upsert_in_session
+    calls = {"n": 0}
+
+    async def flaky(*args, **kwargs):  # type: ignore[no-untyped-def]
+        calls["n"] += 1
+        if calls["n"] == 2:
+            raise RuntimeError("network died mid-write")
+        return await real(*args, **kwargs)
+
+    monkeypatch.setattr(candle_store, "_UPSERT_CHUNK", 10)
+    monkeypatch.setattr(platform_db, "upsert_in_session", flaky)
+    with pytest.raises(RuntimeError):
+        await store._replace(
+            "DDD", await src.fetch_candles("DDD", start, _TODAY_CLOSED), start, _TODAY_CLOSED
+        )
+
+    assert await count() == before, "old bars still there"
+    async with AsyncSessionLocal() as s:
+        assert (await s.get(CandleCoverage, "DDD")).last_date == cov_before  # type: ignore[union-attr]
