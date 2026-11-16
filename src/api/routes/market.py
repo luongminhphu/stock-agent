@@ -24,6 +24,7 @@ from src.api.deps import (
     get_quote_service,
     get_ticker_context_service,
 )
+from src.api.dto.common import TickerPath
 from src.api.dto.market import (
     BaseRateAnalogResponse,
     BaseRateOutcomeResponse,
@@ -51,14 +52,14 @@ router = APIRouter(prefix="/market", tags=["market"])
 
 
 @router.get("/symbols/{ticker}", response_model=SymbolInfoResponse)
-async def get_symbol_info(ticker: str) -> SymbolInfoResponse:
+async def get_symbol_info(ticker: TickerPath) -> SymbolInfoResponse:
     """Return registry metadata for a ticker."""
     try:
         info = registry.resolve(ticker.upper())
     except SymbolNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Ticker '{ticker.upper()}' not found in registry.",
+            detail=f"Không có mã {ticker.upper()} trong danh sách niêm yết.",
         ) from exc
     return SymbolInfoResponse(
         ticker=info.ticker,
@@ -70,7 +71,7 @@ async def get_symbol_info(ticker: str) -> SymbolInfoResponse:
 
 @router.get("/quote/{ticker}", response_model=QuoteResponse)
 async def get_quote(
-    ticker: str,
+    ticker: TickerPath,
     quote_svc: QuoteService = Depends(get_quote_service),
 ) -> QuoteResponse:
     """Return live quote for a ticker via ChainedAdapter (VCI → VNDirect)."""
@@ -82,7 +83,7 @@ async def get_quote(
     except SymbolNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Ticker '{ticker}' not found in registry.",
+            detail=f"Không có mã {ticker} trong danh sách niêm yết.",
         ) from exc
 
     try:
@@ -117,7 +118,7 @@ async def get_quote(
 
 @router.get("/context/{ticker}", response_model=TickerContextResponse)
 async def get_ticker_context(
-    ticker: str,
+    ticker: TickerPath,
     tcs: TickerContextService = Depends(get_ticker_context_service),
 ) -> TickerContextResponse:
     """Wave U2a: TickerContext cho FE — cùng nguồn AI review / stop-breach dùng.
@@ -130,7 +131,7 @@ async def get_ticker_context(
     except SymbolNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Ticker '{ticker}' not found in registry.",
+            detail=f"Không có mã {ticker} trong danh sách niêm yết.",
         ) from exc
 
     try:
@@ -180,7 +181,7 @@ async def get_ticker_context(
 
 @router.get("/ohlcv/{ticker}", response_model=list[CandleResponse])
 async def get_ohlcv(
-    ticker: str,
+    ticker: TickerPath,
     days: int = Query(default=30, ge=5, le=180, description="Number of trading days to return"),
     ohlcv_svc: OHLCVService = Depends(get_ohlcv_service),
 ) -> list[CandleResponse]:
@@ -197,7 +198,7 @@ async def get_ohlcv(
     except SymbolNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Ticker '{ticker}' not found in registry.",
+            detail=f"Không có mã {ticker} trong danh sách niêm yết.",
         ) from exc
 
     try:
@@ -228,7 +229,7 @@ async def get_ohlcv(
 
 @router.get("/baserate/{ticker}", response_model=BaseRateResponse)
 async def get_base_rate(
-    ticker: str,
+    ticker: TickerPath,
     holding: bool = Query(default=False, description="Đang nắm mã này → bước tiếp theo khác"),
     svc: BaseRateService = Depends(get_baserate_service),
 ) -> BaseRateResponse:
@@ -242,7 +243,7 @@ async def get_base_rate(
     except SymbolNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Ticker '{ticker}' not found in registry.",
+            detail=f"Không có mã {ticker} trong danh sách niêm yết.",
         ) from exc
 
     try:
@@ -266,7 +267,7 @@ async def get_base_rate(
 
 @router.get("/baserate/{ticker}/track-record", response_model=TrackRecordResponse)
 async def get_base_rate_track_record(
-    ticker: str,
+    ticker: TickerPath,
     svc: BaseRateService = Depends(get_baserate_service),
 ) -> TrackRecordResponse:
     """Kiểm chứng độ tin: chạy lại base rate tại các ngày trong quá khứ (chỉ dữ liệu tới ngày
@@ -277,7 +278,7 @@ async def get_base_rate_track_record(
     except SymbolNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Ticker '{ticker}' not found in registry.",
+            detail=f"Không có mã {ticker} trong danh sách niêm yết.",
         ) from exc
     try:
         rec = await svc.track_record(ticker)

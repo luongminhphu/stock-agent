@@ -11,6 +11,8 @@ from typing import Literal
 
 from pydantic import BaseModel
 
+from src.api.dto.common import V1RequestModel
+
 
 class BriefResponse(BaseModel):
     snapshot_id: int | None = None
@@ -24,5 +26,5 @@ class BriefResponse(BaseModel):
     action_items: list[str]
 
 
-class FeedbackRequest(BaseModel):
+class FeedbackRequest(V1RequestModel):
     outcome: Literal["acted", "watching", "skipped"]

@@ -30,6 +30,13 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 
 from src.api.deps import get_current_user_id, get_decision_service, get_lesson_service
+from src.api.dto.common import (
+    MAX_QTY,
+    MAX_STOCK_PRICE,
+    OptionalTickerQuery,
+    Ticker,
+    V1RequestModel,
+)
 from src.api.errors import hide_exc
 
 router = APIRouter(tags=["decisions"])
@@ -40,7 +47,7 @@ router = APIRouter(tags=["decisions"])
 # ---------------------------------------------------------------------------
 
 
-class LogDecisionRequest(BaseModel):
+class LogDecisionRequest(V1RequestModel):
     """Request body for POST /decisions.
 
     thesis_id optional (P2a): khi có, ticker lấy từ thesis; khi không, phải gửi ticker.
@@ -49,10 +56,8 @@ class LogDecisionRequest(BaseModel):
     """
 
     thesis_id: int | None = Field(None, description="ID of the linked Thesis (optional)")
-    ticker: str | None = Field(
-        None, min_length=2, max_length=20, description="Bắt buộc khi không có thesis_id"
-    )
-    decision_type: str = Field(..., description="BUY | SELL | HOLD | ADD | REDUCE")
+    ticker: Ticker | None = Field(None, description="Bắt buộc khi không có thesis_id")
+    decision_type: str = Field(..., max_length=16, description="BUY | SELL | HOLD | ADD | REDUCE")
     advice_id: int | None = Field(
         None,
         description="P2b: id lời khuyên pretrade (PRETRADE_ADVICE) đã xem trước khi quyết định",
@@ -61,11 +66,13 @@ class LogDecisionRequest(BaseModel):
     execution_price: float | None = Field(
         None,
         gt=0,
+        le=MAX_STOCK_PRICE,
         description="Actual fill price (Giá thực hiện). Overrides live quote when provided.",
     )
     quantity: int | None = Field(
         None,
         gt=0,
+        le=MAX_QTY,
         description="Number of shares traded (Khối lượng).",
     )
     brief_summary: str | None = Field(None, max_length=500)
@@ -196,7 +203,7 @@ async def log_decision(
 async def list_decisions(
     user_id: Annotated[str, Depends(get_current_user_id)],
     evaluated_only: bool = Query(False, description="Return only evaluated decisions"),
-    ticker: str | None = Query(None, description="Filter by ticker"),
+    ticker: OptionalTickerQuery = None,
     limit: int = Query(50, ge=1, le=200),
     svc: Any = Depends(get_decision_service),
 ) -> list[DecisionResponse]:
@@ -316,7 +323,7 @@ async def replay_decision(
 )
 async def list_lessons(
     user_id: Annotated[str, Depends(get_current_user_id)],
-    ticker: str | None = Query(None, description="Filter to a specific ticker"),
+    ticker: OptionalTickerQuery = None,
     limit: int = Query(10, ge=1, le=50),
     lookback_days: int = Query(90, ge=1, le=365),
     lesson_svc: Any = Depends(get_lesson_service),

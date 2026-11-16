@@ -27,6 +27,7 @@ from src.api.deps import (
     get_ohlcv_service,
     get_symbol_registry,
 )
+from src.api.dto.common import TICKER_PARAM_PATTERN, TickerPath
 from src.market.ohlcv_service import OHLCVService
 from src.market.rrg_service import RRGService
 from src.readmodel.cache import DashboardTTLCache
@@ -45,11 +46,15 @@ _cache = DashboardTTLCache()
 
 @router.get("/thesis")
 async def get_rrg_thesis(
-    benchmark: str = Query(default="VNINDEX", description="Benchmark ticker"),
+    benchmark: str = Query(
+        default="VNINDEX", pattern=TICKER_PARAM_PATTERN, description="Benchmark ticker"
+    ),
     lookback_weeks: int = Query(default=26, ge=4, le=52),
     trail_points: int = Query(default=0, ge=0, le=52),
     extra: str = Query(
-        default="", description="Extra tickers (comma-separated) appended to thesis list"
+        default="",
+        max_length=200,
+        description="Extra tickers (comma-separated) appended to thesis list",
     ),
     session: AsyncSession = Depends(get_db),
     user_id: str = Depends(get_current_user_id),
@@ -141,7 +146,7 @@ _ROTATION_TTL = 300  # 5 min
 
 @router.get("/rotation/{ticker}")
 async def get_rrg_rotation(
-    ticker: str,
+    ticker: TickerPath,
     lookback_weeks: int = Query(default=26, ge=4, le=52),
     user_id: str = Depends(get_current_user_id),
     ohlcv_svc: OHLCVService = Depends(get_ohlcv_service),

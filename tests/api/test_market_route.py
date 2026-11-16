@@ -43,8 +43,17 @@ async def test_quote_returns_200_for_known_ticker() -> None:
 async def test_quote_404_for_unknown_ticker() -> None:
     app = _make_app_with_mock_quote()
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        resp = await client.get("/api/v1/market/quote/UNKNOWN_XYZ_999")
+        resp = await client.get("/api/v1/market/quote/ZZZ999")
     assert resp.status_code == 404
+    assert "ZZZ999" in resp.json()["detail"]
+
+
+async def test_quote_422_for_malformed_ticker() -> None:
+    """SEC-08: garbage never reaches the registry lookup or the error text."""
+    app = _make_app_with_mock_quote()
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        resp = await client.get("/api/v1/market/quote/UNKNOWN_XYZ_999")
+    assert resp.status_code == 422
 
 
 async def test_quote_502_when_adapter_fails() -> None:
@@ -190,7 +199,7 @@ async def test_context_returns_indicators_and_quality() -> None:
 async def test_context_404_for_unknown_ticker() -> None:
     app = _make_app_with_mock_context(_sample_context())
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        resp = await client.get("/api/v1/market/context/UNKNOWN_XYZ_999")
+        resp = await client.get("/api/v1/market/context/ZZZ999")
     assert resp.status_code == 404
 
 

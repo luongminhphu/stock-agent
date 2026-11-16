@@ -9,7 +9,7 @@ from __future__ import annotations
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel, Field
+from pydantic import Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.ai.schemas import PreTradeCheckOutput
@@ -21,6 +21,7 @@ from src.api.deps import (
     get_quote_service,
     get_ticker_context_service,
 )
+from src.api.dto.common import Ticker, V1RequestModel
 from src.api.errors import hide_exc
 from src.platform.logging import get_logger
 
@@ -35,10 +36,10 @@ class PreTradeCheckResponse(PreTradeCheckOutput):
     advice_id: int | None = None
 
 
-class PreTradeCheckRequest(BaseModel):
+class PreTradeCheckRequest(V1RequestModel):
     """Lệnh nhà đầu tư sắp đặt — AI đánh giá có nên thực hiện đúng lệnh này không."""
 
-    ticker: str = Field(..., min_length=2, max_length=20)
+    ticker: Ticker
     intended_action: Literal["BUY", "SELL", "REDUCE", "HOLD"] = Field(
         "BUY", description="BUY mở/mua thêm · SELL đóng · REDUCE bán một phần · HOLD giữ"
     )

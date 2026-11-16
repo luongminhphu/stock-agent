@@ -49,6 +49,7 @@ from src.api.deps import (
     get_thesis_suggest_agent,
     get_timeline_service,
 )
+from src.api.dto.common import TICKER_PARAM_PATTERN
 from src.api.dto.thesis import (
     ApplyAiReviewRequest,
     ApplyRecommendationRequest,
@@ -122,7 +123,9 @@ def _conflict(exc: Exception) -> HTTPException:
 
 @router.post("/suggest", response_model=ThesisSuggestionResult)
 async def suggest_thesis(
-    ticker: str = Query(..., description="Mã cổ phiếu, VD: VNM, HPG, MWG"),
+    ticker: str = Query(
+        ..., pattern=TICKER_PARAM_PATTERN, description="Mã cổ phiếu, VD: VNM, HPG, MWG"
+    ),
     _user_id: str = Depends(get_current_user_id),
     agent: ThesisSuggestAgent = Depends(get_thesis_suggest_agent),
     sym_registry: SymbolRegistry = Depends(get_symbol_registry),

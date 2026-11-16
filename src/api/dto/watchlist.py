@@ -6,16 +6,22 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from src.api.dto.common import Ticker, V1RequestModel
 
-class AddWatchlistItemRequest(BaseModel):
-    ticker: str
-    note: str = ""
+NOTE_MAX = 500
 
 
-class UpdateNoteRequest(BaseModel):
+class AddWatchlistItemRequest(V1RequestModel):
+    ticker: Ticker
+    note: str = Field(default="", max_length=NOTE_MAX)
+
+
+class UpdateNoteRequest(V1RequestModel):
     """Body for PATCH /watchlist/{ticker}/note."""
 
-    note: str = Field(..., description="New note text. Pass empty string to clear.")
+    note: str = Field(
+        ..., max_length=NOTE_MAX, description="New note text. Pass empty string to clear."
+    )
 
 
 class WatchlistItemResponse(BaseModel):

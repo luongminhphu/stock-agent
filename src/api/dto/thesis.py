@@ -8,11 +8,14 @@ from __future__ import annotations
 
 import json
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
+from src.api.dto.common import MAX_STOCK_PRICE, Ticker, V1RequestModel
 from src.thesis import AssumptionStatus, CatalystStatus, ThesisDirection
+
+_ItemText = Annotated[str, Field(max_length=1000)]
 
 # ---------------------------------------------------------------------------
 # Direction alias normalizer
@@ -59,13 +62,13 @@ class AssumptionListResponse(BaseModel):
     total: int
 
 
-class AssumptionCreateRequest(BaseModel):
+class AssumptionCreateRequest(V1RequestModel):
     description: str = Field(..., min_length=1, max_length=1000)
     status: AssumptionStatus = AssumptionStatus.PENDING
     note: str | None = Field(default=None, max_length=2000)
 
 
-class AssumptionUpdateRequest(BaseModel):
+class AssumptionUpdateRequest(V1RequestModel):
     description: str | None = Field(default=None, min_length=1, max_length=1000)
     status: AssumptionStatus | None = None
     note: str | None = Field(default=None, max_length=2000)
@@ -95,14 +98,14 @@ class CatalystListResponse(BaseModel):
     total: int
 
 
-class CatalystCreateRequest(BaseModel):
+class CatalystCreateRequest(V1RequestModel):
     description: str = Field(..., min_length=1, max_length=1000)
     status: CatalystStatus = CatalystStatus.PENDING
     expected_date: datetime | None = None
     note: str | None = Field(default=None, max_length=2000)
 
 
-class CatalystUpdateRequest(BaseModel):
+class CatalystUpdateRequest(V1RequestModel):
     description: str | None = Field(default=None, min_length=1, max_length=1000)
     status: CatalystStatus | None = None
     expected_date: datetime | None = None
@@ -152,22 +155,22 @@ class ThesisListResponse(BaseModel):
     total: int
 
 
-class ThesisCreateRequest(BaseModel):
-    ticker: str = Field(..., min_length=1, max_length=10)
+class ThesisCreateRequest(V1RequestModel):
+    ticker: Ticker
     title: str = Field(..., min_length=1, max_length=256)
     summary: str | None = Field(default=None, max_length=4000)
     direction: ThesisDirection | None = Field(
         default=None,
         description="BULLISH | BEARISH | NEUTRAL — alias: long/short/bullish/bearish accepted",
     )
-    entry_price: float | None = Field(default=None, gt=0)
-    target_price: float | None = Field(default=None, gt=0)
-    stop_loss: float | None = Field(default=None, gt=0)
+    entry_price: float | None = Field(default=None, gt=0, le=MAX_STOCK_PRICE)
+    target_price: float | None = Field(default=None, gt=0, le=MAX_STOCK_PRICE)
+    stop_loss: float | None = Field(default=None, gt=0, le=MAX_STOCK_PRICE)
     time_horizon: str | None = Field(
         default=None, max_length=64, description="e.g. 'Q3/2026', '6 tháng', '2026-09-30'"
     )
-    assumptions: list[str] = Field(default_factory=list)
-    catalysts: list[str] = Field(default_factory=list)
+    assumptions: list[_ItemText] = Field(default_factory=list, max_length=20)
+    catalysts: list[_ItemText] = Field(default_factory=list, max_length=20)
 
     @field_validator("summary", mode="before")
     @classmethod
@@ -183,16 +186,16 @@ class ThesisCreateRequest(BaseModel):
         return _normalize_direction(v)
 
 
-class ThesisUpdateRequest(BaseModel):
+class ThesisUpdateRequest(V1RequestModel):
     title: str | None = Field(default=None, min_length=1, max_length=256)
     summary: str | None = Field(default=None, max_length=4000)
     direction: ThesisDirection | None = Field(
         default=None,
         description="BULLISH | BEARISH | NEUTRAL — alias: long/short/bullish/bearish accepted",
     )
-    entry_price: float | None = Field(default=None, gt=0)
-    target_price: float | None = Field(default=None, gt=0)
-    stop_loss: float | None = Field(default=None, gt=0)
+    entry_price: float | None = Field(default=None, gt=0, le=MAX_STOCK_PRICE)
+    target_price: float | None = Field(default=None, gt=0, le=MAX_STOCK_PRICE)
+    stop_loss: float | None = Field(default=None, gt=0, le=MAX_STOCK_PRICE)
     time_horizon: str | None = Field(
         default=None, max_length=64, description="e.g. 'Q3/2026', '6 tháng', '2026-09-30'"
     )
@@ -295,7 +298,7 @@ class RecommendationListResponse(BaseModel):
     total: int
 
 
-class ApplyRecommendationRequest(BaseModel):
+class ApplyRecommendationRequest(V1RequestModel):
     """Body for POST /thesis/{id}/recommendations/{rec_id}/apply.
 
     action = "accept"  → apply recommended_status lên assumption/catalyst, mark ACCEPTED
@@ -307,7 +310,7 @@ class ApplyRecommendationRequest(BaseModel):
     )
 
 
-class ApplyAiReviewRequest(BaseModel):
+class ApplyAiReviewRequest(V1RequestModel):
     """Body cho POST /thesis/{thesis_id}/ai-review/apply (bulk apply).
 
     Dùng khi user bấm 'Áp dụng gợi ý' trong modal:
@@ -319,10 +322,12 @@ class ApplyAiReviewRequest(BaseModel):
 
     applied_recommendation_ids: list[int] = Field(
         default_factory=list,
+        max_length=100,
         description="Danh sách ReviewRecommendation.id được apply (assumption + catalyst)",
     )
     verdict: str | None = Field(
         default=None,
+        max_length=32,
         description="Verdict tổng thể từ AI (BULLISH | BEARISH | NEUTRAL | WATCHLIST)",
     )
     ai_confidence: float | None = Field(

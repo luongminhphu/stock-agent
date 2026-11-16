@@ -36,6 +36,15 @@ from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.api.deps import get_current_user_id, get_db, get_quote_service
+from src.api.dto.common import (
+    MAX_QTY,
+    MAX_STOCK_PRICE,
+    OptionalTickerQuery,
+    Ticker,
+    TickerPath,
+    TickerQuery,
+    V1RequestModel,
+)
 from src.api.errors import hide_exc
 from src.platform.db import AsyncSessionLocal
 from src.platform.logging import get_logger
@@ -56,10 +65,10 @@ router = APIRouter(tags=["portfolio"])
 # ---------------------------------------------------------------------------
 
 
-class BuyRequest(BaseModel):
-    ticker: str = Field(..., min_length=1, max_length=10, description="Mã cổ phiếu, VD: VCB")
-    qty: float = Field(..., gt=0, description="Số lượng mua (cp)")
-    price: float = Field(..., gt=0, description="Giá mua (VND/cp)")
+class BuyRequest(V1RequestModel):
+    ticker: Ticker = Field(..., description="Mã cổ phiếu, VD: VCB")
+    qty: float = Field(..., gt=0, le=MAX_QTY, description="Số lượng mua (cp)")
+    price: float = Field(..., gt=0, le=MAX_STOCK_PRICE, description="Giá mua (VND/cp)")
     thesis_id: int | None = Field(None, description="ID thesis liên kết (tuỳ chọn)")
     sector: str | None = Field(None, max_length=64, description="Ngành (tuỳ chọn)")
     note: str | None = Field(None, max_length=500)
@@ -74,10 +83,10 @@ class BuyRequest(BaseModel):
     )
 
 
-class SellRequest(BaseModel):
-    ticker: str = Field(..., min_length=1, max_length=10, description="Mã cổ phiếu, VD: VCB")
-    qty: float = Field(..., gt=0, description="Số lượng bán (cp)")
-    price: float = Field(..., gt=0, description="Giá bán (VND/cp)")
+class SellRequest(V1RequestModel):
+    ticker: Ticker = Field(..., description="Mã cổ phiếu, VD: VCB")
+    qty: float = Field(..., gt=0, le=MAX_QTY, description="Số lượng bán (cp)")
+    price: float = Field(..., gt=0, le=MAX_STOCK_PRICE, description="Giá bán (VND/cp)")
     note: str | None = Field(None, max_length=500)
     advice_id: int | None = Field(None, description="P2b: id lời khuyên pretrade đã xem trước lệnh")
     thesis_id: int | None = Field(
@@ -94,8 +103,8 @@ class SellRequest(BaseModel):
     )
 
 
-class AdjustRequest(BaseModel):
-    ticker: str = Field(..., min_length=1, max_length=10, description="Mã cổ phiếu, VD: HPG")
+class AdjustRequest(V1RequestModel):
+    ticker: Ticker = Field(..., description="Mã cổ phiếu, VD: HPG")
     ratio: float = Field(
         ...,
         gt=0,
@@ -126,12 +135,17 @@ class AdjustResponse(BaseModel):
     bonus_qty: float = Field(description="Số cp tăng thêm từ sự kiện")
 
 
-class PositionEditRequest(BaseModel):
-    qty: float | None = Field(None, gt=0, description="Số lượng mới — None = giữ nguyên")
-    avg_cost: float | None = Field(None, gt=0, description="Giá vốn TB mới — None = giữ nguyên")
+class PositionEditRequest(V1RequestModel):
+    qty: float | None = Field(
+        None, gt=0, le=MAX_QTY, description="Số lượng mới — None = giữ nguyên"
+    )
+    avg_cost: float | None = Field(
+        None, gt=0, le=MAX_STOCK_PRICE, description="Giá vốn TB mới — None = giữ nguyên"
+    )
     locked_qty: float | None = Field(
         None,
         ge=0,
+        le=MAX_QTY,
         description="Số cp KHÔNG bán được (ESOP/phát hành thêm...) — 0 = mở khóa toàn bộ",
     )
     locked_reason: str | None = Field(
@@ -470,7 +484,7 @@ async def adjust_position(
     summary="Sửa trực tiếp qty / giá vốn của vị thế — không audit trail",
 )
 async def edit_position(
-    ticker: str,
+    ticker: TickerPath,
     body: PositionEditRequest,
     user_id: Annotated[str, Depends(get_current_user_id)],
     session: AsyncSession = Depends(get_db),
@@ -538,7 +552,7 @@ async def edit_position(
 async def get_trade_history(
     user_id: Annotated[str, Depends(get_current_user_id)],
     session: AsyncSession = Depends(get_db),
-    ticker: str | None = None,
+    ticker: OptionalTickerQuery = None,
     limit: int = Query(50, ge=1, le=200),
 ) -> TradeHistoryResponse:
     """Trả lịch sử trades mới nhất trước, lọc theo ticker nếu có.
@@ -625,7 +639,7 @@ class SizingPreviewResponse(BaseModel):
     summary="Quantitative position sizing preview for a prospective BUY",
 )
 async def get_sizing_preview(
-    ticker: str,
+    ticker: TickerQuery,
     user_id: Annotated[str, Depends(get_current_user_id)],
     session: AsyncSession = Depends(get_db),
     quote_svc: object = Depends(get_quote_service),

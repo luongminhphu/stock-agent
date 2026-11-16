@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.api.deps import get_current_user_id, get_db, get_scan_service
+from src.api.dto.common import TickerPath
 from src.api.dto.watchlist import (
     AddWatchlistItemRequest,
     UpdateNoteRequest,
@@ -40,14 +41,14 @@ async def add_to_watchlist(
         item = await svc.add(
             AddToWatchlistInput(
                 user_id=user_id,
-                ticker=body.ticker.upper(),
+                ticker=body.ticker,
                 note=body.note,
             )
         )
     except WatchlistItemAlreadyExistsError as exc:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail=f"'{body.ticker.upper()}' is already in your watchlist.",
+            detail=f"{body.ticker} đã có trong danh sách theo dõi.",
         ) from exc
     return WatchlistItemResponse.model_validate(item)
 
@@ -64,7 +65,7 @@ async def list_watchlist(
 
 @router.delete("/{ticker}", status_code=status.HTTP_204_NO_CONTENT)
 async def remove_from_watchlist(
-    ticker: str,
+    ticker: TickerPath,
     user_id: str = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db),
 ) -> None:
@@ -74,13 +75,13 @@ async def remove_from_watchlist(
     except WatchlistItemNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"'{ticker.upper()}' not found in your watchlist.",
+            detail=f"{ticker.upper()} không có trong danh sách theo dõi.",
         ) from exc
 
 
 @router.patch("/{ticker}/note", response_model=WatchlistItemResponse)
 async def update_watchlist_note(
-    ticker: str,
+    ticker: TickerPath,
     body: UpdateNoteRequest,
     user_id: str = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db),
@@ -100,7 +101,7 @@ async def update_watchlist_note(
     except WatchlistItemNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"'{ticker.upper()}' not found in your watchlist.",
+            detail=f"{ticker.upper()} không có trong danh sách theo dõi.",
         ) from exc
 
     # Bust readmodel cache so dashboard reflects the new note immediately
