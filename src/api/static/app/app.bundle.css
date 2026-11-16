@@ -374,6 +374,13 @@
   .rrg-error { color: var(--down); font-size: var(--fs-sm); margin-top: var(--s2); }
 
   
+  .answer-sm { font-size: var(--fs-md); line-height: 1.5; margin-bottom: var(--s3); }
+  .derivatives .hero { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .footnote a { display: inline-block; padding-block: var(--s1); }
+  .derivatives small, .derivatives td small { display: block; color: var(--text-muted); }
+  .derivatives .num-table { background: var(--surface); }
+
+  
   .form { display: grid; gap: var(--s4); }
   .field { display: grid; gap: var(--s1); }
   .field label { font-weight: 600; font-size: var(--fs-sm); }
@@ -400,6 +407,7 @@
     .board .num-table--stack tr { grid-template-columns: 1fr auto; padding: var(--s3) var(--s4); }
     .board .num-table--stack td:nth-child(3), .board .num-table--stack td:nth-child(4), .board .num-table--stack td:nth-child(5) { grid-column: 1 / -1; }
     .tk-title { font-size: var(--fs-2xl); }
+    .derivatives .hero { grid-template-columns: minmax(0, 1fr); }
     .field-row { grid-template-columns: 1fr; }
     .field input, .field select, .field textarea { min-height: 44px; font-size: 16px; }
   }

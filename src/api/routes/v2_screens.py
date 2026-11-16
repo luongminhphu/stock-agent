@@ -9,6 +9,8 @@ Endpoints (mounted under /api/v2, owner-only):
                          plan lights, today's decisions. No phase → from ICT time.
     GET /screens/market — "Thị trường": indices, market mood, sector heatmap of followed
                          tickers, upcoming catalysts (RRG loads lazily elsewhere).
+    GET /screens/derivatives — "Phái sinh": VN30F contracts, basis vs history, VN30
+                         precedents, futures book, hedge plan for open stock positions.
     GET /screens/ticker/{ticker} — "Chi tiết mã": quote, precedents, 120 closes, plan,
                          position, last 10 decisions. Unknown ticker → 404 TICKER_NOT_FOUND.
 """
@@ -23,6 +25,7 @@ from fastapi import APIRouter, Depends, Path, Query
 from src.api.deps import (
     get_baserate_service,
     get_current_user_id,
+    get_derivatives_service,
     get_ohlcv_service,
     get_quote_service,
     get_session_factory,
@@ -30,6 +33,7 @@ from src.api.deps import (
 from src.api.dto.v2 import TICKER_PATTERN, Envelope, Meta
 from src.api.dto.v2.screens import (
     BoardScreenOut,
+    DerivativesScreenOut,
     MarketScreenOut,
     TickerScreenOut,
     TodayScreenOut,
@@ -38,6 +42,7 @@ from src.api.errors import api_error
 from src.market.ohlcv_service import _today_ict
 from src.market.registry import registry
 from src.readmodel.board_screen import BoardScreenQuery
+from src.readmodel.derivatives_screen import DerivativesScreenQuery
 from src.readmodel.market_screen import MarketScreenQuery
 from src.readmodel.ticker_screen import TickerScreenQuery
 from src.readmodel.today_screen import TodayScreenQuery, default_phase
@@ -111,4 +116,21 @@ async def get_market_screen(
     return Envelope(
         data=MarketScreenOut.model_validate(data),
         meta=Meta(as_of=_today_ict(), generated_at=datetime.now(UTC), partial=partial),
+    )
+
+
+@router.get("/derivatives", response_model=Envelope[DerivativesScreenOut])
+async def get_derivatives_screen(
+    user_id: Annotated[str, Depends(get_current_user_id)],
+    quote_svc: Any = Depends(get_quote_service),
+    deriv_svc: Any = Depends(get_derivatives_service),
+    session_factory: Any = Depends(get_session_factory),
+) -> Envelope[DerivativesScreenOut]:
+    today = _today_ict()
+    data, partial = await DerivativesScreenQuery(session_factory, quote_svc, deriv_svc).run(
+        user_id, today
+    )
+    return Envelope(
+        data=DerivativesScreenOut.model_validate(data),
+        meta=Meta(as_of=today, generated_at=datetime.now(UTC), partial=partial),
     )

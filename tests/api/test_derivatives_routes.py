@@ -124,3 +124,13 @@ async def test_sim_config_and_view(fake_svc, client) -> None:  # type: ignore[no
     assert (await client.put("/api/v1/derivatives/sim", json={"mode": "x"})).status_code == 422
     r = await client.post("/api/v1/derivatives/sim/reset")
     assert r.status_code == 200 and r.json()["trades"] == []
+
+
+@pytest.mark.asyncio
+async def test_v2_derivatives_screen(fake_svc, bootstrapped_client) -> None:  # type: ignore[no-untyped-def]
+    r = await bootstrapped_client.get("/api/v2/screens/derivatives")
+    assert r.status_code == 200
+    data = r.json()["data"]
+    assert [c["series"] for c in data["contracts"]] == ["F1M", "F2M", "F1Q", "F2Q"]
+    assert data["hedge"] is None and data["book"] == []  # user "nobody" has no positions
+    assert data["vn30_evidence"] is None or data["vn30_evidence"]["horizons"]

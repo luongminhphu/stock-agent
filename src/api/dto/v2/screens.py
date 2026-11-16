@@ -269,3 +269,74 @@ class MarketScreenOut(_Out):
     mood: MoodOut | None
     heatmap: list[HeatGroupOut]
     catalysts: list[CatalystOut]
+
+
+# ── derivatives screen ───────────────────────────────────────────────────────
+
+
+class ContractOut(_Out):
+    series: str
+    code: str
+    expiry: date
+    days_to_expiry: int
+    price: float | None
+    basis: float | None
+
+
+class BasisOut(_Out):
+    current: float | None
+    samples: int
+    median: float | None
+    p10: float | None
+    p90: float | None
+    percentile_of_current: float | None
+
+
+class BookRowOut(_Out):
+    id: int
+    contract_code: str
+    side: str
+    qty: int
+    entry_price: float
+    mark_price: float | None
+    unrealized_pnl: float | None
+    initial_margin: float | None
+    pnl_on_margin: float | None
+    days_to_expiry: int | None
+    roll_warning: bool
+    purpose: str | None
+
+
+class HedgeHoldingOut(_Out):
+    ticker: str
+    market_value: float
+    weight: float
+    beta: float | None
+
+
+class HedgeOut(_Out):
+    portfolio_value: float
+    portfolio_beta: float
+    beta_exposure: float
+    hedge_ratio: float
+    contract_code: str
+    futures_price: float
+    price_is_index_proxy: bool
+    contracts_to_short: int
+    hedged_value: float
+    margin_required: float
+    basis_points: float | None
+    basis_cost: float | None
+    holdings: list[HedgeHoldingOut]
+    missing_beta: list[str]
+
+
+class DerivativesScreenOut(_Out):
+    vn30: float | None
+    contracts: list[ContractOut]
+    basis: BasisOut | None
+    vn30_evidence: TickerEvidenceOut | None
+    book: list[BookRowOut]
+    book_unrealized_pnl: float
+    book_margin: float
+    hedge: HedgeOut | None

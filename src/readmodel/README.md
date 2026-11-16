@@ -18,3 +18,5 @@ returns, path to Stop/Target), 120 closes, stored plan, position, last 10 decisi
 decisions; phase morning/session/eod from ICT time.
 `market_screen` — "Thị trường": indices, last scan mood, today's change of followed tickers by
 sector, pending catalysts.
+`derivatives_screen` — "Phái sinh": VN30F contracts, basis vs history, VN30 precedents, futures
+book with marks, hedge plan (`hedge_view`, also used by `/api/v1/derivatives/hedge`).
