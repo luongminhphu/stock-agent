@@ -221,7 +221,7 @@ class ThesisCrudCog(BaseCog):
 
     @group.command(
         name="aggregate",
-        description="Portfolio aggregate: tổng P&L, verdict/tier/pnl breakdown cho tất cả thesis active",
+        description="Portfolio aggregate: tổng P&L, verdict/tier/pnl breakdown cho tất cả Thesis active",
     )
     async def thesis_aggregate(
         self,

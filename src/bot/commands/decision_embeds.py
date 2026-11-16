@@ -150,11 +150,11 @@ def build_lessons_embed(
     title = (
         f"\U0001f9e0 Lessons \u2014 {ticker.upper()}"
         if ticker
-        else "\U0001f9e0 Lessons \u2014 Tất cả mã"
+        else "\U0001f9e0 Lessons \u2014 Tất cả Ticker"
     )
 
     if not rows:
-        scope = f"mã **{ticker.upper()}**" if ticker else "bất kỳ mã nào"
+        scope = f"Ticker **{ticker.upper()}**" if ticker else "bất kỳ Ticker nào"
         embed = discord.Embed(
             title=title,
             description=(

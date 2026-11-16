@@ -169,10 +169,10 @@ class MemoryCog(BaseCog):
                 if output.confidence >= 0.7
                 else "🟡 Trung bình"
                 if output.confidence >= 0.5
-                else "🔴 Thấp (chưa đủ độ tin cậy)"
+                else "🔴 Thấp (chưa đủ Confidence)"
             )
             embed.add_field(
-                name="📊 Độ tin cậy",
+                name="📊 Confidence",
                 value=f"{conf_label} ({conf_pct})",
                 inline=False,
             )

@@ -40,7 +40,7 @@ def _line(e: Any) -> str:
     if e.kind == "open":
         levels = ""
         if e.stop_price is not None or e.target_price is not None:
-            levels = f" · Stop {_pts(e.stop_price)} / Target {_pts(e.target_price)}"
+            levels = f" · Stop-loss {_pts(e.stop_price)} / Target {_pts(e.target_price)}"
         return (
             f"🟢 **Mở {side}** {e.qty} × `{e.code}` @ {_pts(e.price)}"
             f" ({_REASON.get(e.reason, e.reason)}){levels}"
@@ -54,7 +54,7 @@ def _line(e: Any) -> str:
     pct = "—" if e.pnl_on_margin_pct is None else f"{e.pnl_on_margin_pct:+.1f}%"
     return (
         f"⚠️ **P&L trên Margin {pct}** — {side} {e.qty} × `{e.code}` @ {_pts(e.price)}"
-        f" · chưa chốt {_vnd(e.pnl)}"
+        f" · Unrealized P&L {_vnd(e.pnl)}"
     )
 
 
@@ -71,11 +71,11 @@ def build_deriv_sim_embed(events: Sequence[Any], now_utc: datetime.datetime) -> 
     """events: SimEvent của sổ chính trong một lần quét (không rỗng)."""
     book = _BOOK.get(getattr(events[0], "strategy", "base"), "Follow")
     embed = discord.Embed(
-        title=f"🧪 Giả lập VN30F · sổ {book}",
+        title=f"🧪 Simulator VN30F · Book {book}",
         description="\n".join(_line(e) for e in events),
         color=_color(events),
     )
     embed.set_footer(
-        text=f"Paper trading theo base rate · không phải khuyến nghị · {fmt_ict(now_utc)}"
+        text=f"Paper trading theo Base rate · không phải khuyến nghị · {fmt_ict(now_utc)}"
     )
     return embed

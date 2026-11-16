@@ -20,7 +20,7 @@ NOW = datetime.datetime(2026, 11, 16, 3, 0, tzinfo=datetime.UTC)
 def test_format_and_parse_round_trip() -> None:
     text = "Triggered lúc 10:00 ICT · stock-agent · " + format_refs(ticker="hpg", alert_id=42)
     assert parse_refs(text) == EmbedRefs(ticker="HPG", alert_id=42)
-    assert parse_refs("Scan lúc 10:00 ICT — 3 tín hiệu") == EmbedRefs()
+    assert parse_refs("Scan lúc 10:00 ICT — 3 Signal") == EmbedRefs()
     assert format_refs() == ""
 
 

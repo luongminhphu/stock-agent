@@ -15,7 +15,7 @@ from src.platform.logging import get_logger
 
 logger = get_logger(__name__)
 
-DENIED_MESSAGE = "Bot này chỉ phục vụ chủ sở hữu danh mục."
+DENIED_MESSAGE = "Bot này chỉ phục vụ chủ sở hữu Portfolio."
 
 
 def is_owner(user_id: int | str | None) -> bool:

@@ -94,14 +94,14 @@ def build_scan_embed(
 
     for r in on_signal_reminders:
         ticker = r.watchlist_item.ticker if r.watchlist_item else f"item#{r.watchlist_item_id}"
-        lines.append(f"\u23f0 **{ticker}** \u2014 nh\u1eafc nh\u1edf theo d\u00f5i (ON_SIGNAL)")
+        lines.append(f"\u23f0 **{ticker}** \u2014 nh\u1eafc nh\u1edf Watchlist (ON_SIGNAL)")
 
     if overflow:
         overflow_tickers = ", ".join(s.ticker for s in overflow)
         n_alerts_overflow = sum(len(getattr(s, "triggered_alerts", []) or []) for s in overflow)
-        alert_note = f" (gồm {n_alerts_overflow} alert)" if n_alerts_overflow else ""
+        alert_note = f" (gồm {n_alerts_overflow} Alert)" if n_alerts_overflow else ""
         lines.append(
-            f"\u2026 và **{len(overflow)}** t\u00edn hi\u1ec7u kh\u00e1c{alert_note}: {overflow_tickers}"
+            f"\u2026 và **{len(overflow)}** Signal kh\u00e1c{alert_note}: {overflow_tickers}"
         )
 
     embed = discord.Embed(
@@ -114,7 +114,7 @@ def build_scan_embed(
     reminder_count = len(on_signal_reminders)
     footer_parts = [f"Scan l\u00fac {fmt_ict(now_utc, fmt='%H:%M ICT')}"]
     if signal_count:
-        footer_parts.append(f"{signal_count} t\u00edn hi\u1ec7u")
+        footer_parts.append(f"{signal_count} Signal")
     if reminder_count:
         footer_parts.append(f"{reminder_count} nh\u1eafc nh\u1edf")
     # A-23: a reaction can only act on an unambiguous message: one signal, no reminders.

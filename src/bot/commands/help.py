@@ -89,7 +89,7 @@ def _build_overview_embed() -> discord.Embed:
         ),
         color=_OVERVIEW_COLOUR,
     )
-    embed.set_footer(text="Thị trường: HOSE · HNX · UPCoM · stock-agent")
+    embed.set_footer(text="Market: HOSE · HNX · UPCoM · stock-agent")
     return embed
 
 
