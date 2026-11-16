@@ -114,6 +114,13 @@ class DashboardTTLCache:
         """Evict a specific cache entry."""
         self._store.pop((namespace, user_id, extra), None)
 
+    def invalidate_all_extras(self, namespace: str, user_id: str) -> int:
+        """Evict every entry of ``namespace`` for ``user_id`` whatever its ``extra`` key."""
+        keys_to_drop = [k for k in self._store if k[0] == namespace and k[1] == user_id]
+        for k in keys_to_drop:
+            del self._store[k]
+        return len(keys_to_drop)
+
     def invalidate_user(self, user_id: str) -> None:
         """Evict all entries for a given user (e.g. after a write event)."""
         keys_to_drop = [k for k in self._store if k[1] == user_id]

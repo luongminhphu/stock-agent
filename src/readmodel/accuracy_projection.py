@@ -135,9 +135,10 @@ class AccuracyProjection:
         days = max(1, min(int(days), 365))
         since = datetime.now(UTC) - timedelta(days=days)
         try:
-            ledger = await self._ledger_counts(user_id, since)
-            pretrade = await self._pretrade_stats(user_id, since)
-            trend = await self._trend(user_id, since)
+            async with self._session.begin_nested():  # D-21: savepoint per source
+                ledger = await self._ledger_counts(user_id, since)
+                pretrade = await self._pretrade_stats(user_id, since)
+                trend = await self._trend(user_id, since)
         except Exception as exc:  # noqa: BLE001
             logger.warning("readmodel.accuracy_projection.failed", user_id=user_id, error=str(exc))
             ledger, pretrade, trend = {}, {}, []

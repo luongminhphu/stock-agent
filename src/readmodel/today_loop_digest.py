@@ -29,10 +29,19 @@ _OVERDUE_REVIEW_DAYS = 14  # mirror dashboard_service constant
 _LOW_CONVICTION_THRESHOLD = 70  # score < 70 → flag low_conviction
 
 
-async def _safe(coro: Any, label: str, stale_sources: list[str]) -> Any:
-    """Await coro; on any exception append label to stale_sources and return None."""
+async def _safe(
+    coro: Any, label: str, stale_sources: list[str], session: AsyncSession | None = None
+) -> Any:
+    """Await coro; on any exception append label to stale_sources and return None.
+
+    With ``session`` the source runs in a SAVEPOINT (D-21): on PostgreSQL a failed
+    statement would otherwise abort the transaction and empty every later source.
+    """
     try:
-        return await coro
+        if session is None:
+            return await coro
+        async with session.begin_nested():
+            return await coro
     except Exception:
         stale_sources.append(label)
         return None
@@ -58,12 +67,13 @@ async def build_today_loop_digest(
     price_map: dict[str, float] = {}
     if enrich_prices:
         try:
-            theses_for_price = await svc.get_theses_list(user_id, status="active", limit=500)
-            tickers = list({t["ticker"] for t in theses_for_price if t.get("ticker")})
-            if tickers:
-                quote_svc = quote_service or get_quote_service()
-                quotes = await quote_svc.get_bulk_quotes(tickers)
-                price_map = {q.ticker: q.price for q in quotes if q.price}
+            async with session.begin_nested():  # D-21: savepoint per source
+                theses_for_price = await svc.get_theses_list(user_id, status="active", limit=500)
+                tickers = list({t["ticker"] for t in theses_for_price if t.get("ticker")})
+                if tickers:
+                    quote_svc = quote_service or get_quote_service()
+                    quotes = await quote_svc.get_bulk_quotes(tickers)
+                    price_map = {q.ticker: q.price for q in quotes if q.price}
         except Exception:
             stale_sources.append("price_map")
 
@@ -71,6 +81,7 @@ async def build_today_loop_digest(
         svc.get_attention_needed(user_id, price_map=price_map, limit=attention_limit),
         label="attention",
         stale_sources=stale_sources,
+        session=session,
     )
     attention_items: list[dict[str, Any]] = []
     if attention_result is not None:
@@ -82,6 +93,7 @@ async def build_today_loop_digest(
             svc.get_recent_signals(user_id, days=7, limit=signal_limit, stale_days=3),
             label="top_signals",
             stale_sources=stale_sources,
+            session=session,
         )
         or []
     )
@@ -90,6 +102,7 @@ async def build_today_loop_digest(
         svc.get_scan_latest(user_id),
         label="scan_snapshot",
         stale_sources=stale_sources,
+        session=session,
     )
     market_mood: dict[str, Any] = {}
     if scan_snapshot:
@@ -104,6 +117,7 @@ async def build_today_loop_digest(
         svc.get_brief_latest(user_id, phase="morning"),
         label="brief",
         stale_sources=stale_sources,
+        session=session,
     )
     brief_summary: dict[str, Any] = {}
     if brief_raw:
@@ -118,39 +132,40 @@ async def build_today_loop_digest(
 
     thesis_digest: list[dict[str, Any]] = []
     try:
-        all_active = await svc.get_theses_list(
-            user_id,
-            status="active",
-            limit=100,
-            price_map=price_map,
-        )
-        for t in all_active:
-            flags: list[str] = []
+        async with session.begin_nested():  # D-21: savepoint per source
+            all_active = await svc.get_theses_list(
+                user_id,
+                status="active",
+                limit=100,
+                price_map=price_map,
+            )
+            for t in all_active:
+                flags: list[str] = []
 
-            score = t.get("score")
-            if score is not None and score < _LOW_CONVICTION_THRESHOLD:
-                flags.append("low_conviction")
+                score = t.get("score")
+                if score is not None and score < _LOW_CONVICTION_THRESHOLD:
+                    flags.append("low_conviction")
 
-            health = t.get("health_rank")
-            days_since = t.get("days_since_review")
-            if health in ("no_review", "stale") or (
-                days_since is not None and days_since > _OVERDUE_REVIEW_DAYS
-            ):
-                flags.append("overdue_review")
+                health = t.get("health_rank")
+                days_since = t.get("days_since_review")
+                if health in ("no_review", "stale") or (
+                    days_since is not None and days_since > _OVERDUE_REVIEW_DAYS
+                ):
+                    flags.append("overdue_review")
 
-            if flags:
-                thesis_digest.append(
-                    {
-                        "thesis_id": t.get("id"),
-                        "ticker": t.get("ticker"),
-                        "score": score,
-                        "health_rank": health,
-                        "days_since_review": days_since,
-                        "last_verdict": t.get("last_verdict"),
-                        "pnl_pct": t.get("pnl_pct"),
-                        "flags": flags,
-                    }
-                )
+                if flags:
+                    thesis_digest.append(
+                        {
+                            "thesis_id": t.get("id"),
+                            "ticker": t.get("ticker"),
+                            "score": score,
+                            "health_rank": health,
+                            "days_since_review": days_since,
+                            "last_verdict": t.get("last_verdict"),
+                            "pnl_pct": t.get("pnl_pct"),
+                            "flags": flags,
+                        }
+                    )
     except Exception:
         stale_sources.append("thesis_digest")
 

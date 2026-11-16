@@ -2,13 +2,21 @@
 
 from __future__ import annotations
 
+import contextlib
 from types import SimpleNamespace
 from typing import Any
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
 from src.readmodel import today_loop_digest as mod
+
+
+def _session() -> MagicMock:
+    """Session stand-in: sources run inside ``async with session.begin_nested()`` (D-21)."""
+    s = MagicMock()
+    s.begin_nested = lambda: contextlib.nullcontext()
+    return s
 
 
 def _svc(**overrides: Any) -> Any:
@@ -65,7 +73,7 @@ async def test_digest_aggregates_and_flags_theses() -> None:
     )
     with patch.object(mod, "DashboardService", return_value=_svc()):
         out = await mod.build_today_loop_digest(
-            session=AsyncMock(), user_id="u1", quote_service=quote_service
+            session=_session(), user_id="u1", quote_service=quote_service
         )
 
     assert out["stale_sources"] == []
@@ -87,7 +95,7 @@ async def test_digest_partial_failure_reports_stale_sources() -> None:
     )
     with patch.object(mod, "DashboardService", return_value=svc):
         out = await mod.build_today_loop_digest(
-            session=AsyncMock(), user_id="u1", enrich_prices=False
+            session=_session(), user_id="u1", enrich_prices=False
         )
 
     assert set(out["stale_sources"]) == {"top_signals", "brief"}

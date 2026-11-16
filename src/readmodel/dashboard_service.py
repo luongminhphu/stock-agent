@@ -180,7 +180,8 @@ class DashboardService:
 
     async def get_upcoming_catalysts(self, user_id: str, days: int = 30) -> list[dict[str, Any]]:
         try:
-            return await self._thesis_query.get_upcoming_catalysts(user_id, days=days)
+            async with self._session.begin_nested():  # D-21: savepoint per source
+                return await self._thesis_query.get_upcoming_catalysts(user_id, days=days)
         except Exception as exc:
             logger.warning(
                 "dashboard_service.get_upcoming_catalysts.error",
@@ -244,35 +245,36 @@ class DashboardService:
         try:
             # Use an isolated session — never reuse self._session here.
             # See module docstring for root cause explanation.
-            async with AsyncSessionLocal() as session:
-                row = (
-                    await session.execute(
-                        select(WatchlistScan)
-                        .where(WatchlistScan.user_id == user_id)
-                        .order_by(WatchlistScan.scanned_at.desc())
-                        .limit(1)
-                    )
-                ).scalar_one_or_none()
+            async with self._session.begin_nested():  # D-21: savepoint per source
+                async with AsyncSessionLocal() as session:
+                    row = (
+                        await session.execute(
+                            select(WatchlistScan)
+                            .where(WatchlistScan.user_id == user_id)
+                            .order_by(WatchlistScan.scanned_at.desc())
+                            .limit(1)
+                        )
+                    ).scalar_one_or_none()
 
-            if not row:
-                return None
+                if not row:
+                    return None
 
-            try:
-                parsed_summary = json.loads(row.summary)
-                if not isinstance(parsed_summary, dict):
+                try:
+                    parsed_summary = json.loads(row.summary)
+                    if not isinstance(parsed_summary, dict):
+                        parsed_summary = {"raw": row.summary}
+                except (json.JSONDecodeError, TypeError):
                     parsed_summary = {"raw": row.summary}
-            except (json.JSONDecodeError, TypeError):
-                parsed_summary = {"raw": row.summary}
 
-            result = {
-                **parsed_summary,
-                "id": row.id,
-                "user_id": row.user_id,
-                "summary": row.summary,
-                "scanned_at": row.scanned_at.isoformat() if row.scanned_at else None,
-            }
-            _cache.set("scan_latest", user_id, result)
-            return result
+                result = {
+                    **parsed_summary,
+                    "id": row.id,
+                    "user_id": row.user_id,
+                    "summary": row.summary,
+                    "scanned_at": row.scanned_at.isoformat() if row.scanned_at else None,
+                }
+                _cache.set("scan_latest", user_id, result)
+                return result
         except Exception as exc:
             logger.warning("get_scan_latest.db_error", error=str(exc), exc_info=True)
             return None
@@ -294,51 +296,52 @@ class DashboardService:
             return None
 
         try:
-            row = (
-                await self._session.execute(
-                    select(BriefSnapshot)
-                    .where(
-                        BriefSnapshot.user_id == user_id,
-                        BriefSnapshot.phase == phase,
+            async with self._session.begin_nested():  # D-21: savepoint per source
+                row = (
+                    await self._session.execute(
+                        select(BriefSnapshot)
+                        .where(
+                            BriefSnapshot.user_id == user_id,
+                            BriefSnapshot.phase == phase,
+                        )
+                        .order_by(BriefSnapshot.created_at.desc())
+                        .limit(1)
                     )
-                    .order_by(BriefSnapshot.created_at.desc())
-                    .limit(1)
-                )
-            ).scalar_one_or_none()
+                ).scalar_one_or_none()
 
-            if not row:
-                return None
+                if not row:
+                    return None
 
-            # Fetch feedback outcome sequentially — AsyncSession does not support
-            # concurrent operations (asyncio.gather on the same session raises ISCE).
-            feedback_outcome = (
-                await self._session.execute(
-                    select(BriefFeedback.outcome)
-                    .where(BriefFeedback.brief_snapshot_id == row.id)
-                    .order_by(BriefFeedback.created_at.desc())
-                    .limit(1)
-                )
-            ).scalar_one_or_none()
+                # Fetch feedback outcome sequentially — AsyncSession does not support
+                # concurrent operations (asyncio.gather on the same session raises ISCE).
+                feedback_outcome = (
+                    await self._session.execute(
+                        select(BriefFeedback.outcome)
+                        .where(BriefFeedback.brief_snapshot_id == row.id)
+                        .order_by(BriefFeedback.created_at.desc())
+                        .limit(1)
+                    )
+                ).scalar_one_or_none()
 
-            # Pure CPU work — no DB call needed, no async required.
-            try:
-                parsed_content = json.loads(row.content)
-                if not isinstance(parsed_content, dict):
+                # Pure CPU work — no DB call needed, no async required.
+                try:
+                    parsed_content = json.loads(row.content)
+                    if not isinstance(parsed_content, dict):
+                        parsed_content = {"summary": row.content, "content": row.content}
+                except (json.JSONDecodeError, TypeError):
                     parsed_content = {"summary": row.content, "content": row.content}
-            except (json.JSONDecodeError, TypeError):
-                parsed_content = {"summary": row.content, "content": row.content}
 
-            result = {
-                **parsed_content,
-                "id": row.id,
-                "user_id": row.user_id,
-                "phase": row.phase,
-                "content": row.content,
-                "created_at": row.created_at.isoformat() if row.created_at else None,
-                "feedback_outcome": feedback_outcome,
-            }
-            _cache.set("brief_latest", user_id, result, extra=cache_extra)
-            return result
+                result = {
+                    **parsed_content,
+                    "id": row.id,
+                    "user_id": row.user_id,
+                    "phase": row.phase,
+                    "content": row.content,
+                    "created_at": row.created_at.isoformat() if row.created_at else None,
+                    "feedback_outcome": feedback_outcome,
+                }
+                _cache.set("brief_latest", user_id, result, extra=cache_extra)
+                return result
         except Exception as exc:
             logger.warning("get_brief_latest.db_error", error=str(exc), exc_info=True)
             return None
@@ -372,76 +375,77 @@ class DashboardService:
             }
 
         try:
-            since = datetime.now(UTC) - timedelta(days=days)
+            async with self._session.begin_nested():  # D-21: savepoint per source
+                since = datetime.now(UTC) - timedelta(days=days)
 
-            # Subquery: annotate each row with row_number (latest first).
-            # Using literal_column for the window function label so SQLAlchemy
-            # doesn't need to know the column type at compile time.
-            ranked_sq = (
-                select(
-                    BriefFeedback.outcome,
-                    BriefFeedback.created_at,
-                    over(
-                        func.row_number(),
-                        order_by=BriefFeedback.created_at.desc(),
-                    ).label("rn"),
+                # Subquery: annotate each row with row_number (latest first).
+                # Using literal_column for the window function label so SQLAlchemy
+                # doesn't need to know the column type at compile time.
+                ranked_sq = (
+                    select(
+                        BriefFeedback.outcome,
+                        BriefFeedback.created_at,
+                        over(
+                            func.row_number(),
+                            order_by=BriefFeedback.created_at.desc(),
+                        ).label("rn"),
+                    )
+                    .where(BriefFeedback.user_id == user_id)
+                    .subquery()
                 )
-                .where(BriefFeedback.user_id == user_id)
-                .subquery()
-            )
 
-            # Single aggregation pass over the ranked subquery.
-            # COUNT FILTER: standard SQL:2003, supported by PostgreSQL 9.4+.
-            stmt = select(
-                # latest feedback fields (rank = 1)
-                func.max(case((ranked_sq.c.rn == 1, ranked_sq.c.outcome), else_=None)).label(
-                    "last_outcome"
-                ),
-                func.max(case((ranked_sq.c.rn == 1, ranked_sq.c.created_at), else_=None)).label(
-                    "last_created_at"
-                ),
-                # 30-day window counts
-                func.count(literal_column("1"))
-                .filter(ranked_sq.c.created_at >= since)
-                .label("total_30d"),
-                func.count(literal_column("1"))
-                .filter(
-                    ranked_sq.c.created_at >= since,
-                    ranked_sq.c.outcome == "acted",
+                # Single aggregation pass over the ranked subquery.
+                # COUNT FILTER: standard SQL:2003, supported by PostgreSQL 9.4+.
+                stmt = select(
+                    # latest feedback fields (rank = 1)
+                    func.max(case((ranked_sq.c.rn == 1, ranked_sq.c.outcome), else_=None)).label(
+                        "last_outcome"
+                    ),
+                    func.max(case((ranked_sq.c.rn == 1, ranked_sq.c.created_at), else_=None)).label(
+                        "last_created_at"
+                    ),
+                    # 30-day window counts
+                    func.count(literal_column("1"))
+                    .filter(ranked_sq.c.created_at >= since)
+                    .label("total_30d"),
+                    func.count(literal_column("1"))
+                    .filter(
+                        ranked_sq.c.created_at >= since,
+                        ranked_sq.c.outcome == "acted",
+                    )
+                    .label("acted_30d"),
                 )
-                .label("acted_30d"),
-            )
 
-            row = (await self._session.execute(stmt)).one_or_none()
+                row = (await self._session.execute(stmt)).one_or_none()
 
-            if row is None:
+                if row is None:
+                    return {
+                        "last_feedback_outcome": None,
+                        "last_feedback_at": None,
+                        "acted_rate_30d": None,
+                        "total_feedbacks_30d": 0,
+                    }
+
+                total = row.total_30d or 0
+                acted = row.acted_30d or 0
+                acted_rate = round(acted / total, 3) if total > 0 else None
+
+                last_at = row.last_created_at
+                if last_at is not None:
+                    last_at = _ensure_utc(last_at)
+
                 return {
-                    "last_feedback_outcome": None,
-                    "last_feedback_at": None,
-                    "acted_rate_30d": None,
-                    "total_feedbacks_30d": 0,
+                    "last_feedback_outcome": row.last_outcome,
+                    "last_feedback_at": last_at.isoformat() if last_at else None,
+                    # Primary keys
+                    "acted_rate_30d": acted_rate,
+                    "total_feedbacks_30d": total,
+                    "acted_count_30d": acted,
+                    # Aliases for frontend compatibility
+                    "acted_rate": acted_rate,
+                    "total": total,
+                    "acted": acted,
                 }
-
-            total = row.total_30d or 0
-            acted = row.acted_30d or 0
-            acted_rate = round(acted / total, 3) if total > 0 else None
-
-            last_at = row.last_created_at
-            if last_at is not None:
-                last_at = _ensure_utc(last_at)
-
-            return {
-                "last_feedback_outcome": row.last_outcome,
-                "last_feedback_at": last_at.isoformat() if last_at else None,
-                # Primary keys
-                "acted_rate_30d": acted_rate,
-                "total_feedbacks_30d": total,
-                "acted_count_30d": acted,
-                # Aliases for frontend compatibility
-                "acted_rate": acted_rate,
-                "total": total,
-                "acted": acted,
-            }
         except Exception as exc:
             logger.warning("get_brief_feedback_summary.db_error", error=str(exc), exc_info=True)
             return {
@@ -470,47 +474,48 @@ class DashboardService:
             return cached
 
         try:
-            since = datetime.now(UTC) - timedelta(days=days)
+            async with self._session.begin_nested():  # D-21: savepoint per source
+                since = datetime.now(UTC) - timedelta(days=days)
 
-            rows = (
-                (
-                    await self._session.execute(
-                        select(BriefSnapshot.tickers)
-                        .join(
-                            BriefFeedback,
-                            BriefFeedback.brief_snapshot_id == BriefSnapshot.id,
+                rows = (
+                    (
+                        await self._session.execute(
+                            select(BriefSnapshot.tickers)
+                            .join(
+                                BriefFeedback,
+                                BriefFeedback.brief_snapshot_id == BriefSnapshot.id,
+                            )
+                            .where(
+                                BriefFeedback.user_id == user_id,
+                                BriefSnapshot.user_id == user_id,
+                                BriefFeedback.outcome == BriefFeedbackOutcome.ACTED,
+                                BriefFeedback.created_at >= since,
+                            )
+                            .distinct()
                         )
-                        .where(
-                            BriefFeedback.user_id == user_id,
-                            BriefSnapshot.user_id == user_id,
-                            BriefFeedback.outcome == BriefFeedbackOutcome.ACTED,
-                            BriefFeedback.created_at >= since,
-                        )
-                        .distinct()
                     )
+                    .scalars()
+                    .all()
                 )
-                .scalars()
-                .all()
-            )
 
-            tickers: set[str] = set()
-            for csv in rows:
-                if not csv:
-                    continue
-                for t in csv.split(","):
-                    cleaned = t.strip().upper()
-                    if cleaned:
-                        tickers.add(cleaned)
+                tickers: set[str] = set()
+                for csv in rows:
+                    if not csv:
+                        continue
+                    for t in csv.split(","):
+                        cleaned = t.strip().upper()
+                        if cleaned:
+                            tickers.add(cleaned)
 
-            result = sorted(tickers)
-            _cache.set("acted_tickers", user_id, result, extra=cache_extra)
-            logger.info(
-                "get_acted_tickers_recent.done",
-                user_id=user_id,
-                days=days,
-                tickers=result,
-            )
-            return result
+                result = sorted(tickers)
+                _cache.set("acted_tickers", user_id, result, extra=cache_extra)
+                logger.info(
+                    "get_acted_tickers_recent.done",
+                    user_id=user_id,
+                    days=days,
+                    tickers=result,
+                )
+                return result
 
         except Exception as exc:
             logger.warning(
@@ -536,38 +541,39 @@ class DashboardService:
             return []
 
         try:
-            rows = (
-                (
-                    await self._session.execute(
-                        select(Alert)
-                        .where(
-                            Alert.user_id == user_id,
-                            Alert.status == AlertStatus.TRIGGERED,
+            async with self._session.begin_nested():  # D-21: savepoint per source
+                rows = (
+                    (
+                        await self._session.execute(
+                            select(Alert)
+                            .where(
+                                Alert.user_id == user_id,
+                                Alert.status == AlertStatus.TRIGGERED,
+                            )
+                            .order_by(Alert.triggered_at.desc())
+                            .limit(limit)
                         )
-                        .order_by(Alert.triggered_at.desc())
-                        .limit(limit)
                     )
+                    .scalars()
+                    .all()
                 )
-                .scalars()
-                .all()
-            )
 
-            return [
-                {
-                    "id": r.id,
-                    "ticker": r.ticker,
-                    "condition_type": str(r.condition_type),
-                    "threshold": r.threshold,
-                    "triggered_price": r.triggered_price,
-                    "triggered_at": r.triggered_at.isoformat() if r.triggered_at else None,
-                    "priority": r.priority,
-                    "label": r.label,
-                    "auto_reactivate": r.auto_reactivate,
-                    "note": r.note,
-                    "watchlist_item_id": r.watchlist_item_id,
-                }
-                for r in rows
-            ]
+                return [
+                    {
+                        "id": r.id,
+                        "ticker": r.ticker,
+                        "condition_type": str(r.condition_type),
+                        "threshold": r.threshold,
+                        "triggered_price": r.triggered_price,
+                        "triggered_at": r.triggered_at.isoformat() if r.triggered_at else None,
+                        "priority": r.priority,
+                        "label": r.label,
+                        "auto_reactivate": r.auto_reactivate,
+                        "note": r.note,
+                        "watchlist_item_id": r.watchlist_item_id,
+                    }
+                    for r in rows
+                ]
         except Exception as exc:
             logger.warning("get_triggered_alerts.db_error", error=str(exc), exc_info=True)
             return []
@@ -608,124 +614,129 @@ class DashboardService:
             return []
 
         try:
-            since = datetime.now(UTC) - timedelta(days=days)
+            async with self._session.begin_nested():  # D-21: savepoint per source
+                since = datetime.now(UTC) - timedelta(days=days)
 
-            if not group_by_ticker:
-                stmt = (
-                    select(SignalEvent)
+                if not group_by_ticker:
+                    stmt = (
+                        select(SignalEvent)
+                        .where(
+                            SignalEvent.user_id == user_id,
+                            SignalEvent.occurred_at >= since,
+                        )
+                        .order_by(SignalEvent.occurred_at.desc())
+                        .limit(limit)
+                    )
+                    if ticker is not None:
+                        stmt = stmt.where(SignalEvent.ticker == ticker.upper())
+
+                    rows = (await self._session.execute(stmt)).scalars().all()
+                    result: list[dict[str, Any]] = []
+                    for r in rows:
+                        try:
+                            metadata = json.loads(r.metadata_json) if r.metadata_json else None
+                        except (json.JSONDecodeError, TypeError):
+                            metadata = None
+                        result.append(
+                            {
+                                "id": r.id,
+                                "event_id": r.event_id,
+                                "ticker": r.ticker,
+                                "signal_type": r.signal_type,
+                                "strength": r.strength,
+                                "confidence": r.confidence,
+                                "source": r.source,
+                                "metadata": metadata,
+                                "occurred_at": r.occurred_at.isoformat() if r.occurred_at else None,
+                                "processed_at": r.processed_at.isoformat()
+                                if r.processed_at
+                                else None,
+                            }
+                        )
+                    return result
+
+                cache_extra = f"{ticker or ''}:{days}:{stale_days}"
+                cached = _cache.get("recent_signals", user_id, extra=cache_extra)
+                if cached is not None:
+                    return cached
+
+                # Single query: aggregate metrics + collect distinct signal_types
+                # via array_agg(DISTINCT ...) in one GROUP BY pass.
+                # PostgreSQL returns the aggregated column as a native Python list.
+                agg_stmt = (
+                    select(
+                        SignalEvent.ticker,
+                        func.max(SignalEvent.strength).label("max_strength"),
+                        func.max(SignalEvent.confidence).label("max_confidence"),
+                        func.count(SignalEvent.id).label("count"),
+                        func.min(SignalEvent.occurred_at).label("first_seen"),
+                        func.max(SignalEvent.occurred_at).label("last_seen"),
+                        func.max(SignalEvent.source).label("source"),
+                        func.array_agg(SignalEvent.signal_type.distinct()).label(
+                            "signal_types_agg"
+                        ),
+                    )
                     .where(
                         SignalEvent.user_id == user_id,
                         SignalEvent.occurred_at >= since,
                     )
-                    .order_by(SignalEvent.occurred_at.desc())
+                    .group_by(SignalEvent.ticker)
+                    .order_by(
+                        func.max(SignalEvent.strength).desc(),
+                        func.count(SignalEvent.id).desc(),
+                    )
                     .limit(limit)
                 )
                 if ticker is not None:
-                    stmt = stmt.where(SignalEvent.ticker == ticker.upper())
+                    agg_stmt = agg_stmt.where(SignalEvent.ticker == ticker.upper())
 
-                rows = (await self._session.execute(stmt)).scalars().all()
-                result: list[dict[str, Any]] = []
-                for r in rows:
-                    try:
-                        metadata = json.loads(r.metadata_json) if r.metadata_json else None
-                    except (json.JSONDecodeError, TypeError):
-                        metadata = None
+                agg_rows = (await self._session.execute(agg_stmt)).all()
+
+                if not agg_rows:
+                    return []
+
+                result = []
+                for agg in agg_rows:
+                    first_seen = agg.first_seen
+                    last_seen = agg.last_seen
+
+                    if first_seen is not None and first_seen.tzinfo is None:
+                        first_seen = first_seen.replace(tzinfo=UTC)
+                    if last_seen is not None and last_seen.tzinfo is None:
+                        last_seen = last_seen.replace(tzinfo=UTC)
+
+                    # array_agg returns a list or None; sort + deduplicate defensively.
+                    raw_types = agg.signal_types_agg or []
+                    signal_types = sorted({st for st in raw_types if st is not None})
+
                     result.append(
                         {
-                            "id": r.id,
-                            "event_id": r.event_id,
-                            "ticker": r.ticker,
-                            "signal_type": r.signal_type,
-                            "strength": r.strength,
-                            "confidence": r.confidence,
-                            "source": r.source,
-                            "metadata": metadata,
-                            "occurred_at": r.occurred_at.isoformat() if r.occurred_at else None,
-                            "processed_at": r.processed_at.isoformat() if r.processed_at else None,
+                            "ticker": agg.ticker,
+                            "signal_types": signal_types,
+                            "max_strength": round(agg.max_strength or 0.0, 3),
+                            "max_confidence": round(agg.max_confidence or 0.0, 3),
+                            "count": agg.count,
+                            "first_seen": first_seen.isoformat() if first_seen else None,
+                            "last_seen": last_seen.isoformat() if last_seen else None,
+                            "source": agg.source,
                         }
                     )
+
+                # --------------- staleness filter ---------------
+                # Loại bỏ tickers không có tín hiệu mới trong stale_days ngày.
+                # Điều này đảm bảo feed chỉ hiển thị mã đang có tín hiệu "còn hiệu lực".
+                if stale_days > 0:
+                    stale_cutoff = datetime.now(UTC) - timedelta(days=stale_days)
+                    result = [
+                        agg
+                        for agg in result
+                        if isinstance(agg["last_seen"], str)
+                        and datetime.fromisoformat(agg["last_seen"]) >= stale_cutoff
+                    ]
+                # ------------------------------------------------------
+
+                _cache.set("recent_signals", user_id, result, extra=cache_extra)
                 return result
-
-            cache_extra = f"{ticker or ''}:{days}:{stale_days}"
-            cached = _cache.get("recent_signals", user_id, extra=cache_extra)
-            if cached is not None:
-                return cached
-
-            # Single query: aggregate metrics + collect distinct signal_types
-            # via array_agg(DISTINCT ...) in one GROUP BY pass.
-            # PostgreSQL returns the aggregated column as a native Python list.
-            agg_stmt = (
-                select(
-                    SignalEvent.ticker,
-                    func.max(SignalEvent.strength).label("max_strength"),
-                    func.max(SignalEvent.confidence).label("max_confidence"),
-                    func.count(SignalEvent.id).label("count"),
-                    func.min(SignalEvent.occurred_at).label("first_seen"),
-                    func.max(SignalEvent.occurred_at).label("last_seen"),
-                    func.max(SignalEvent.source).label("source"),
-                    func.array_agg(SignalEvent.signal_type.distinct()).label("signal_types_agg"),
-                )
-                .where(
-                    SignalEvent.user_id == user_id,
-                    SignalEvent.occurred_at >= since,
-                )
-                .group_by(SignalEvent.ticker)
-                .order_by(
-                    func.max(SignalEvent.strength).desc(),
-                    func.count(SignalEvent.id).desc(),
-                )
-                .limit(limit)
-            )
-            if ticker is not None:
-                agg_stmt = agg_stmt.where(SignalEvent.ticker == ticker.upper())
-
-            agg_rows = (await self._session.execute(agg_stmt)).all()
-
-            if not agg_rows:
-                return []
-
-            result = []
-            for agg in agg_rows:
-                first_seen = agg.first_seen
-                last_seen = agg.last_seen
-
-                if first_seen is not None and first_seen.tzinfo is None:
-                    first_seen = first_seen.replace(tzinfo=UTC)
-                if last_seen is not None and last_seen.tzinfo is None:
-                    last_seen = last_seen.replace(tzinfo=UTC)
-
-                # array_agg returns a list or None; sort + deduplicate defensively.
-                raw_types = agg.signal_types_agg or []
-                signal_types = sorted({st for st in raw_types if st is not None})
-
-                result.append(
-                    {
-                        "ticker": agg.ticker,
-                        "signal_types": signal_types,
-                        "max_strength": round(agg.max_strength or 0.0, 3),
-                        "max_confidence": round(agg.max_confidence or 0.0, 3),
-                        "count": agg.count,
-                        "first_seen": first_seen.isoformat() if first_seen else None,
-                        "last_seen": last_seen.isoformat() if last_seen else None,
-                        "source": agg.source,
-                    }
-                )
-
-            # --------------- staleness filter ---------------
-            # Loại bỏ tickers không có tín hiệu mới trong stale_days ngày.
-            # Điều này đảm bảo feed chỉ hiển thị mã đang có tín hiệu "còn hiệu lực".
-            if stale_days > 0:
-                stale_cutoff = datetime.now(UTC) - timedelta(days=stale_days)
-                result = [
-                    agg
-                    for agg in result
-                    if isinstance(agg["last_seen"], str)
-                    and datetime.fromisoformat(agg["last_seen"]) >= stale_cutoff
-                ]
-            # ------------------------------------------------------
-
-            _cache.set("recent_signals", user_id, result, extra=cache_extra)
-            return result
 
         except Exception as exc:
             logger.warning("get_recent_signals.db_error", error=str(exc), exc_info=True)
