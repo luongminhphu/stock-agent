@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -380,6 +380,15 @@ class MemoryService:
     # ------------------------------------------------------------------
     # Read path
     # ------------------------------------------------------------------
+
+    @staticmethod
+    async def get_latest_snapshot(session: AsyncSession, user_id: str) -> Any:
+        """Latest persisted MemorySnapshot for the user, or None.
+
+        Adapters (api, bot) read the snapshot through this instead of importing the
+        repository (contract adapters-no-repository, plan §3.1).
+        """
+        return await MemorySnapshotRepository(session).get_latest(user_id=user_id)
 
     @staticmethod
     async def get_memory_context(
