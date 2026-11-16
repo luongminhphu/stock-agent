@@ -5,6 +5,7 @@ import { html, render } from '../../core/escape.js';
 import { createStore } from '../../core/store.js';
 import { renderState } from '../../components/state-view.js';
 import { boardView, FILTERS } from './view.js';
+import { openWatchDialog } from './watch-dialog.js';
 
 const VALID = new Set(FILTERS.map((f) => f.key));
 
@@ -28,7 +29,7 @@ export function mount(el) {
   const draw = (state) => {
     const handled = renderState(body, state, {
       empty: 'Chưa có mã nào đang nắm hay đang theo dõi.',
-      emptyAction: html`<a class="btn" href="/dashboard">Thêm mã ở dashboard hiện tại</a>`,
+      emptyAction: html`<button class="btn btn--primary" type="button" data-watch-add>Thêm mã theo dõi</button>`,
       onRetry: () => store.load(),
       rows: 6,
     });
@@ -37,6 +38,11 @@ export function mount(el) {
   const unsubscribe = store.subscribe(draw);
 
   const onClick = (e) => {
+    if (e.target.closest('[data-watch-add]')) {
+      const existing = (store.state.data?.data?.rows ?? []).map((r) => r.ticker);
+      openWatchDialog({ existing, onSaved: () => store.load() });
+      return;
+    }
     const b = e.target.closest('[data-filter]');
     if (!b) return;
     filter = b.dataset.filter;
