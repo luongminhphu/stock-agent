@@ -42,10 +42,13 @@ import src.watchlist.models  # noqa: E402,F401
 from src.platform.db import Base  # noqa: E402
 from src.platform.db import engine as _app_engine  # noqa: E402
 
-if not str(_app_engine.url).startswith("sqlite"):  # pragma: no cover - safety net
-    raise RuntimeError(
+# Safety net: never run the suite against a developer's real database by accident.
+# The PostgreSQL CI leg (characterization on Postgres, plan §2.1 D-13) opts in explicitly
+# with TEST_ON_POSTGRES=1 and a throwaway database.
+if not str(_app_engine.url).startswith("sqlite") and os.environ.get("TEST_ON_POSTGRES") != "1":
+    raise RuntimeError(  # pragma: no cover
         f"Test suite must run on SQLite in-memory, got {_app_engine.url!r}. "
-        "Check DATABASE_URL / .env."
+        "Check DATABASE_URL / .env (set TEST_ON_POSTGRES=1 only for a disposable test DB)."
     )
 
 

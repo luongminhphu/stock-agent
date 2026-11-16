@@ -124,77 +124,81 @@ class TodayLoopQueryService:
         # directly here for freshness (snapshot may be up to 300s old).
         # ————————————————————————————————————————————————————
         try:
-            from src.watchlist.models import Alert, AlertStatus, WatchlistItem
+            async with self._session.begin_nested():  # D-21: savepoint per source
+                from src.watchlist.models import Alert, AlertStatus, WatchlistItem
 
-            today_start = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
+                today_start = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
 
-            # Load snoozed tickers to filter out (same pattern as snapshot.py)
-            snoozed_tickers: set[str] = set()
-            try:
-                snoozed_rows = (
+                # Load snoozed tickers to filter out (same pattern as snapshot.py)
+                snoozed_tickers: set[str] = set()
+                try:
+                    async with self._session.begin_nested():  # D-21: savepoint per source
+                        snoozed_rows = (
+                            (
+                                await self._session.execute(
+                                    select(WatchlistItem.ticker).where(
+                                        WatchlistItem.user_id == user_id,
+                                        WatchlistItem.snoozed_until.isnot(None),
+                                        WatchlistItem.snoozed_until > now,
+                                    )
+                                )
+                            )
+                            .scalars()
+                            .all()
+                        )
+                        snoozed_tickers = {t.upper() for t in snoozed_rows}
+                except Exception:
+                    pass
+
+                alert_rows = (
                     (
                         await self._session.execute(
-                            select(WatchlistItem.ticker).where(
-                                WatchlistItem.user_id == user_id,
-                                WatchlistItem.snoozed_until.isnot(None),
-                                WatchlistItem.snoozed_until > now,
+                            select(Alert)
+                            .where(
+                                Alert.user_id == user_id,
+                                Alert.triggered_at >= today_start,
+                                Alert.status == AlertStatus.TRIGGERED,
                             )
+                            .order_by(Alert.triggered_at.desc())
+                            .limit(30)
                         )
                     )
                     .scalars()
                     .all()
                 )
-                snoozed_tickers = {t.upper() for t in snoozed_rows}
-            except Exception:
-                pass
 
-            alert_rows = (
-                (
-                    await self._session.execute(
-                        select(Alert)
-                        .where(
-                            Alert.user_id == user_id,
-                            Alert.triggered_at >= today_start,
-                            Alert.status == AlertStatus.TRIGGERED,
+                for idx, row in enumerate(alert_rows):
+                    if row.ticker.upper() in snoozed_tickers:
+                        continue
+                    alert_type_raw = str(
+                        getattr(row.condition_type, "value", row.condition_type) or ""
+                    )
+                    alert_type = alert_type_raw.lower()
+                    severity: SignalSeverity = (
+                        "HIGH"
+                        if any(k in alert_type for k in ("breach", "stop", "critical"))
+                        else "MEDIUM"
+                        if any(k in alert_type for k in ("volume", "trend", "cross"))
+                        else "LOW"
+                    )
+                    triggered_at = row.triggered_at
+                    if triggered_at is not None and triggered_at.tzinfo is None:
+                        triggered_at = triggered_at.replace(tzinfo=UTC)
+                    signals.append(
+                        TodaySignal(
+                            id=f"alert_{row.id}_{idx}",
+                            ticker=row.ticker.upper(),
+                            source="WATCHLIST_SCAN",
+                            severity=severity,
+                            created_at=triggered_at or now,
+                            headline=f"{row.ticker}: {alert_type_raw or 'Alert triggered'}",
+                            details=getattr(row, "note", None),
+                            action_hint="Review alert and update watchlist",
+                            link_type="watchlist",
+                            link_target=row.ticker.upper(),
+                            tags=["watchlist", alert_type or "alert"],
                         )
-                        .order_by(Alert.triggered_at.desc())
-                        .limit(30)
                     )
-                )
-                .scalars()
-                .all()
-            )
-
-            for idx, row in enumerate(alert_rows):
-                if row.ticker.upper() in snoozed_tickers:
-                    continue
-                alert_type_raw = str(getattr(row.condition_type, "value", row.condition_type) or "")
-                alert_type = alert_type_raw.lower()
-                severity: SignalSeverity = (
-                    "HIGH"
-                    if any(k in alert_type for k in ("breach", "stop", "critical"))
-                    else "MEDIUM"
-                    if any(k in alert_type for k in ("volume", "trend", "cross"))
-                    else "LOW"
-                )
-                triggered_at = row.triggered_at
-                if triggered_at is not None and triggered_at.tzinfo is None:
-                    triggered_at = triggered_at.replace(tzinfo=UTC)
-                signals.append(
-                    TodaySignal(
-                        id=f"alert_{row.id}_{idx}",
-                        ticker=row.ticker.upper(),
-                        source="WATCHLIST_SCAN",
-                        severity=severity,
-                        created_at=triggered_at or now,
-                        headline=f"{row.ticker}: {alert_type_raw or 'Alert triggered'}",
-                        details=getattr(row, "note", None),
-                        action_hint="Review alert and update watchlist",
-                        link_type="watchlist",
-                        link_target=row.ticker.upper(),
-                        tags=["watchlist", alert_type or "alert"],
-                    )
-                )
 
         except Exception as exc:
             _logger.warning(

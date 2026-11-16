@@ -38,7 +38,11 @@ Design notes:
 from __future__ import annotations
 
 from src.platform.event_bus import get_event_bus
-from src.platform.events import BriefingReadyEvent, WatchlistScanCompletedEvent
+from src.platform.events import (
+    BriefFeedbackRecordedEvent,
+    BriefingReadyEvent,
+    WatchlistScanCompletedEvent,
+)
 from src.platform.logging import get_logger
 from src.readmodel import dashboard_service as _ds
 from src.readmodel.cache import DashboardTTLCache
@@ -105,7 +109,9 @@ class CacheSubscriber:
         async def _on_briefing_ready(event: BriefingReadyEvent) -> None:
             cache = get_cache()
             if event.user_id:
-                cache.invalidate("brief_latest", event.user_id)
+                # D-27: entries are keyed by phase ("morning"/"eod"); invalidating extra=""
+                # removed nothing, so a new brief stayed hidden for the TTL.
+                cache.invalidate_all_extras("brief_latest", event.user_id)
                 logger.debug(
                     "cache.invalidated",
                     namespace="brief_latest",
@@ -122,8 +128,17 @@ class CacheSubscriber:
                     reason="no user_id in event",
                 )
 
+        @bus.subscribe(BriefFeedbackRecordedEvent)
+        async def _on_brief_feedback(event: BriefFeedbackRecordedEvent) -> None:
+            # D-27: brief_latest carries feedback_outcome; refresh it after feedback.
+            get_cache().invalidate_all_extras("brief_latest", event.user_id)
+
         _registered = True
         logger.info(
             "CacheSubscriber.registered",
-            events=["WatchlistScanCompletedEvent", "BriefingReadyEvent"],
+            events=[
+                "WatchlistScanCompletedEvent",
+                "BriefingReadyEvent",
+                "BriefFeedbackRecordedEvent",
+            ],
         )

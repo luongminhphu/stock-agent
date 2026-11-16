@@ -309,7 +309,9 @@ class PnlService:
         market_open = self._quote_service.is_market_open()
         try:
             quote = await self._quote_service.get_quote(position.ticker)
-            current_price = quote.price
+            # Q5 / D-19: one price rule for every panel — official close once the
+            # session is settled, last match price during the session.
+            current_price = quote.settled_price
             # Ngoài giờ giao dịch: get_quote trả về last_known — đánh dấu stale
             price_stale = not market_open
             if price_stale:

@@ -75,7 +75,8 @@ async def build_price_map(tickers: list[str]) -> dict[str, float]:
     try:
         quote_svc = get_quote_service()
         quotes = await quote_svc.get_bulk_quotes(tickers)
-        return {q.ticker: q.price for q in quotes if q.price}
+        # Q5 / D-19: same price rule as the board and P&L (close once settled).
+        return {q.ticker: q.settled_price for q in quotes if q.price}
     except Exception as exc:
         # Ngoai gio: im lang, caller se fallback sang avg_cost
         if type(exc).__name__ != "MarketClosedError":
@@ -90,22 +91,23 @@ async def build_price_map(tickers: list[str]) -> dict[str, float]:
 async def build_position_map(session: AsyncSession, user_id: str) -> PositionMap:
     """Load open positions cua user -> {ticker: (qty, avg_cost)}."""
     try:
-        from src.portfolio.models import Position
+        async with session.begin_nested():  # D-21: savepoint per source
+            from src.portfolio.models import Position
 
-        rows = (
-            await session.execute(
-                select(Position.ticker, Position.qty, Position.avg_cost).where(
-                    Position.user_id == user_id,
-                    Position.closed_at.is_(None),
-                    Position.qty > 0,
+            rows = (
+                await session.execute(
+                    select(Position.ticker, Position.qty, Position.avg_cost).where(
+                        Position.user_id == user_id,
+                        Position.closed_at.is_(None),
+                        Position.qty > 0,
+                    )
                 )
-            )
-        ).all()
-        result: PositionMap = {}
-        for p in rows:
-            if p.ticker not in result:
-                result[p.ticker] = (p.qty, p.avg_cost)
-        return result
+            ).all()
+            result: PositionMap = {}
+            for p in rows:
+                if p.ticker not in result:
+                    result[p.ticker] = (p.qty, p.avg_cost)
+            return result
     except Exception:
         return {}
 
