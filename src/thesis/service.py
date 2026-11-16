@@ -233,6 +233,14 @@ class ThesisService:
     async def get(self, thesis_id: int, user_id: str) -> Thesis:
         return await self._get_owned(thesis_id, user_id)
 
+    async def find_by_id(self, thesis_id: int) -> Thesis | None:
+        """Thesis by id without the ownership check — the caller validates ``user_id``.
+
+        For callers that must tell "not found" apart from "not yours" (e.g. the
+        /link_thesis error messages). Use :meth:`get` everywhere else.
+        """
+        return await self._repo.get_by_id(thesis_id)
+
     async def list_for_user(
         self,
         user_id: str | None = None,
