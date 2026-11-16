@@ -36,6 +36,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.platform.logging import get_logger
@@ -354,7 +355,19 @@ class ReviewOutcomeReactor:
             note=f"AI review #{review.id} — {verdict} ({round(review.confidence * 100)}%)",
             created_at=datetime.now(tz=UTC),
         )
-        session.add(alert)
+        # D-33: the partial unique index (user_id, dedup_key) WHERE status is open
+        # settles the check-then-insert race; the loser skips inside a SAVEPOINT so
+        # the caller's transaction (note, priority, thesis status) still commits.
+        try:
+            async with session.begin_nested():
+                session.add(alert)
+        except IntegrityError:
+            logger.info(
+                "review_outcome_reactor.alert_already_exists",
+                dedup_key=dedup_key,
+                race=True,
+            )
+            return
         logger.info(
             "review_outcome_reactor.alert_created",
             review_id=review.id,
