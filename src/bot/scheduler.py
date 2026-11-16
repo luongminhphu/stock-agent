@@ -8,7 +8,6 @@ JobSpecs (``@guarded``: calendar, job_runs ledger, catch-up), monitor bookkeepin
 and embeds.
 
 Registered tasks (ICT; JobSpec name in brackets):
-    PortfolioSnapshotScheduler._morning_task   — weekdays 08:15 [portfolio_snapshot.morning]
     InvestorProfileScheduler._snapshot_task    — weekdays 08:20 [investor_profile.snapshot]
     ThesisMaintenanceScheduler._maintenance_task — weekdays 08:25, before the brief [thesis.maintenance]
     ReminderScheduler._daily_task              — weekdays 08:00 [reminder.daily]
@@ -41,8 +40,6 @@ Channel routing:
         alert_channel_id = DISCORD_ALERT_CHANNEL_ID if set, else morning_channel_id
     OutcomeFillerScheduler persists only — no Discord message (silent data enrichment job).
     ProactiveWatchScheduler emits events only — Discord delivery via ProactiveWatchSubscriber.
-    PortfolioSnapshotScheduler emits events only — no channel routing, no Discord message.
-        portfolio.PortfolioSnapshotListener handles P&L build + PortfolioSnapshotReadyEvent.
 
 Briefing:
     BriefingScheduler calls briefing.jobs (guarded JobSpecs briefing.morning/eod), which
@@ -54,10 +51,9 @@ Wave D (ProactiveWatch):
     → ProactiveWatchAlertFiredEvent × N
     → bot.ProactiveWatchSubscriber batches and sends Discord embed.
 
-Portfolio Snapshot loop:
-    PortfolioSnapshotScheduler emits PortfolioSnapshotRequestedEvent (08:15 ICT)
-    → portfolio.PortfolioSnapshotListener calls PnlService.get_portfolio_pnl()
-    → publishes PortfolioSnapshotReadyEvent (enriched: unrealized_pnl_pct, top_exposed_tickers)
+Removed: portfolio_snapshot.morning (08:15) published PortfolioSnapshotRequestedEvent
+    whose result (PortfolioSnapshotReadyEvent) nobody consumed. The position-risk check
+    it triggered as a side effect still runs with the 08:30 morning brief (PnlService).
 
 Wave E (Thesis Score Sensitivity):
     WatchlistScanScheduler injects ThesisScoreQuery(session) into ScanService.
@@ -131,7 +127,6 @@ JOB_MEMORY_CONSOLIDATE = JobSpec(
 JOB_PROACTIVE_MORNING = JobSpec("proactive_watch.morning")
 JOB_PROACTIVE_MIDDAY = JobSpec("proactive_watch.midday")
 JOB_PROACTIVE_PRE_ATC = JobSpec("proactive_watch.pre_atc")
-JOB_PORTFOLIO_SNAPSHOT = JobSpec("portfolio_snapshot.morning")
 JOB_EOD_PORTFOLIO_SNAPSHOT = JobSpec("portfolio.eod_snapshot", once_per_day=False)
 JOB_EOD_CLOSE_CAPTURE = JobSpec("market.eod_close_capture", once_per_day=False)
 JOB_PLAN_CHECK = JobSpec("plan.check", once_per_day=False)
@@ -1026,96 +1021,6 @@ class ProactiveWatchScheduler:
         except Exception as exc:
             logger.error(
                 "scheduler.proactive_watch.emit_error",
-                phase=phase,
-                error=str(exc),
-            )
-            await self._monitor.record_failure(task_name, exc)
-
-
-# ---------------------------------------------------------------------------
-# PortfolioSnapshotScheduler
-# ---------------------------------------------------------------------------
-
-# ICT = UTC+7  →  subtract 7h for UTC
-_PORTFOLIO_SNAPSHOT_TIME = datetime.time(hour=1, minute=15, tzinfo=datetime.UTC)  # 08:15 ICT
-
-
-class PortfolioSnapshotScheduler:
-    """Emit PortfolioSnapshotRequestedEvent at 08:15 ICT (weekdays).
-
-    Owner: bot segment — thin timing adapter only.
-    All P&L logic lives in portfolio.PortfolioSnapshotListener.
-
-    Timing:
-        08:15 ICT
-        This window allows PortfolioSnapshotListener to build the P&L snapshot
-        and cache it in IntelligenceEngineListener before the engine cycle fires.
-
-    Event chain:
-        PortfolioSnapshotRequestedEvent  [bot → portfolio]
-          → portfolio.PortfolioSnapshotListener
-            → PnlService.get_portfolio_pnl()
-            → PortfolioSnapshotReadyEvent (enriched)  [portfolio → core]
-              → core.IntelligenceEngineListener._handle_portfolio_snapshot()
-                → cached in _portfolio_context[user_id]
-                  → injected into engine.run_cycle() context_hint at 08:35 ICT
-
-    Graceful skip:
-        - Weekends (weekday >= 5).
-        - scheduler_user_id not configured → warning log, no event emitted.
-        - All exceptions caught and recorded; never blocks other schedulers.
-
-    No Discord output from this scheduler.
-    """
-
-    def __init__(self, client: discord.Client, monitor: SchedulerMonitor | None = None) -> None:
-        self._client = client
-        self._monitor = monitor or get_monitor()
-
-    def start(self) -> None:
-        self._monitor.register_task("portfolio_snapshot.morning")
-        self._morning_task.start()
-        logger.info("scheduler.portfolio_snapshot.started", time_ict="08:15")
-
-    def stop(self) -> None:
-        self._morning_task.cancel()
-        logger.info("scheduler.portfolio_snapshot.stopped")
-
-    @tasks.loop(time=_PORTFOLIO_SNAPSHOT_TIME)
-    @guarded(JOB_PORTFOLIO_SNAPSHOT)
-    async def _morning_task(self) -> None:
-        if datetime.datetime.now(tz=datetime.UTC).weekday() >= 5:
-            return
-        await self._emit(phase="morning", task_name="portfolio_snapshot.morning")
-
-    @_morning_task.before_loop
-    async def _before_morning(self) -> None:
-        await self._client.wait_until_ready()
-
-    async def _emit(self, phase: str, task_name: str) -> None:
-        """Emit PortfolioSnapshotRequestedEvent (portfolio.jobs) — bot's only responsibility here.
-
-        portfolio.PortfolioSnapshotListener (subscribed at bootstrap) handles the rest:
-        PnlService.get_portfolio_pnl() → build enriched snapshot → PortfolioSnapshotReadyEvent.
-        """
-        from src.portfolio.jobs import request_portfolio_snapshot
-
-        user_id = getattr(settings, "scheduler_user_id", None)
-        if not user_id:
-            logger.warning(
-                "scheduler.portfolio_snapshot.skipped",
-                phase=phase,
-                reason="scheduler_user_id not configured",
-            )
-            return
-
-        try:
-            await request_portfolio_snapshot(str(user_id), phase)
-            await self._monitor.record_success(task_name)
-
-        except Exception as exc:
-            logger.error(
-                "scheduler.portfolio_snapshot.emit_error",
                 phase=phase,
                 error=str(exc),
             )

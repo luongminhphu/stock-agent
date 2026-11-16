@@ -72,8 +72,7 @@ transaction.
 | `ProactiveWatchAlertFiredEvent` | `watchlist/proactive_watch_listener.py` | ✅ | `bot.ProactiveWatchSubscriber` | Gom trong 2 giây rồi gửi Discord |
 | ~~`SignalDetectedEvent`~~ | — | — | — | **Đã xoá** (không ai nghe). Tín hiệu vẫn được ghi vào `signal_events`; scan vẫn gửi Discord qua `bot.WatchlistScanScheduler`. |
 | `WatchlistScanCompletedEvent` | `watchlist/scan_service.py` | ⚠️ | `readmodel.CacheSubscriber` | Xoá cache |
-| `PortfolioSnapshotRequestedEvent` | job `portfolio_snapshot.morning` | — | `portfolio.SnapshotListener` | Tính P&L, có thể phát `PositionRisk` |
-| `PortfolioSnapshotReadyEvent` | `portfolio/snapshot_listener.py` | — | *(không có)* | Bị bỏ — job 08:15 không còn tác dụng |
+| ~~`PortfolioSnapshotRequestedEvent`~~ / ~~`PortfolioSnapshotReadyEvent`~~ | — | — | — | **Đã xoá** cùng job `portfolio_snapshot.morning` (08:15): kết quả không ai dùng. Việc kiểm tra `PositionRisk` vẫn chạy khi brief sáng 08:30 tính P&L. |
 | `PositionRiskBreachedEvent` | `portfolio/pnl_service.py` (dedup 6 giờ) | — | `bot.PositionRiskSubscriber` | Gửi Discord (chỉ khi phát trong process bot) |
 | `ThesisClosedEvent` | `thesis/service.py` (`close`, `invalidate`); `watchlist/review_outcome_reactor.py` | ✅ `publish_after_commit` | `thesis.PostMortemService` | AI post-mortem qua `ai.agents.PostMortemAgent`, phát `PostMortemReady` |
 | `ThesisPostMortemReadyEvent` | `thesis/post_mortem_service.py` | — | `ai.MemoryInjectionListener`; `bot.PostMortemSubscriber` | Ghi memory; gửi embed Discord (chỉ khi phát trong bot) |
@@ -138,7 +137,7 @@ flowchart LR
   - Còn lại: job dọn dòng đã gửi quá 30 ngày.
 - **Event không ai nghe:**
   - ✅ Đã xoá `SignalDetectedEvent` (và `ThesisInvalidatedEvent`, nay đi qua outbox).
-  - Xoá job `portfolio_snapshot.morning`, hoặc thêm consumer cho `PortfolioSnapshotReadyEvent`.
+  - ✅ Đã xoá job `portfolio_snapshot.morning` và `PortfolioSnapshotRequested/ReadyEvent`.
 - **Dedup:** ✅ chỉ ghi dedup sau khi giao thành công; ✅ `dead_letters` có giới hạn; ✅ timeout
   cho từng handler; ✅ log structlog. Còn lại: đưa số dead letter vào `/ready`; tách worker
   riêng cho handler gọi AI (head-of-line blocking).

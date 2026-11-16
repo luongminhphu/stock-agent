@@ -53,7 +53,6 @@ class AppContainer:
     # ── briefing ──
     briefing_listener: object | None = None
     # ── portfolio ──
-    portfolio_snapshot_listener: object | None = None  # PortfolioSnapshotListener singleton
     pnl_service_class: type | None = None  # PnlService class (portfolio)
     thesis_lookup: object | None = None  # thesis adapter for portfolio.ports.ThesisLookup
     # ── readmodel (projection/cache; ORM đã về owner ở E1) ──
