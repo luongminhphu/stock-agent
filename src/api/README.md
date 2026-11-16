@@ -17,3 +17,4 @@ Envelope `{data, meta}` and error contract live in `dto/v2/__init__.py`; DTOs in
 |---|---|---|
 | `GET /shell/market-strip` | `routes/v2_shell.py` | `shell_query.market_strip` (provider failure → `meta.partial=["quotes"]`) |
 | `GET /symbols?q=&limit=` | `routes/v2_shell.py` | `shell_query.search_for_user` |
+| `GET /screens/board` | `routes/v2_screens.py` | `board_screen.BoardScreenQuery` (panels `board` + `plans`, one session each; `partial`: plans, quotes) |

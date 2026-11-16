@@ -1,0 +1,118 @@
+// screens/board/view.js — pure views for "Danh mục" (no DOM access, unit-tested).
+// Evidence first (MASTER §1): natural frequency before any probability, base rate next to it,
+// uncertainty as a 10–90% range, leans shown neutrally, plan lights as shape + text.
+import { html } from '../../core/escape.js';
+import { fmtDate, fmtPct, fmtPrice, fmtTime } from '../../core/format.js';
+import { freq, kpi, leanChip, planChip, rangeBar, rangeDomain, tally } from '../../components/evidence.js';
+import { numTable } from '../../components/num-table.js';
+
+export const FILTERS = [
+  { key: 'all', label: 'Tất cả' },
+  { key: 'held', label: 'Đang nắm' },
+  { key: 'watched', label: 'Theo dõi' },
+  { key: 'review', label: 'Cần xem lại' },
+];
+
+/** Needs a look: plan light yellow/red, or a loss deeper than the precedents' usual drawdown. */
+export const needsReview = (r) => ['vang', 'do'].includes(r.plan?.light) || r.drawdown_flag === 'sau_hon_tien_le';
+
+export function applyFilter(rows, key) {
+  if (key === 'held') return rows.filter((r) => r.held);
+  if (key === 'watched') return rows.filter((r) => !r.held);
+  if (key === 'review') return rows.filter(needsReview);
+  return rows;
+}
+
+const tone = (v) => (v > 0 ? 'up' : v < 0 ? 'down' : 'ref');
+
+function tickerCell(r) {
+  const sub = r.held
+    ? html`${fmtPrice(r.qty)} cp · <span class="chg ${tone(r.pnl)}">${fmtPct(r.pnl, { digits: 2 })}</span>`
+    : 'theo dõi';
+  return html`<a class="tk" href="#/ma/${r.ticker}">${r.ticker}</a><small>${sub}</small>`;
+}
+
+function priceCell(r) {
+  const weight = r.held && r.weight != null ? html`<small>${fmtPct(r.weight, { sign: false })} danh mục</small>` : '';
+  return html`${fmtPrice(r.price)}${weight}`;
+}
+
+function evidenceCell(r) {
+  if (r.evidence_error) return html`<span class="muted">Chưa tính được tiền lệ.</span>`;
+  const e = r.evidence;
+  return html`<span class="ev">${tally(e.wins ?? 0, e.episodes)} ${freq(e.wins ?? 0, e.episodes)}</span>`;
+}
+
+function rangeCell(r, domain) {
+  const e = r.evidence;
+  if (r.evidence_error || e.p10 == null) return html`<span class="muted">Cần ít nhất 5 đợt độc lập.</span>`;
+  return html`${rangeBar({ p10: e.p10, p90: e.p90, median: e.median }, domain)}
+    <small>${fmtPct(e.p10, { digits: 0 })} … ${fmtPct(e.p90, { digits: 0 })} · trung vị ${fmtPct(e.median)}${
+      e.base_win != null ? html` · nền mã ${fmtPct(e.base_win, { sign: false, digits: 0 })}` : ''}</small>`;
+}
+
+function actCell(r) {
+  const light = r.plan ? (r.plan.light ?? 'unchecked') : null;
+  return html`<span class="act">${leanChip(r.evidence.suggestion)}${r.held || r.plan ? planChip(light) : ''}${
+    r.drawdown_flag === 'sau_hon_tien_le' ? html`<span class="chip chip--warn">Lỗ sâu hơn mức sụt thường gặp</span>` : ''}</span>`;
+}
+
+export function boardTable(id, caption, rows, domain) {
+  return numTable({
+    id,
+    caption,
+    columns: [
+      { key: 'tk', label: 'Mã', rowHeader: true, cell: tickerCell },
+      { key: 'px', label: 'Giá', align: 'r', cell: priceCell },
+      { key: 'ev', label: 'Bằng chứng (120 phiên)', cell: evidenceCell },
+      { key: 'rg', label: 'Khoảng kết quả 10%–90%', cell: (r) => rangeCell(r, domain) },
+      { key: 'act', label: 'Gợi ý · kế hoạch', cell: actCell },
+    ],
+    rows,
+  });
+}
+
+export function heroView(s) {
+  const prob = s.weighted_win_prob == null
+    ? kpi({ label: 'Đợt tiền lệ có lãi (theo tỉ trọng)', value: '—', sub: 'Chưa đủ tiền lệ ở các mã đang nắm' })
+    : kpi({
+      label: 'Đợt tiền lệ có lãi (theo tỉ trọng)',
+      value: fmtPct(s.weighted_win_prob, { sign: false, digits: 0 }),
+      sub: s.holdings_episodes ? `${s.holdings_wins}/${s.holdings_episodes} đợt ở các mã đang nắm` : '',
+    });
+  const L = s.plan_lights;
+  return html`<div class="hero">
+    ${kpi({ label: 'Danh mục', value: fmtPrice(s.portfolio_value), sub: `${s.holdings} mã đang nắm · ${s.watchlist_only} theo dõi` })}
+    ${prob}
+    ${kpi({ label: 'Đèn kế hoạch', value: `${L.xanh} · ${L.vang} · ${L.do}`, sub: `đúng · cần xem lại · sai${L.none ? ` · ${L.none} chưa có` : ''}` })}
+    ${kpi({
+      label: 'Lệch khỏi tiền lệ',
+      value: String(s.abnormal_drawdowns.length),
+      sub: s.abnormal_drawdowns.length ? `${s.abnormal_drawdowns.join(', ')} lỗ sâu hơn mức sụt thường gặp` : 'Không mã nào lỗ sâu bất thường',
+    })}
+  </div>`;
+}
+
+const PARTIAL = { plans: 'Chưa tải được đèn kế hoạch.', quotes: 'Chưa lấy được giá mới; lãi/lỗ tính theo giá gần nhất có được.' };
+
+export function boardView({ data, meta }, filter) {
+  const rows = applyFilter(data.rows, filter);
+  const domain = rangeDomain(data.rows.map((r) => r.evidence));
+  const held = rows.filter((r) => r.held);
+  const watched = rows.filter((r) => !r.held);
+  const count = (k) => applyFilter(data.rows, k).length;
+  return html`
+    ${heroView(data.summary)}
+    ${(meta.partial ?? []).map((p) => html`<p class="notice" role="status">${PARTIAL[p] ?? 'Một phần số liệu chưa tải được.'}</p>`)}
+    <div class="filters" role="group" aria-label="Lọc danh mục">
+      ${FILTERS.map((f) => html`<button type="button" class="btn" data-filter="${f.key}" aria-pressed="${String(f.key === filter)}">${f.label} · ${count(f.key)}</button>`)}
+      <span class="legend" aria-hidden="true"><span><i class="w"></i>1 đợt có lãi</span><span><i class="l"></i>1 đợt lỗ</span></span>
+    </div>
+    ${held.length ? html`<section class="board-group" aria-labelledby="g-held"><h2 id="g-held">Đang nắm <span>${held.length} mã</span></h2>
+      ${boardTable('held', 'Các mã đang nắm', held, domain)}</section>` : ''}
+    ${watched.length ? html`<section class="board-group" aria-labelledby="g-watch"><h2 id="g-watch">Theo dõi <span>${watched.length} mã</span></h2>
+      ${boardTable('watch', 'Các mã đang theo dõi', watched, domain)}</section>` : ''}
+    ${!rows.length ? html`<p class="state">Không có mã nào khớp bộ lọc này.</p>` : ''}
+    <p class="footnote">Thống kê các lần chính mã đó ở trạng thái tương tự trong quá khứ — không phải dự báo, không phải khuyến nghị.
+      Tiền lệ tới phiên ${fmtDate(meta.as_of)} · số liệu lúc ${fmtTime(meta.generated_at)}.</p>`;
+}

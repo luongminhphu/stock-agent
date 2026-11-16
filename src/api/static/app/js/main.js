@@ -8,7 +8,7 @@ const placeholder = (title) => () => import('./screens/placeholder.js').then((m)
 
 const routes = [
   { path: '/hom-nay', nav: '/hom-nay', load: placeholder('Hôm nay') },
-  { path: '/danh-muc', nav: '/danh-muc', load: placeholder('Danh mục') },
+  { path: '/danh-muc', nav: '/danh-muc', load: () => import('./screens/board/index.js') },
   { path: '/ma/:ticker', nav: '/danh-muc', load: placeholder('Chi tiết mã') },
   { path: '/ke-hoach', nav: '/ke-hoach', load: placeholder('Kế hoạch') },
   { path: '/thi-truong', nav: '/thi-truong', load: placeholder('Thị trường') },
