@@ -2,8 +2,13 @@
 
 from __future__ import annotations
 
-from src.ai.client import with_untrusted_data_rule
-from src.ai.prompts._spec import UNTRUSTED_DATA_RULE, data_block, data_inline
+from src.ai.client import with_shared_rules
+from src.ai.prompts._spec import (
+    TERMINOLOGY_RULE,
+    UNTRUSTED_DATA_RULE,
+    data_block,
+    data_inline,
+)
 from src.ai.prompts.brief import build_morning_prompt
 from src.ai.prompts.thesis_review import build_user_prompt
 
@@ -17,12 +22,22 @@ def test_data_block_cannot_be_closed_from_inside() -> None:
     assert data_inline("<DATA>x</Data>").count("</data>") == 1
 
 
-def test_rule_added_to_system_prompt_once_without_mutation() -> None:
+def test_shared_rules_added_to_system_prompt_once_without_mutation() -> None:
     msgs = [{"role": "system", "content": "S"}, {"role": "user", "content": "U"}]
-    out = with_untrusted_data_rule(with_untrusted_data_rule(msgs))
-    assert out[0]["content"].count(UNTRUSTED_DATA_RULE) == 1
+    out = with_shared_rules(with_shared_rules(msgs))  # a tenacity retry re-runs it
+    content = out[0]["content"]
+    assert content.count(UNTRUSTED_DATA_RULE) == 1
+    assert content.count(TERMINOLOGY_RULE) == 1
+    assert content.index(TERMINOLOGY_RULE) < content.index(UNTRUSTED_DATA_RULE)
     assert msgs[0]["content"] == "S"
-    assert with_untrusted_data_rule([{"role": "user", "content": "U"}])[0]["role"] == "system"
+    bare = with_shared_rules([{"role": "user", "content": "U"}])
+    assert bare[0]["role"] == "system"
+    assert TERMINOLOGY_RULE in bare[0]["content"] and UNTRUSTED_DATA_RULE in bare[0]["content"]
+
+
+def test_terminology_rule_names_glossary_terms() -> None:
+    for term in ("Stop-loss", "Take-profit", "P&L", "Avg cost", "Base rate", "Lean avoid", "AGM"):
+        assert term in TERMINOLOGY_RULE
 
 
 def test_brief_wraps_free_text() -> None:

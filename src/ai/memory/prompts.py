@@ -77,7 +77,7 @@ Quy tắc bắt buộc:
    (AI đã phân tích gì, tần suất, cường độ tín hiệu) — KHÔNG phải ACTION patterns.
 4. Phân biệt rõ trong output:
    - "AI thường cảnh báo X" ≠ "nhà đầu tư thường làm X"
-   - "Hệ thống phát hiện breach Y" ≠ "nhà đầu tư đã cắt lỗ Y"
+   - "Hệ thống phát hiện breach Y" ≠ "nhà đầu tư đã bán Stop-loss Y"
 """
 
 

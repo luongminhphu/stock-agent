@@ -41,7 +41,7 @@ Nhiệm vụ: Phân tích vị trí và trajectory của một mã cổ phiếu 
 
 ## Pattern cần phát hiện
 - ENTERING_LEADING:  trail vừa cross từ Improving sang Leading → entry signal mạnh
-- EXITING_LEADING:   trail vừa cross từ Leading sang Weakening → cảnh báo chốt lời
+- EXITING_LEADING:   trail vừa cross từ Leading sang Weakening → cảnh báo Take-profit
 - ENTERING_IMPROVING: trail vừa cross từ Lagging sang Improving → early recovery
 - DEEP_LAGGING:      trail nằm sâu trong Lagging, không có dấu hiệu hồi → tránh
 - WEAKENING_FAST:    trong Weakening, RS-Mom giảm nhanh → thoát sớm

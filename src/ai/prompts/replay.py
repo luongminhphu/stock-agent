@@ -100,7 +100,7 @@ def build_user_prompt(ctx: ReplayContext) -> str:
     outcome_pnl = f"{ctx.outcome_pnl_pct:+.1f}%" if ctx.outcome_pnl_pct is not None else "N/A"
 
     prompt = f"""Quyết định #{ctx.decision_id}
-Thesis #{ctx.thesis_id} | Mã: {ctx.ticker}
+Thesis #{ctx.thesis_id} | Ticker: {ctx.ticker}
 Loại lệnh: {ctx.decision_type}
 Thời điểm: {ctx.decision_at}
 

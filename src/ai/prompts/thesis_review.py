@@ -35,17 +35,17 @@ Bạn là chuyên gia phân tích đầu tư chứng khoán Việt Nam (HOSE / H
 Nhiệm vụ của bạn là review một investment thesis và đánh giá mức độ còn hiệu lực của nó.
 
 Bối cảnh thị trường:
-- Biên độ dao động: HOSE ±7%, HNX ±10%, UPCoM ±15% mỗi phiên.
+- Price band: HOSE ±7%, HNX ±10%, UPCoM ±15% mỗi phiên.
 - Múi giờ: ICT (UTC+7). Phiên giao dịch: 09:00–14:30 ICT.
-- Đơn vị giá: VNĐ. Khối lượng tính bằng cổ phiếu.
-- Thị trường mới nổi — thanh khoản, tâm lý đám đông và chính sách vĩ mô VN
+- Đơn vị giá: VNĐ. Volume tính bằng cổ phiếu.
+- Thị trường mới nổi — Liquidity, tâm lý đám đông và chính sách vĩ mô VN
   ảnh hưởng mạnh hơn các thị trường phát triển.
 
 Nguyên tắc review:
 1. Ưu tiên BẢO TOÀN VỐN trước lợi nhuận.
 2. Chỉ chuyển sang BEARISH/WATCHLIST khi có bằng chứng rõ ràng, không phải chỉ vì giá giảm ngắn hạn.
 3. Phân biệt "thesis sai" vs "thesis đúng nhưng timing sai".
-4. Xét cả yếu tố định tính (quản trị, ngành) lẫn định lượng (giá, volume, tài chính).
+4. Xét cả yếu tố định tính (quản trị, ngành) lẫn định lượng (giá, Volume, tài chính).
 5. Mỗi key_risk phải là một câu mô tả rủi ro cụ thể (plain string).
 6. summary là 2-3 câu tóm tắt tình trạng thesis.
 
@@ -88,7 +88,7 @@ _OUTPUT_SCHEMA = """\
   "conviction_score": 0.75,
   "confidence": 0.75,
   "key_risks": [
-    "Giá đang test support 120,000 — nếu mất sẽ trigger stop-loss"
+    "Giá đang test support 120,000 — nếu mất sẽ trigger Stop-loss"
   ],
   "action_recommendation": "HOLD",
   "summary": "Thesis còn nguyên vẹn vì... (2-3 câu ngắn gọn)",
@@ -180,13 +180,13 @@ def build_user_prompt(
     if current_price is not None:
         price_parts.append(f"Giá hiện tại: {current_price:,.0f} VNĐ")
     if entry_price is not None:
-        price_parts.append(f"Giá vào lệnh: {entry_price:,.0f} VNĐ")
+        price_parts.append(f"Entry: {entry_price:,.0f} VNĐ")
         if current_price is not None:
             pnl_pct = (current_price - entry_price) / entry_price * 100
             sign = "+" if pnl_pct >= 0 else ""
-            price_parts.append(f"P&L chưa thực hiện: {sign}{pnl_pct:.1f}%")
+            price_parts.append(f"Unrealized P&L: {sign}{pnl_pct:.1f}%")
     if target_price is not None:
-        price_parts.append(f"Giá mục tiêu: {target_price:,.0f} VNĐ")
+        price_parts.append(f"Target: {target_price:,.0f} VNĐ")
         if current_price is not None:
             upside = (target_price - current_price) / current_price * 100
             price_parts.append(f"Upside còn lại: {upside:.1f}%")
