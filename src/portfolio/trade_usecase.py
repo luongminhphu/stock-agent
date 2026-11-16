@@ -311,6 +311,22 @@ class TradeUseCase:
             decision_logged=decision_logged,
         )
 
+    async def after_commit(self, user_id: str, result: TradeResult) -> None:
+        """Post-commit hook: refresh today's snapshot for the traded ticker.
+
+        Call only AFTER the adapter has committed the trade. Runs on an isolated
+        session; a full sell (``position_closed``) removes the ticker's snapshots.
+        Never raises — the committed trade is never affected.
+        """
+        from src.portfolio.eod_snapshot_service import refresh_snapshot_after_commit
+
+        await refresh_snapshot_after_commit(
+            self._quote_service,
+            user_id,
+            result.ticker,
+            position_closed=result.position_closed,
+        )
+
     # ------------------------------------------------------------------
     # Internal orchestration
     # ------------------------------------------------------------------

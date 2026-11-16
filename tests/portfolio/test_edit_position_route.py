@@ -21,6 +21,7 @@ from httpx import ASGITransport, AsyncClient
 import src.api.routes.portfolio as portfolio_route
 from src.api.app import create_app
 from src.api.deps import get_current_user_id, get_db, get_quote_service
+from src.portfolio.eod_snapshot_service import refresh_snapshot_after_commit
 
 
 def _fake_position(ticker: str = "HCM") -> SimpleNamespace:
@@ -95,11 +96,11 @@ async def test_edit_returns_200_when_snapshot_refresh_fails():
 async def test_refresh_after_edit_never_raises():
     """Helper phải nuốt mọi lỗi — kể cả khi chính session factory hỏng."""
     with patch(
-        "src.api.routes.portfolio.AsyncSessionLocal",
+        "src.portfolio.eod_snapshot_service.AsyncSessionLocal",
         side_effect=RuntimeError("session factory broken"),
     ):
         # Không được raise
-        await portfolio_route._refresh_snapshot_after_commit(_FakeQuoteSvc(), "u1", "HCM")
+        await refresh_snapshot_after_commit(_FakeQuoteSvc(), "u1", "HCM")
 
 
 @pytest.mark.asyncio
@@ -117,7 +118,7 @@ async def test_refresh_after_edit_commits_isolated_session():
     refresh = AsyncMock()
     with (
         patch(
-            "src.api.routes.portfolio.AsyncSessionLocal",
+            "src.portfolio.eod_snapshot_service.AsyncSessionLocal",
             return_value=_FakeSessionCtx(),
         ),
         patch(
@@ -125,7 +126,7 @@ async def test_refresh_after_edit_commits_isolated_session():
             refresh,
         ),
     ):
-        await portfolio_route._refresh_snapshot_after_commit(_FakeQuoteSvc(), "u1", "HCM")
+        await refresh_snapshot_after_commit(_FakeQuoteSvc(), "u1", "HCM")
 
     refresh.assert_awaited_once()
     assert refresh.await_args.args[1] == "HCM"

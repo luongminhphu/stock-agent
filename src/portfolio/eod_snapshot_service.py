@@ -25,7 +25,7 @@ from typing import Any, Protocol, runtime_checkable
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.platform.db import upsert_in_session
+from src.platform.db import AsyncSessionLocal, upsert_in_session
 from src.platform.logging import get_logger
 from src.portfolio.models import Position, PositionDailySnapshot
 from src.portfolio.repository import PortfolioRepository
@@ -408,3 +408,37 @@ def _snapshot_values(position: Position, close_price: float, snap_date: date) ->
         "thesis_id": position.thesis_id,
         "created_at": datetime.now(UTC),
     }
+
+
+async def refresh_snapshot_after_commit(
+    quote_service: Any,
+    user_id: str,
+    ticker: str,
+    *,
+    position_closed: bool = False,
+) -> None:
+    """Refresh today's snapshot of ``ticker`` once a position change HAS committed.
+
+    Post-commit hook shared by every write path that changes a position
+    (buy / sell / stock adjustment / direct edit), whatever the adapter.
+
+      1. The caller commits FIRST: positions/trades are the source of truth.
+      2. This runs AFTER, on its own session, so it reads the committed position
+         and a snapshot failure (quote hang / DB error) can never roll back the trade.
+
+    Snapshots are only a close-price fallback for the dashboard; when this step
+    fails the 15:20 EOD job repairs it. Never raises.
+    """
+    try:
+        async with AsyncSessionLocal() as snap_session:
+            eod_svc = EodSnapshotService(session=snap_session, quote_service=quote_service)
+            await eod_svc.refresh_after_trade(user_id, ticker, position_closed=position_closed)
+            await snap_session.commit()
+    except Exception as exc:  # noqa: BLE001 — post-commit side effect must never raise
+        logger.warning(
+            "portfolio.snapshot_refresh_after_commit_failed",
+            ticker=ticker,
+            position_closed=position_closed,
+            error=str(exc),
+            exc_info=True,
+        )
