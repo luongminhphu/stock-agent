@@ -95,6 +95,8 @@ than **2 segments** under `src/`; pure backend PRs never carry UI changes.
 - Routes live under a router included with `dependencies=[Depends(require_api_access)]`;
   `{user_id}` must equal `OWNER_USER_ID`.
 - 5xx: `detail=hide_exc(exc, "<thông điệp tiếng Việt>")` (`api/errors.py`). Never `str(exc)`.
+- User-facing labels (API labels, Discord embeds, AI prompt wording) use the securities terms in
+  `docs/glossary.md` (English term, Vietnamese sentence).
 - v1 request bodies inherit `V1RequestModel` (`extra="forbid"`) and use the `Ticker`, `DerivCode`,
   `TickerPath`, `TickerQuery` types and the caps in `api/dto/common.py`. v2 DTOs live in
   `api/dto/v2/` on `RequestModel` and return the `{data, meta}` envelope.
