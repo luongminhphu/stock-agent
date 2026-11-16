@@ -508,9 +508,8 @@ def build_briefing_service(
     api passes its FastAPI dependencies so test overrides keep working).
 
     ``full_context=True`` adds the P&L, thesis, lessons and investor-profile sources
-    (what bot ``/morning_brief`` wires today). ``False`` is the reduced wiring the api
-    has always used (watchlist + quotes + agent only). The api keeps ``False`` until
-    the owner approves the brief-content change (audit A-22); the bot cog
+    (what bot ``/morning_brief`` wires; the api uses it too since Q6). ``False`` is the
+    reduced wiring (watchlist + quotes + agent only). The bot cog
     (``bot/commands/briefing.py``) should switch to this factory with the default.
     """
     from src.briefing.service import BriefingService  # noqa: PLC0415

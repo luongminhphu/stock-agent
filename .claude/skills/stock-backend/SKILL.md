@@ -43,7 +43,8 @@ than **2 segments** under `src/`; pure backend PRs never carry UI changes.
   take `sources=`.
 - readmodel never resolves services itself: the api route (or bot) passes `quote_service`,
   `session_factory` etc. into the query's constructor (see `readmodel/board_screen.py`).
-- Shared composition: `bootstrap.build_briefing_service(session, full_context=...)`.
+- Shared composition: `bootstrap.build_briefing_service(session, full_context=...)`; api and bot
+  both use the full context (Q6 approved).
 
 ## Readmodel
 
@@ -110,6 +111,8 @@ than **2 segments** under `src/`; pure backend PRs never carry UI changes.
   `pytest tests/characterization tests/readmodel/test_savepoint_sources.py` with
   `TEST_ON_POSTGRES=1`; the rest of the suite runs on SQLite only.
 - Money and prices stay `Float`: the Decimal migration (Q4) is deferred until approved.
+- Plan levels: `thesis.plan_service.validate_plan_levels` returns 422 unless Target > Entry
+  (owner decision, kept).
 
 ## Migrations (`migrations/versions/`)
 
