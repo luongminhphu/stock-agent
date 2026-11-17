@@ -27,7 +27,7 @@ export function rulesText(c) {
 }
 
 /** Everything the screen shows, derived once per payload (charts and text read the same numbers). */
-export function simModel(s) {
+export function simModel(s, priceBook = null) {
   const primary = s.primary === 'fade' ? 'fade' : 'base';
   const other = primary === 'base' ? 'fade' : 'base';
   const books = s.books ?? { [primary]: { open: s.open ?? null, trades: s.trades ?? [], stats: s.stats ?? {}, ticks: s.ticks ?? [] } };
@@ -40,14 +40,23 @@ export function simModel(s) {
   const dayStarts = [];
   let prev = null;
   tl.times.forEach((t, i) => { const k = ictDay(t); if (k !== prev) { dayStarts.push({ i, day: k, label: dayLabel(k) }); prev = k; } });
-  const bands = [];
-  main.side.forEach((sd, i) => {
-    if (!sd) return;
-    const last = bands[bands.length - 1];
-    if (last && last[1] === i - 1) last[1] = i; else bands.push([i, i]);
-  });
+  const bandsOf = (sides) => {
+    const out = [];
+    sides.forEach((sd, i) => {
+      if (!sd) return;
+      const last = out[out.length - 1];
+      if (last && last[1] === i - 1) last[1] = i; else out.push([i, i]);
+    });
+    return out;
+  };
+  const bands = bandsOf(main.side);
   const open = s.open ?? books[primary]?.open ?? null;
   const trades = s.trades ?? books[primary]?.trades ?? [];
+  // Price chart can show either book's entries/exits (owner: Follow/Fade switch).
+  const pxBook = priceBook && books[priceBook] ? priceBook : primary;
+  const pxOpen = pxBook === primary ? open : books[pxBook]?.open ?? null;
+  const pxTrades = pxBook === primary ? trades : books[pxBook]?.trades ?? [];
+  const pxMarkers = tradeMarkers(tl.times, pxTrades, pxOpen);
   const finite = (xs) => xs.filter((v) => v !== null && Number.isFinite(v));
   return {
     primary, other, books, open, trades,
@@ -57,6 +66,11 @@ export function simModel(s) {
     equity: main.equity, altEquity: alt?.equity ?? null, dd,
     mtmDrawdown: finite(dd).length ? Math.min(...finite(dd)) : null,
     markers: tradeMarkers(tl.times, trades, open),
+    px: {
+      book: pxBook, open: pxOpen, markers: pxMarkers,
+      bands: pxBook === primary ? bands : bandsOf(tl.books[pxBook]?.side ?? []),
+      switchable: Boolean(books[other]),
+    },
     daily: dailyPnl(trades),
     reasons: byReason(trades),
     contract: open?.contract_code ?? trades[0]?.contract_code ?? null,
@@ -70,7 +84,7 @@ function heroView(m) {
   const oPts = o ? tradePoints(o, o.mark_price) : null;
   const pf = st.profit_factor;
   return html`<div class="hero sim-hero">
-    ${kpi({ label: 'Equity', value: pnl(eq), sub: html`Realized ${fmtMoneyShort(st.total_pnl ?? 0)} · Unrealized ${fmtMoneyShort(o?.unrealized_pnl ?? 0)}` })}
+    ${kpi({ label: 'NAV', value: pnl(eq), sub: html`Realized ${fmtMoneyShort(st.total_pnl ?? 0)} · Unrealized ${fmtMoneyShort(o?.unrealized_pnl ?? 0)}` })}
     ${kpi({ label: 'Unrealized P&L', value: o ? pnl(o.unrealized_pnl) : '0',
       sub: o ? `${o.pnl_on_margin_pct != null ? `${fmtPct(o.pnl_on_margin_pct / 100)} trên Margin · ` : ''}${fmtPoints(oPts)} điểm` : 'Không có Position mở' })}
     ${kpi({ label: 'Lệnh đã đóng', value: n ? `${st.wins ?? d.wins}/${n}` : '0',
@@ -105,18 +119,18 @@ export function equityByDay(m) {
 
 function equityCard(m) {
   const P = BOOK_LABEL[m.primary], O = BOOK_LABEL[m.other];
-  if (!m.times.length) return html`<div class="card"><header><h2 id="h-eq">Equity theo thời gian</h2></header><div class="in">${noTicks}</div></div>`;
+  if (!m.times.length) return html`<div class="card"><header><h2 id="h-eq">NAV theo thời gian</h2></header><div class="in">${noTicks}</div></div>`;
   const last = (xs) => { for (let i = (xs?.length ?? 0) - 1; i >= 0; i--) if (xs[i] != null) return xs[i]; return null; };
   const first = m.equity.find((v) => v != null);
-  return html`<div class="card"><header><h2 id="h-eq">Equity theo thời gian</h2><span class="meta">${m.dayStarts.length} phiên · mốc 5 phút</span></header><div class="in">
+  return html`<div class="card"><header><h2 id="h-eq">NAV theo thời gian</h2><span class="meta">${m.dayStarts.length} phiên · mốc 5 phút</span></header><div class="in">
     <p class="chart-legend">${lineMark('ln-main')}${P} (Book chính)${m.altEquity ? html` ${lineMark('ln-alt')}${O} (so sánh)` : ''} ${lineMark('ln-dd')}Drawdown của ${P}</p>
     ${chartFigure({
       id: 'equity',
-      summary: `Equity ${P}: ${fmtSigned(first)} → ${fmtSigned(last(m.equity))} qua ${m.dayStarts.length} phiên`
+      summary: `NAV ${P}: ${fmtSigned(first)} → ${fmtSigned(last(m.equity))} qua ${m.dayStarts.length} phiên`
         + `${m.mtmDrawdown != null ? `, Drawdown sâu nhất ${fmtSigned(m.mtmDrawdown)}` : ''}`
-        + `${m.altEquity && last(m.altEquity) != null ? `. ${O}: ${fmtSigned(last(m.altEquity))}` : ''}. Equity = Realized + Unrealized P&L, đã trừ phí.`,
+        + `${m.altEquity && last(m.altEquity) != null ? `. ${O}: ${fmtSigned(last(m.altEquity))}` : ''}. NAV = Realized + Unrealized P&L, đã trừ phí.`,
       table: {
-        caption: `Equity cuối mỗi phiên, ${P} và ${O}`,
+        caption: `NAV cuối mỗi phiên, ${P} và ${O}`,
         columns: [{ key: 'day', label: 'Phiên' }, { key: 'eq', label: P, align: 'r', cell: (r) => fmtSigned(r.eq) },
           ...(m.altEquity ? [{ key: 'alt', label: O, align: 'r', cell: (r) => fmtSigned(r.alt) }] : []),
           { key: 'dd', label: `Drawdown sâu nhất (${P})`, align: 'r', cell: (r) => fmtSigned(r.dd) }],
@@ -138,16 +152,21 @@ function priceCard(m) {
   const title = `Giá ${m.contract ?? 'VN30F'} và điểm vào/ra`;
   if (!m.times.length) return html`<div class="card"><header><h2 id="h-px">${title}</h2></header><div class="in">${noTicks}</div></div>`;
   const ps = m.price.filter((v) => v != null);
-  const inWindow = m.markers.filter((k) => k.kind === 'win' || k.kind === 'loss').length;
-  const exits = m.markers.filter((k) => k.kind === 'win' || k.kind === 'loss');
-  return html`<div class="card"><header><h2 id="h-px">${title}</h2><span class="meta">Book chính: ${BOOK_LABEL[m.primary]}</span></header><div class="in">
+  const px = m.px;
+  const exits = px.markers.filter((k) => k.kind === 'win' || k.kind === 'loss');
+  const inWindow = exits.length;
+  const bookLabel = (b) => `${BOOK_LABEL[b]}${b === m.primary ? ' · chính' : ''}`;
+  const switcher = px.switchable
+    ? html`<div class="filters px-book" role="group" aria-label="Xem lệnh của Book">${[m.primary, m.other].map((b) => html`<button type="button" class="btn" data-price-book="${b}" aria-pressed="${String(b === px.book)}">${bookLabel(b)}</button>`)}</div>`
+    : html`<span class="meta">Book chính: ${BOOK_LABEL[m.primary]}</span>`;
+  return html`<div class="card"><header><h2 id="h-px">${title}</h2>${switcher}</header><div class="in">
     <p class="chart-legend">${entryMark('up')}Entry Long ${entryMark('down')}Entry Short ${winMark}Đóng có lãi ${lossMark}Đóng lỗ / hoà ${bandMark}Đang giữ Position</p>
     ${chartFigure({
       id: 'sim-price',
       summary: `Giá ${m.contract ?? ''} ${pt(ps[0])} → ${pt(ps[ps.length - 1])} (thấp ${pt(Math.min(...ps))}, cao ${pt(Math.max(...ps))}) · ${inWindow} lệnh đóng trong khung này`
-        + `${m.open ? ` · Position mở: ${side(m.open.side)[1]} @ ${pt(m.open.entry_price)}, Stop-loss ${pt(m.open.stop_price)}, Target ${pt(m.open.target_price)}` : ''}.`,
+        + `${px.open ? ` · Position mở: ${side(px.open.side)[1]} @ ${pt(px.open.entry_price)}, Stop-loss ${pt(px.open.stop_price)}, Target ${pt(px.open.target_price)}` : ''} · lệnh của ${BOOK_LABEL[px.book]}.`,
       table: {
-        caption: 'Lệnh đóng trong khung biểu đồ',
+        caption: `Lệnh đóng trong khung biểu đồ · ${BOOK_LABEL[px.book]}`,
         columns: [
           { key: 'a', label: 'Đóng lúc', cell: (k) => `${fmtDate(k.trade.exit_at)} ${fmtTime(k.trade.exit_at)}` },
           { key: 's', label: 'Chiều', cell: (k) => side(k.trade.side)[1] },
@@ -205,7 +224,7 @@ export function compareCard(m) {
   const S = (k) => m.books[k]?.stats ?? {};
   const D = Object.fromEntries(keys.map((k) => [k, tradeStats(m.books[k]?.trades ?? [])]));
   const rows = [
-    { label: 'Equity hiện tại', cell: (k) => pnl(equityNow(m.books[k]), true) },
+    { label: 'NAV hiện tại', cell: (k) => pnl(equityNow(m.books[k]), true) },
     { label: 'Realized P&L', cell: (k) => pnl(S(k).total_pnl ?? 0, true) },
     { label: 'Lệnh có lãi', cell: (k) => (S(k).trades ? `${S(k).wins}/${S(k).trades}` : '0') },
     { label: 'Win rate', cell: (k) => (S(k).trades ? html`${fmtPct(S(k).win_rate, { sign: false, digits: 0 })}<small>n = ${S(k).trades}</small>` : '—') },

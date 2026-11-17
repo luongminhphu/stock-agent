@@ -23,7 +23,7 @@ function drawCharts(body, m) {
   if (eq && m.times.length) {
     off.push(timelineChart(eq, {
       times: m.times, dayStarts: m.dayStarts,
-      label: `Equity của ${P}${m.altEquity ? ` và ${O}` : ''} theo thời gian, kèm Drawdown`,
+      label: `NAV của ${P}${m.altEquity ? ` và ${O}` : ''} theo thời gian, kèm Drawdown`,
       panels: [
         { height: 220, zero: true, minSpan: 1e6, fmt: (v) => fmtMoneyShort(v),
           series: [
@@ -43,12 +43,12 @@ function drawCharts(body, m) {
   const px = body.querySelector('[data-chart="sim-price"]');
   if (px && m.times.length) {
     const byIndex = new Map();
-    for (const k of m.markers) byIndex.set(k.i, [...(byIndex.get(k.i) ?? []), k]);
+    for (const k of m.px.markers) byIndex.set(k.i, [...(byIndex.get(k.i) ?? []), k]);
     const side = (s) => (s === 'SHORT' ? 'Short' : 'Long');
     off.push(timelineChart(px, {
       times: m.times, dayStarts: m.dayStarts,
-      label: `Giá ${m.contract ?? 'VN30F'} theo mốc 5 phút, có điểm vào và ra lệnh của ${P}`,
-      panels: [{ height: 260, minSpan: 4, fmt: pts0, ticks: 5, bands: m.bands, levels: priceLevels(m.open), markers: m.markers,
+      label: `Giá ${m.contract ?? 'VN30F'} theo mốc 5 phút, có điểm vào và ra lệnh của ${BOOK_LABEL[m.px.book]}`,
+      panels: [{ height: 260, minSpan: 4, fmt: pts0, ticks: 5, bands: m.px.bands, levels: priceLevels(m.px.open), markers: m.px.markers,
         series: [{ values: m.price, color: '--chart-ink', width: 2 }] }],
       tip: (i) => [
         `${at(m.times[i])} · ${pt1(m.price[i])}`,
@@ -78,15 +78,24 @@ export function mount(el) {
   const body = el.querySelector('[data-body]');
   const store = createStore((_, signal) => get('/api/v1/derivatives/sim', { signal }), { isEmpty: () => false });
   let disposeCharts = () => {};
-  const unsubscribe = store.subscribe((state) => {
+  let priceBook = null; // Follow/Fade switch of the price chart; null = primary book
+  const draw = (state) => {
     disposeCharts();
     disposeCharts = () => {};
     if (renderState(body, state, { onRetry: () => store.load(), rows: 6 })) return;
-    const m = simModel(state.data);
+    const m = simModel(state.data, priceBook);
     render(body, simView(state.data, Date.now(), m));
     disposeCharts = drawCharts(body, m);
-  });
+  };
+  const unsubscribe = store.subscribe(draw);
   const onClick = (e) => {
+    const pb = e.target.closest('[data-price-book]');
+    if (pb) {
+      priceBook = pb.dataset.priceBook;
+      draw(store.state);
+      body.querySelector(`[data-price-book="${priceBook}"]`)?.focus();
+      return;
+    }
     const config = store.state.data?.config;
     if (!config) return;
     const reload = () => store.load();

@@ -117,7 +117,7 @@ test('sim view with 0 closed trades: signed open P&L, empty-state sentences, cha
     open: OPEN, trades: [], stats: { trades: 0, wins: 0, total_pnl: 0, max_drawdown: 0, profit_factor: null }, ticks: TICKS,
     books: { base: { open: OPEN, trades: [], stats: { trades: 0, total_pnl: 0, max_drawdown: 0 }, ticks: TICKS }, fade: { open: null, trades: [], stats: { trades: 0, total_pnl: 0, max_drawdown: 0 }, ticks: [] } } };
   const out = String(simView(s, parseAt(T('17T04:15:00Z'))));
-  assert.match(out, /Equity<\/div><div class="big num"><span class="pnl up">\+2\.640\.000/);
+  assert.match(out, /NAV<\/div><div class="big num"><span class="pnl up">\+2\.640\.000/);
   assert.match(out, /Unrealized P&amp;L[\s\S]*\+1,3% trên Margin · \+4,4 điểm/);
   assert.match(out, /Thống kê có sau lệnh đóng đầu tiên/);
   assert.match(out, /data-chart="equity"/);
@@ -152,4 +152,21 @@ test('equity table fallback: one row per session, newest first', () => {
   const m = simModel({ primary: 'base', books: { base: { ticks: [
     { at: T('16T02:00:00Z'), price: 1, equity: 100 }, { at: T('16T03:00:00Z'), price: 1, equity: 50 }, { at: T('17T02:00:00Z'), price: 1, equity: 300 }] } } });
   assert.deepEqual(equityByDay(m).map((r) => [r.day, r.eq, r.dd]), [['17/11', 300, 0], ['16/11', 50, -50]]);
+});
+
+test('price chart switches between Follow and Fade trades (owner: Follow/Fade switch)', () => {
+  const ticks = [{ at: T('16T02:00:00Z'), price: 1850, equity: 0 }, { at: T('17T02:00:00Z'), price: 1860, equity: 0 }];
+  const s = { primary: 'base', open: null, trades: [], stats: {},
+    books: { base: { open: null, trades: [], stats: {}, ticks }, fade: { open: null, trades: TRADES, stats: {}, ticks } } };
+  const def = simModel(s);
+  assert.equal(def.px.book, 'base');
+  assert.equal(def.px.switchable, true);
+  const fade = simModel(s, 'fade');
+  assert.equal(fade.px.book, 'fade');
+  assert.ok(fade.px.markers.length >= def.px.markers.length);
+  assert.equal(simModel(s, 'nope').px.book, 'base');
+  const out = String(simView(s, 0, fade));
+  assert.match(out, /data-price-book="base" aria-pressed="false">Follow · chính/);
+  assert.match(out, /data-price-book="fade" aria-pressed="true">Fade/);
+  assert.match(out, /Lệnh đóng trong khung biểu đồ · Fade/);
 });

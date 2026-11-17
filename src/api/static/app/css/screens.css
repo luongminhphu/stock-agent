@@ -133,6 +133,8 @@
   .sim-main { grid-column: span 8; } .sim-side { grid-column: span 4; } .sim-third { grid-column: span 4; } .sim-wide { grid-column: 1 / -1; }
   .sim .pnl { font-family: var(--font-num); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .sim-empty { padding: var(--s5) 0; }
+  .sim .px-book { margin: 0 0 0 auto; }
+  .sim .px-book .btn { min-height: 32px; padding-block: 0; font-size: var(--fs-sm); }
   .chart-legend { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s3); font-size: var(--fs-xs); color: var(--text-muted); margin-bottom: var(--s2); }
   .chart-legend .legend-mark { margin-right: 0; }
   .chart-legend .legend-mark + .legend-mark { margin-left: 0; }
