@@ -127,9 +127,10 @@
   .sim .sim-hero { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--s3); margin-top: var(--s4); }
   .sim .sim-hero .kpi { padding: var(--s3) var(--s4); }
   .sim .sim-hero .big { font-size: var(--fs-xl); overflow-wrap: anywhere; }
-  .sim-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--s4); align-items: start; }
-  .sim-grid > * { min-width: 0; display: grid; gap: var(--s4); }
-  .sim-main { grid-column: span 8; } .sim-side { grid-column: span 4; } .sim-wide { grid-column: 1 / -1; }
+  .sim-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--s4); align-items: stretch; }
+  .sim-grid > * { min-width: 0; display: grid; }
+  .sim-grid > * > .card { height: 100%; margin: 0; }
+  .sim-main { grid-column: span 8; } .sim-side { grid-column: span 4; } .sim-third { grid-column: span 4; } .sim-wide { grid-column: 1 / -1; }
   .sim .pnl { font-family: var(--font-num); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .sim-empty { padding: var(--s5) 0; }
   .chart-legend { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s3); font-size: var(--fs-xs); color: var(--text-muted); margin-bottom: var(--s2); }
@@ -226,7 +227,8 @@
     .hero { grid-template-columns: repeat(2, 1fr); }
     .sim .sim-hero { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .sim-main, .sim-side { grid-column: 1 / -1; }
-    .sim-side { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .sim-third { grid-column: span 6; }
+    .sim-third.sim-cmp-cell { grid-column: 1 / -1; }
   }
   @media (max-width: 1180px) {
     .span-4, .span-5, .span-7, .span-8 { grid-column: span 12; }
@@ -242,7 +244,7 @@
     .sim .sim-hero { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); }
     .sim .sim-hero .kpi { padding: var(--s3); }
     .sim .sim-hero .big { font-size: var(--fs-lg); }
-    .sim-side { grid-template-columns: minmax(0, 1fr); }
+    .sim-third { grid-column: 1 / -1; }
     .reasons li { grid-template-columns: minmax(0, 1fr) auto auto; row-gap: var(--s1); }
     .reasons .reason-bar { grid-column: 1 / -1; grid-row: 2; }
     .plan-list { grid-template-columns: minmax(0, 1fr); }

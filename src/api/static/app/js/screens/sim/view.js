@@ -285,10 +285,11 @@ export function simView(s, now = Date.now(), model = simModel(s)) {
     ${heroView(m)}
     <div class="sim-grid">
       <div class="sim-main">${equityCard(m)}</div>
-      <div class="sim-side">${openCard(m, now)}${compareCard(m)}</div>
+      <div class="sim-side">${openCard(m, now)}</div>
       <div class="sim-wide">${priceCard(m)}</div>
-      <div class="sim-main">${dailyCard(m)}</div>
-      <div class="sim-side">${reasonsCard(m)}</div>
+      <div class="sim-third sim-cmp-cell">${compareCard(m)}</div>
+      <div class="sim-third">${reasonsCard(m)}</div>
+      <div class="sim-third">${dailyCard(m)}</div>
       <div class="sim-wide">${tradesCard(m.trades)}</div>
     </div>
     <p class="footnote">Simulator chạy trên giá thật, không đặt lệnh thật. Đây là kết quả đã qua của Simulator, không phải dự báo.
