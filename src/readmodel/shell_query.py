@@ -16,8 +16,9 @@ from __future__ import annotations
 import unicodedata
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any, Protocol
+from zoneinfo import ZoneInfo
 
 from src.platform.logging import get_logger
 
@@ -32,6 +33,14 @@ STRIP_SYMBOLS: tuple[tuple[str, str], ...] = (
 )
 
 SEARCH_LIMIT_MAX = 20
+
+_ICT = ZoneInfo("Asia/Ho_Chi_Minh")
+
+
+def _aware(ts: datetime) -> datetime:
+    """Quote timestamps from the broker adapters are naive exchange-local (ICT) times;
+    daily-bar fallbacks are aware UTC. Normalise to aware UTC so they can be compared."""
+    return (ts.replace(tzinfo=_ICT) if ts.tzinfo is None else ts).astimezone(UTC)
 
 
 @dataclass(frozen=True)
@@ -81,7 +90,7 @@ def strip_items(quotes: Iterable[_QuoteLike]) -> list[StripItem]:
                 price=float(q.price),
                 change=float(q.change),
                 change_ratio=round(float(q.change_pct) / 100, 6),
-                at=q.timestamp,
+                at=_aware(q.timestamp),
             )
         )
     return items

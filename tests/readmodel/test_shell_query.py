@@ -122,3 +122,31 @@ async def test_market_strip_falls_back_to_daily_bars_for_indices() -> None:
     assert vni.price == 1748.13
     assert vni.change == pytest.approx(13.2)
     assert vni.change_ratio == pytest.approx(13.2 / 1734.93, abs=1e-6)
+
+
+async def test_market_strip_mixes_naive_quote_time_with_bar_fallback() -> None:
+    """Prod 500 (17/11/2026): VN30F1M came with a naive exchange-local timestamp, the
+    indices from daily bars with aware UTC — max(at) raised TypeError. Every item's
+    ``at`` is now aware UTC; naive quote times are read as ICT."""
+    from datetime import date, timedelta
+    from types import SimpleNamespace
+
+    naive_ict = datetime(2026, 11, 17, 13, 15)  # 13:15 ICT = 06:15 UTC
+
+    class Quotes:
+        async def get_bulk_quotes(self, tickers: list[str]) -> list[Q]:
+            return [Q("VN30F1M", 1851.0, 2.0, 0.11, timestamp=naive_ict)]
+
+    class Bars:
+        async def get_candles(self, symbol, start, end):  # type: ignore[no-untyped-def]
+            d = date.today()
+            return [
+                SimpleNamespace(date=d - timedelta(days=1), close=1700.0),
+                SimpleNamespace(date=d, close=1710.0),
+            ]
+
+    items = await market_strip(Quotes(), Bars())
+    assert all(i.at.tzinfo is not None for i in items)
+    fut = next(i for i in items if i.symbol == "VN30F1M")
+    assert fut.at == datetime(2026, 11, 17, 6, 15, tzinfo=UTC)
+    assert max(i.at for i in items)  # comparable: no TypeError
