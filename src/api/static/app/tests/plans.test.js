@@ -58,7 +58,7 @@ test('sim: status, natural frequency of trades, trades table', () => {
   assert.match(out, /data-sim-toggle>Tắt Simulator/);
   assert.match(out, /Take-profit<\/td>/);
   assert.doesNotMatch(out, /dashboard/);
-  assert.match(out, /7\/12[\s\S]*lệnh có lãi/);
+  assert.match(out, /7\/12[\s\S]*có lãi · Win rate/);
   assert.match(out, /Không có Position Simulator nào đang mở/);
   assert.match(out, /▼<\/span> Short · 1 HĐ[\s\S]*1\.360,0 → 1\.345,0[\s\S]*1\.460\.000/);
 });
