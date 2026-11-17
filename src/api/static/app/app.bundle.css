@@ -405,9 +405,64 @@
   .advice .notes { margin-top: 0; }
   .detail .row-actions { margin-top: var(--s1); }
   .sim-status { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; margin-bottom: var(--s4); }
-  .sim .hero { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .sim .card { margin-top: var(--s4); }
-  .sim td small { display: block; color: var(--text-muted); }
+  
+  .sim .sim-hero { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--s3); margin-top: var(--s4); }
+  .sim .sim-hero .kpi { padding: var(--s3) var(--s4); }
+  .sim .sim-hero .big { font-size: var(--fs-xl); overflow-wrap: anywhere; }
+  .sim-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--s4); align-items: stretch; }
+  .sim-grid > * { min-width: 0; display: grid; }
+  .sim-grid > * > .card { height: 100%; margin: 0; }
+  .sim-main { grid-column: span 8; } .sim-side { grid-column: span 4; } .sim-third { grid-column: span 4; } .sim-wide { grid-column: 1 / -1; }
+  .sim .pnl { font-family: var(--font-num); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .sim-empty { padding: var(--s5) 0; }
+  .sim .px-book { margin: 0 0 0 auto; }
+  .sim .px-book .btn { min-height: 32px; padding-block: 0; font-size: var(--fs-sm); }
+  .chart-legend { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s3); font-size: var(--fs-xs); color: var(--text-muted); margin-bottom: var(--s2); }
+  .chart-legend .legend-mark { margin-right: 0; }
+  .chart-legend .legend-mark + .legend-mark { margin-left: 0; }
+  .legend-line { width: 20px; }
+  .legend-line path { fill: none; stroke-width: 2; stroke-linecap: round; }
+  .legend-line.ln-main path { stroke: var(--chart-ink); }
+  .legend-line.ln-alt path { stroke: var(--graphic); stroke-dasharray: 5 3; }
+  .legend-line.ln-dd path { stroke: var(--down); stroke-width: 6; stroke-opacity: 0.35; }
+  .legend-mark .entry { fill: var(--chart-ink); }
+  .legend-mark .band { fill: var(--chart-ink); fill-opacity: 0.12; stroke: var(--graphic); stroke-width: 1; }
+  .chart-tip--multi { white-space: pre-line; line-height: 1.5; z-index: 1; }
+  .sim-open-head { font-size: var(--fs-md); }
+  .sim-open-pnl { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s1) var(--s3); margin: var(--s2) 0 var(--s4); }
+  .sim-open-pnl .big { font: 600 var(--fs-xl)/1.1 var(--font-num); }
+  .sim-open-pnl .muted { font-size: var(--fs-sm); }
+  
+  .gauge { --entry: 0.5; --mark: 0.5; margin-bottom: var(--s2); }
+  .gauge-row { position: relative; height: 20px; }
+  .gauge-row > span { position: absolute; top: 0; width: 120px; text-align: center; font-size: var(--fs-xs); white-space: nowrap;
+    left: clamp(0px, calc(var(--pos) * 100% - 60px), calc(100% - 120px)); }
+  .gauge-mark-label { --pos: var(--mark); font-weight: 600; color: var(--text); }
+  .gauge-entry-label { --pos: var(--entry); color: var(--text-muted); }
+  .gauge-track { position: relative; height: 10px; margin: var(--s1) 0; border-radius: 99px; border: 1px solid var(--graphic);
+    background: linear-gradient(to right, color-mix(in oklab, var(--down) 22%, var(--surface)) 0 calc(var(--entry) * 100%),
+      color-mix(in oklab, var(--up) 22%, var(--surface)) calc(var(--entry) * 100%) 100%); }
+  .gauge-entry { position: absolute; top: -5px; bottom: -5px; width: 2px; left: calc(var(--entry) * 100% - 1px); background: var(--text-muted); }
+  .gauge-mark { position: absolute; top: 50%; width: 18px; height: 18px; left: clamp(9px, calc(var(--mark) * 100%), calc(100% - 9px)); transform: translate(-50%, -50%);
+    border-radius: 50%; background: var(--chart-ink); border: 3px solid var(--surface); box-shadow: 0 0 0 1px var(--graphic); }
+  .gauge-ends { display: flex; justify-content: space-between; gap: var(--s3); margin-top: var(--s1); }
+  .gauge-ends span { display: grid; font-size: var(--fs-sm); }
+  .gauge-ends span:last-child { text-align: right; }
+  .gauge-ends small { font-size: var(--fs-xs); color: var(--text-muted); }
+  .gauge-dist { font-size: var(--fs-sm); color: var(--text-muted); }
+  .gauge-dist b { color: var(--text); font-weight: 600; }
+  .sim-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2) var(--s4); margin: var(--s4) 0 0; padding-top: var(--s3); border-top: 1px solid var(--rule); }
+  .sim-facts dt { font-size: var(--fs-xs); color: var(--text-muted); }
+  .sim-facts dd { margin: 0; font-size: var(--fs-sm); }
+  .sim-cmp :is(th, td) { padding-inline: var(--s2); }
+  .sim-cmp tbody th { font-size: var(--fs-sm); }
+  .sim-cmp td { white-space: nowrap; }
+  .reasons { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s3); }
+  .reasons li { display: grid; grid-template-columns: 9.5em minmax(48px, 1fr) auto 5.5em; gap: var(--s3); align-items: center; font-size: var(--fs-sm); }
+  .reasons .r { text-align: right; }
+  .reason-bar { height: 10px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+  .reason-bar i { display: block; height: 100%; width: calc(var(--f) * 100%); background: var(--graphic); border-radius: 99px; }
+  .sim :is(td, th) small { display: block; color: var(--text-muted); font-size: var(--fs-xs); font-weight: 400; }
 
   
   .form { display: grid; gap: var(--s4); }
@@ -454,6 +509,10 @@
 
   @media (max-width: 1180px) {
     .hero { grid-template-columns: repeat(2, 1fr); }
+    .sim .sim-hero { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .sim-main, .sim-side { grid-column: 1 / -1; }
+    .sim-third { grid-column: span 6; }
+    .sim-third.sim-cmp-cell { grid-column: 1 / -1; }
   }
   @media (max-width: 1180px) {
     .span-4, .span-5, .span-7, .span-8 { grid-column: span 12; }
@@ -465,7 +524,13 @@
     .board .num-table--stack tr { grid-template-columns: 1fr auto; padding: var(--s3) var(--s4); }
     .board .num-table--stack td:nth-child(3), .board .num-table--stack td:nth-child(4), .board .num-table--stack td:nth-child(5) { grid-column: 1 / -1; }
     .tk-title { font-size: var(--fs-2xl); }
-    .derivatives .hero, .sim .hero { grid-template-columns: minmax(0, 1fr); }
+    .derivatives .hero { grid-template-columns: minmax(0, 1fr); }
+    .sim .sim-hero { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); }
+    .sim .sim-hero .kpi { padding: var(--s3); }
+    .sim .sim-hero .big { font-size: var(--fs-lg); }
+    .sim-third { grid-column: 1 / -1; }
+    .reasons li { grid-template-columns: minmax(0, 1fr) auto auto; row-gap: var(--s1); }
+    .reasons .reason-bar { grid-column: 1 / -1; grid-row: 2; }
     .plan-list { grid-template-columns: minmax(0, 1fr); }
     .field-row, .field-row.three { grid-template-columns: 1fr; }
     .field :is(input:not([type=checkbox], [type=radio]), select, textarea) { min-height: 44px; font-size: 16px; }

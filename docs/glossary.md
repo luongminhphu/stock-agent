@@ -121,6 +121,16 @@ Bảng này là nguồn sự thật duy nhất. Thêm thuật ngữ mới thì t
 | Tích cực / Tiêu cực | Positive / Negative |
 | Kiểm chứng (độ chính xác) | Backtest / Accuracy |
 
+### Hiệu quả giao dịch (Simulator)
+
+| Tiếng Việt (cũ) | English |
+|---|---|
+| Giá trị tài khoản (Realized + Unrealized P&L) | NAV (không dùng “Equity”) |
+| Tỷ lệ thắng | Win rate (luôn kèm `n`) |
+| Hệ số lãi/lỗ | Profit factor |
+| Lãi kỳ vọng mỗi lệnh | Expectancy |
+| Sụt giảm (lớn nhất) | Drawdown / Max drawdown |
+
 ## Giữ tiếng Việt
 
 Không phải thuật ngữ chuyên ngành, giữ nguyên tiếng Việt: Hôm nay, Nhật ký (quyết định), Bài học,

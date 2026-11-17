@@ -42,3 +42,15 @@ export function autoRender(host, draw) {
 export const FONT = 12;
 
 export const axisLabel = (v) => fmtPrice(Math.round(v / 500) * 500);
+
+/** About `count` round tick values covering [lo, hi] (1·2·2.5·5 steps). Pure. */
+export function niceTicks(lo, hi, count = 4) {
+  if (!Number.isFinite(lo) || !Number.isFinite(hi)) return [];
+  if (lo === hi) { lo -= 1; hi += 1; }
+  const raw = (hi - lo) / Math.max(1, count);
+  const mag = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw * (1 - 1e-9));
+  const out = [];
+  for (let v = Math.floor(lo / step + 1e-9) * step; v < hi + step * 0.999; v += step) out.push(Math.round(v / step) * step);
+  return out;
+}
