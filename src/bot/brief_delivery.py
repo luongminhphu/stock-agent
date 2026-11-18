@@ -47,7 +47,7 @@ class DiscordBriefDelivery:
         return True
 
     async def deliver(self, brief: Any, *, phase: str) -> None:
-        from src.bot.commands.briefing import build_brief_embed
+        from src.bot.commands.briefing import build_brief_embeds
 
         channel_id = self._channels.get(phase)
         channel = self._client.get_channel(channel_id) if self._client and channel_id else None
@@ -55,6 +55,8 @@ class DiscordBriefDelivery:
             logger.warning("brief_delivery.channel_not_found", channel_id=channel_id, phase=phase)
             return
 
-        embed = build_brief_embed(brief, phase=phase)
-        await channel.send(embed=embed)  # type: ignore[union-attr]
-        logger.info("brief_delivery.sent", phase=phase, channel_id=channel_id)
+        # One embed per message: each page fits Discord's per-message limits on its own.
+        embeds = build_brief_embeds(brief, phase=phase)
+        for embed in embeds:
+            await channel.send(embed=embed)  # type: ignore[union-attr]
+        logger.info("brief_delivery.sent", phase=phase, channel_id=channel_id, pages=len(embeds))

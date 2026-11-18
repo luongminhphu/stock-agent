@@ -36,7 +36,7 @@ sync (`market.corporate_actions_sync`, 17:30) keeps its JobSpec and `@guarded` i
 
 - `/thesis aggregate` (`commands/thesis_crud.py`) still fetches prices and positions itself
   before calling `DashboardService` (audit A-21).
-- `commands/briefing.py` and `briefing/briefing_listener.py` still wire `BriefingService` by hand
-  instead of `platform.bootstrap.build_briefing_service` (A-22).
+- `briefing/briefing_listener.py` still wires `BriefingService` by hand instead of
+  `platform.bootstrap.build_briefing_service` (A-22); `commands/briefing.py` uses the factory.
 - The "unlock date in the future" rule of `/position_lock` lives only in the cog (A-20).
 - Reminders are sent first and committed once at the end (`watchlist/jobs.py`, S-12).
