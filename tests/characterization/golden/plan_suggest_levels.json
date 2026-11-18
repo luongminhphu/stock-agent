@@ -3,14 +3,14 @@
   "review_by": "2027-05-15",
   "stop_note": "Các lần trước mã có max drawdown trung bình 9% khi nắm giữ; đặt sâu hơn một chút (11%) để không bị văng ra vì dao động bình thường.",
   "stop_price": 105260.0,
-  "target_note": "Một nửa số lần trước lãi ít nhất 8% sau 6 tháng.",
+  "target_note": "Một nửa số lần trước lãi ít nhất 8% sau 60 phiên (~3 tháng).",
   "target_price": 127200.0
  },
  {
   "review_by": "2027-05-15",
   "stop_note": "Các lần trước mã có max drawdown trung bình 7% khi nắm giữ; đặt sâu hơn một chút (8%) để không bị văng ra vì dao động bình thường.",
   "stop_price": 23040.0,
-  "target_note": "Base rate cho thấy đa số lần không lãi sau 6 tháng; Target này chỉ đạt ở 10% trường hợp tốt nhất — cân nhắc kỹ trước khi mua.",
+  "target_note": "Base rate cho thấy đa số lần không lãi sau 60 phiên (~3 tháng); Target này chỉ đạt ở 10% trường hợp tốt nhất — cân nhắc kỹ trước khi mua.",
   "target_price": 28920.0
  },
  {

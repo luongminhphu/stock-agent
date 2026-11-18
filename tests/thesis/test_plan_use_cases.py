@@ -1,6 +1,6 @@
 """A-09 / A-10 / A-11: plan rules and orchestration live in thesis.plan_service.
 
-Covers create_plan level validation, suggest_for_ticker (quote fallback, 120-session
+Covers create_plan level validation, suggest_for_ticker (quote fallback, 60-session
 horizon, tick rounding, typed errors), evaluate_one and evaluate_open_sorted.
 """
 
@@ -29,7 +29,7 @@ TODAY = date(2026, 11, 10)
 
 
 def _report(t: str) -> BaseRateReport:
-    o = Outcome(120, 10, 0.6, 0.6, 0.5, 0.1, 0.5, 0.7, 0.08, -0.1, 0.25, 0.02, -0.10)
+    o = Outcome(60, 10, 0.6, 0.6, 0.5, 0.1, 0.5, 0.7, 0.08, -0.1, 0.25, 0.02, -0.10)
     return BaseRateReport(
         ticker=t,
         as_of=TODAY,
@@ -37,7 +37,7 @@ def _report(t: str) -> BaseRateReport:
         matched_on=("valuation",),
         dropped=(),
         matching_days=30,
-        outcomes={120: o},
+        outcomes={60: o},
         analogs=[],
         suggestion="NGHIENG_MUA",
         confidence="trung_binh",
@@ -215,7 +215,7 @@ async def test_explain_plan_feeds_view_and_baserate_facts(session) -> None:  # t
     assert out == "explained"
     [(plan, facts)] = ex.calls
     assert plan["id"] == p.id and plan["light"] == "do"
-    assert isinstance(facts, BaseRateFacts) and facts.outcomes[0].horizon == 120
+    assert isinstance(facts, BaseRateFacts) and facts.outcomes[0].horizon == 60
 
 
 @pytest.mark.asyncio

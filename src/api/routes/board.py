@@ -4,8 +4,8 @@ Owner: api segment (adapter mỏng). Logic ở readmodel.position_board.
 
 Endpoints:
     GET /board — các mã đang nắm + các mã trong watchlist của người dùng, mỗi mã kèm
-                 trạng thái, xác suất tiền lệ 60/120 phiên, lợi thế so với nền, độ tin
-                 cậy, gợi ý; mã đang nắm thêm lãi/lỗ, tỉ trọng, mức sụt so với tiền lệ.
+                 trạng thái, xác suất tiền lệ 60 phiên (và 20 phiên), lợi thế so với
+                 nền, độ tin cậy, gợi ý; mã đang nắm thêm lãi/lỗ, tỉ trọng, mức sụt so với tiền lệ.
 """
 
 from __future__ import annotations
