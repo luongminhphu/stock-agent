@@ -18,6 +18,7 @@ from src.ai.schemas._base import PortfolioRiskNote, RiskLevel, Verdict, _coerce_
 from src.ai.schemas.briefing import (
     ActionPriority,
     ActionQueue,
+    BriefExtremesExplanation,
     BriefOutput,
     MarketSentiment,
     PortfolioPositionBrief,
@@ -80,6 +81,7 @@ __all__ = [
     "WatchlistTickerSummary",
     "PortfolioPositionBrief",
     "BriefOutput",
+    "BriefExtremesExplanation",
     "StockAnalysisOutput",
     "SuggestedAssumption",
     "SuggestedCatalyst",
