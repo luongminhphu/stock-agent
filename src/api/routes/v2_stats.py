@@ -7,7 +7,7 @@ method and maps the ``src.stats`` result to the two-layer DTO of ``dto/v2/stats.
 Endpoints (mounted under /api/v2, owner-only via ``require_api_access``):
     GET  /stats/{ticker}/baserate?condition=<json>&horizons=5,20,60,250
          Forward returns after a ``stats.conditions`` condition vs every day. Without
-         ``condition`` the preset ``DEFAULT_CONDITION`` (close above MA200) is used and
+         ``condition`` the preset ``DEFAULT_CONDITION`` (every session, no filter) is used and
          ``data.default_condition`` is true. Invalid JSON/condition → 422 INVALID_CONDITION.
     GET  /stats/{ticker}/drawdown | /valuation | /volregime | /seasonality
     GET  /stats/{ticker}/liquidity?position_value=<VND>
@@ -78,7 +78,7 @@ from src.stats.conditions import Condition, parse_condition
 
 router = APIRouter(prefix="/stats", tags=["v2-stats"])
 
-DEFAULT_CONDITION: dict[str, Any] = {"type": "price_vs_ma", "window": 200, "side": "above"}
+DEFAULT_CONDITION: dict[str, Any] = {"type": "always"}
 DEFAULT_HORIZONS = "5,20,60,250"
 MAX_HORIZONS = 6
 MAX_HORIZON = 250
