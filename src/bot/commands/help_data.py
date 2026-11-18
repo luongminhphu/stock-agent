@@ -170,12 +170,12 @@ HELP_DATA: dict[str, GroupEntry] = {
         "commands": [
             {
                 "usage": "/buy <ticker> <qty> <price> [note]",
-                "description": "Ghi nhận lệnh Buy vào Portfolio. Tự động tính Avg cost khi Buy thêm.",
+                "description": "Ghi nhận lệnh mua vào Portfolio. Tự động tính Avg cost khi mua thêm.",
                 "example": "/buy VCB 1000 85000",
             },
             {
                 "usage": "/sell <ticker> <qty> <price> [note]",
-                "description": "Ghi nhận lệnh Sell. Hiển thị Realized P&L ngay sau khi Sell.",
+                "description": "Ghi nhận lệnh bán. Hiển thị Realized P&L ngay sau khi bán.",
                 "example": "/sell VCB 500 92000",
             },
             {
@@ -231,7 +231,7 @@ HELP_DATA: dict[str, GroupEntry] = {
             {
                 "usage": "/watchlist alert <ticker> <condition> <threshold>",
                 "description": (
-                    "Đặt Alert giá/thay đổi/Volume. Condition: "
+                    "Đặt Alert giá/thay đổi/khối lượng. Condition: "
                     "`price_above`, `price_below`, `change_pct_up`, `change_pct_down`, `volume_spike`."
                 ),
                 "example": "/watchlist alert HPG price_above 55000",
@@ -239,12 +239,12 @@ HELP_DATA: dict[str, GroupEntry] = {
             {
                 "usage": "/pretrade <ticker> [action] [quantity]",
                 "description": (
-                    "Pre-trade check cho lệnh sắp đặt (Buy / Sell / Giảm / Giữ): đối chiếu Thesis "
+                    "Pre-trade check cho lệnh sắp đặt (Mua / Bán / Giảm / Giữ): đối chiếu Thesis "
                     "đang active, Signal scan, brief gần nhất, Market chung và Position "
                     "hiện tại. Output: GO / KHÔNG NÊN cho đúng lệnh đó + vấn đề cần xử lý "
-                    "+ lộ trình điều kiện + Position sizing (khi Buy)."
+                    "+ lộ trình điều kiện + Position sizing (khi mua)."
                 ),
-                "example": "/pretrade HPG action:Sell toàn bộ quantity:1000",
+                "example": "/pretrade HPG action:Bán toàn bộ quantity:1000",
             },
         ],
     },

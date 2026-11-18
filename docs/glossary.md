@@ -31,11 +31,7 @@ Bảng này là nguồn sự thật duy nhất. Thêm thuật ngữ mới thì t
 | Theo dõi / Danh sách theo dõi | Watchlist |
 | Mã / Mã cổ phiếu | Ticker |
 | Vị thế | Position |
-| Đang nắm | Holding |
-| Mua / Bán | Buy / Sell |
 | Mua (phái sinh) / Bán (phái sinh) | Long / Short |
-| Khối lượng | Volume (số cổ phiếu trong lệnh/vị thế: `Qty`) |
-| Giá trị giao dịch | Turnover |
 | Giá vốn (bình quân) | Avg cost |
 | Giá vào | Entry |
 | Giá khớp / giá thực hiện | Fill price |
@@ -45,16 +41,10 @@ Bảng này là nguồn sự thật duy nhất. Thêm thuật ngữ mới thì t
 | Lãi/lỗ | P&L |
 | Lãi/lỗ tạm tính | Unrealized P&L |
 | Lãi/lỗ đã chốt | Realized P&L |
-| Lợi nhuận (%) | Return |
-| Tỷ trọng | Weight |
-| Tiền mặt | Cash |
 | Tài sản ròng | NAV |
-| Khoá bán / số cp không bán được | Locked qty |
-| Bán được | Sellable qty |
 | Chia tách cổ phiếu | Stock split |
 | Cổ tức bằng cổ phiếu / thưởng cổ phiếu | Stock dividend |
 | Cổ tức | Dividend |
-| Phí / Thuế | Fee / Tax |
 | Định cỡ vị thế | Position sizing |
 | Rủi ro mỗi lệnh | Risk per trade |
 | Tỷ lệ lời/lỗ | Reward/Risk (R:R) |
@@ -139,6 +129,26 @@ vẫn là `follow` / `fade` / `auto`. Long / Short giữ nguyên.
 
 ## Giữ tiếng Việt
 
-Không phải thuật ngữ chuyên ngành, giữ nguyên tiếng Việt: Hôm nay, Nhật ký (quyết định), Bài học,
+Từ thông dụng, không phải thuật ngữ chuyên ngành, viết tiếng Việt (quyết định của chủ dự án,
+18/11/2026: chỉ thuật ngữ chuyên ngành thật sự giữ tiếng Anh; các từ dưới đây trước đây bị dịch
+sang tiếng Anh, nay trả lại tiếng Việt). Giá trị lưu DB / enum (`BUY` / `SELL`…) không đổi.
+
+| Viết (tiếng Việt) | Không viết |
+|---|---|
+| Mua / Bán (nút, chip, tiêu đề hộp thoại, ô bảng, thông báo) | Buy / Sell |
+| Đang nắm | Holding |
+| Tiền mặt | Cash |
+| Tỷ trọng | Weight |
+| Lợi nhuận | Return |
+| Phí / Thuế | Fee / Tax |
+| Khối lượng; nhãn ô nhập: Số lượng; tiêu đề cột bảng hẹp: KL | Volume, Qty |
+| Giá trị GD | Turnover |
+| SL bị khoá | Locked qty |
+| SL bán được | Sellable qty |
+
+Lệnh phái sinh vẫn là **Long / Short** (bảng trên). Giữ cụm chuyên ngành có từ này:
+`Avg cost`, `Realized P&L`, `Position sizing`, `Risk per trade`.
+
+Các từ chung khác cũng giữ tiếng Việt: Hôm nay, Nhật ký (quyết định), Bài học,
 Ghi chú, Lý do, Chi tiết, Lưu / Hủy / Sửa / Xoá / Đóng / Thử lại, Đang tải… / Đang lưu…, mọi thông
 báo lỗi và câu hướng dẫn, tên trạng thái chung (Đúng / Sai / Một phần / Không kết luận).

@@ -107,7 +107,7 @@ class MarketCog(BaseCog):
             lines.append(
                 f"**{q.ticker}** {q.price:,.0f} VND "
                 f"{change_icon}{q.change_pct:+.1f}% "
-                f"Vol:{q.volume:,}{ceiling_flag}{floor_flag}"
+                f"KL:{q.volume:,}{ceiling_flag}{floor_flag}"
             )
 
         embed = discord.Embed(
@@ -152,7 +152,7 @@ def _build_quote_embed(q: object) -> discord.Embed:
         color=colour,
     )
     embed.add_field(name="Change", value=f"{change:+,.0f} ({change_pct:+.2f}%)", inline=True)
-    embed.add_field(name="Volume", value=f"{getattr(q, 'volume', 0):,}", inline=True)
+    embed.add_field(name="Khối lượng", value=f"{getattr(q, 'volume', 0):,}", inline=True)
     embed.add_field(name="Open", value=f"{getattr(q, 'open', 0):,.0f}", inline=True)
     embed.add_field(name="High", value=f"{getattr(q, 'high', 0):,.0f}", inline=True)
     embed.add_field(name="Low", value=f"{getattr(q, 'low', 0):,.0f}", inline=True)

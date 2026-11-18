@@ -43,7 +43,7 @@ _CONDITION_LABEL = {
     AlertConditionType.PRICE_BELOW: "Price ≤",
     AlertConditionType.CHANGE_PCT_UP: "Change ≥ +",
     AlertConditionType.CHANGE_PCT_DOWN: "Change ≤ -",
-    AlertConditionType.VOLUME_SPIKE: "Volume ≥",
+    AlertConditionType.VOLUME_SPIKE: "Khối lượng ≥",
 }
 
 _VERDICT_ICON: dict[str, str] = {
@@ -316,7 +316,7 @@ class WatchlistCog(BaseCog):
             app_commands.Choice(name="Price below (VND)", value="price_below"),
             app_commands.Choice(name="Daily change up (%)", value="change_pct_up"),
             app_commands.Choice(name="Daily change down (%)", value="change_pct_down"),
-            app_commands.Choice(name="Volume spike (ratio)", value="volume_spike"),
+            app_commands.Choice(name="Khối lượng đột biến (tỷ lệ)", value="volume_spike"),
         ]
     )
     async def watchlist_alert(

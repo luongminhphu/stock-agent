@@ -37,10 +37,10 @@ _PROCEED_META: dict[bool, dict[str, Any]] = {
 }
 
 _ACTION_CHOICES = [
-    app_commands.Choice(name="Buy (m\u1edf / Buy th\u00eam)", value="BUY"),
-    app_commands.Choice(name="Sell to\u00e0n b\u1ed9", value="SELL"),
-    app_commands.Choice(name="Gi\u1ea3m Weight", value="REDUCE"),
-    app_commands.Choice(name="Gi\u1eef (x\u00e1c nh\u1eadn Holding)", value="HOLD"),
+    app_commands.Choice(name="Mua (m\u1edf / Mua th\u00eam)", value="BUY"),
+    app_commands.Choice(name="B\u00e1n to\u00e0n b\u1ed9", value="SELL"),
+    app_commands.Choice(name="Gi\u1ea3m t\u1ef7 tr\u1ecdng", value="REDUCE"),
+    app_commands.Choice(name="Gi\u1eef (x\u00e1c nh\u1eadn \u0111ang n\u1eafm)", value="HOLD"),
 ]
 
 _ALIGNMENT_ICON: dict[AlignmentStatus, str] = {
@@ -72,8 +72,8 @@ class PretradeCog(BaseCog):
     )
     @app_commands.describe(
         ticker="Ticker, VD: VCB",
-        action="L\u1ec7nh s\u1eafp \u0111\u1eb7t (m\u1eb7c \u0111\u1ecbnh: Buy)",
-        quantity="Qty d\u1ef1 ki\u1ebfn (c\u1ed5 phi\u1ebfu), tu\u1ef3 ch\u1ecdn",
+        action="L\u1ec7nh s\u1eafp \u0111\u1eb7t (m\u1eb7c \u0111\u1ecbnh: Mua)",
+        quantity="S\u1ed1 l\u01b0\u1ee3ng d\u1ef1 ki\u1ebfn (c\u1ed5 phi\u1ebfu), tu\u1ef3 ch\u1ecdn",
     )
     @app_commands.choices(action=_ACTION_CHOICES)
     async def pretrade(

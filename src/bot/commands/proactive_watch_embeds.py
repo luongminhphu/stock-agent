@@ -34,7 +34,7 @@ _PRIORITY_COLOURS: dict[int, int] = {
 
 _CONDITION_LABELS: dict[str, str] = {
     "PRICE_BREAKOUT": "Breakout giá",
-    "VOLUME_SURGE": "Volume đột biến",
+    "VOLUME_SURGE": "Khối lượng đột biến",
     "MA_CROSS": "MA cross",
     "RSI_EXTREME": "RSI cực trị",
     "SUPPORT_BREAK": "Gãy Support",

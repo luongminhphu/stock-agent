@@ -81,13 +81,13 @@ class PortfolioCog(BaseCog):
     # /buy
     # ------------------------------------------------------------------
 
-    @app_commands.command(name="buy", description="Ghi nhận lệnh Buy vào Portfolio")
+    @app_commands.command(name="buy", description="Ghi nhận lệnh mua vào Portfolio")
     @app_commands.describe(
         ticker="Ticker (VD: VCB)",
-        qty="Qty (số cổ phiếu)",
+        qty="Số lượng (số cổ phiếu)",
         price="Fill price (VND)",
         thesis_id="ID Thesis liên kết (tuỳ chọn) — tự động tạo DecisionLog",
-        rationale="Lý do Buy (tuỳ chọn) — để trống sẽ dùng rationale mặc định nếu có thesis_id",
+        rationale="Lý do mua (tuỳ chọn) — để trống sẽ dùng rationale mặc định nếu có thesis_id",
         note="Ghi chú tùy chọn",
     )
     async def buy(
@@ -128,13 +128,13 @@ class PortfolioCog(BaseCog):
             return
 
         embed = discord.Embed(
-            title=f"✅ Buy {result.ticker}",
+            title=f"✅ Mua {result.ticker}",
             color=discord.Color.green(),
         )
-        embed.add_field(name="Qty", value=f"{result.qty:,.0f}", inline=True)
+        embed.add_field(name="Số lượng", value=f"{result.qty:,.0f}", inline=True)
         embed.add_field(name="Fill price", value=self.fmt_vnd(result.price), inline=True)
         embed.add_field(name="Avg cost mới", value=self.fmt_vnd(result.avg_cost), inline=True)
-        embed.add_field(name="Holding", value=f"{result.position_qty:,.0f} cổ", inline=True)
+        embed.add_field(name="Đang nắm", value=f"{result.position_qty:,.0f} cổ", inline=True)
         embed.add_field(
             name="Chi phí vốn",
             value=self.fmt_vnd(result.avg_cost * result.position_qty),
@@ -159,13 +159,13 @@ class PortfolioCog(BaseCog):
     # /sell
     # ------------------------------------------------------------------
 
-    @app_commands.command(name="sell", description="Ghi nhận lệnh Sell khỏi Portfolio")
+    @app_commands.command(name="sell", description="Ghi nhận lệnh bán khỏi Portfolio")
     @app_commands.describe(
         ticker="Ticker (VD: VCB)",
-        qty="Qty Sell (số cổ phiếu)",
+        qty="Số lượng bán (số cổ phiếu)",
         price="Fill price (VND)",
         thesis_id="ID Thesis liên kết (tuỳ chọn) — tự động tạo DecisionLog",
-        rationale="Lý do Sell (tuỳ chọn) — để trống sẽ dùng rationale mặc định nếu có thesis_id",
+        rationale="Lý do bán (tuỳ chọn) — để trống sẽ dùng rationale mặc định nếu có thesis_id",
         note="Ghi chú tùy chọn",
     )
     async def sell(
@@ -206,7 +206,7 @@ class PortfolioCog(BaseCog):
             )
             return
         except InsufficientQtyError as exc:
-            await self.send_error(interaction, "Qty không đủ", str(exc))
+            await self.send_error(interaction, "Không đủ số lượng", str(exc))
             return
         except Exception as exc:
             await self.send_error(interaction, "Lỗi hệ thống", str(exc))
@@ -216,10 +216,10 @@ class PortfolioCog(BaseCog):
         pnl_icon = "🟢" if pnl >= 0 else "🔴"
 
         embed = discord.Embed(
-            title=f"{pnl_icon} Sell {result.ticker}{' — Position đóng' if result.position_closed else ''}",
+            title=f"{pnl_icon} Bán {result.ticker}{' — Position đóng' if result.position_closed else ''}",
             color=discord.Color.green() if pnl >= 0 else discord.Color.red(),
         )
-        embed.add_field(name="Qty Sell", value=f"{result.qty:,.0f}", inline=True)
+        embed.add_field(name="Số lượng bán", value=f"{result.qty:,.0f}", inline=True)
         embed.add_field(name="Fill price", value=self.fmt_vnd(result.price), inline=True)
         embed.add_field(name="Avg cost", value=self.fmt_vnd(result.avg_cost), inline=True)
         embed.add_field(
@@ -228,7 +228,7 @@ class PortfolioCog(BaseCog):
             inline=True,
         )
         if not result.position_closed:
-            embed.add_field(name="Holding", value=f"{result.position_qty:,.0f} cổ", inline=True)
+            embed.add_field(name="Đang nắm", value=f"{result.position_qty:,.0f} cổ", inline=True)
         if thesis_id:
             decision_hint = (
                 "✅ DecisionLog đã ghi" if result.decision_logged else "⚠️ DecisionLog thất bại"
@@ -282,7 +282,7 @@ class PortfolioCog(BaseCog):
             title=f"✏️ Đã sửa Trade #{trade_id} — {trade.ticker}",
             color=0x4F98A3,
         )
-        embed.add_field(name="Qty", value=f"{trade.qty:,.0f}", inline=True)
+        embed.add_field(name="Số lượng", value=f"{trade.qty:,.0f}", inline=True)
         embed.add_field(name="Fill price mới", value=self.fmt_vnd(trade.price), inline=True)
         embed.add_field(name="Avg cost sau sửa", value=self.fmt_vnd(position.avg_cost), inline=True)
         await interaction.followup.send(embed=embed, ephemeral=True)
@@ -293,7 +293,7 @@ class PortfolioCog(BaseCog):
 
     @app_commands.command(
         name="link_thesis",
-        description="Gắn Thesis vào Position đang mở — dùng để backfill khi Buy chưa truyền thesis_id",
+        description="Gắn Thesis vào Position đang mở — dùng để backfill khi mua chưa truyền thesis_id",
     )
     @app_commands.describe(
         ticker="Ticker (VD: DGC)",
@@ -400,11 +400,11 @@ class PortfolioCog(BaseCog):
 
     @app_commands.command(
         name="position_lock",
-        description="Đánh dấu Locked qty — số cp không bán được (ESOP, phát hành thêm...)",
+        description="Đánh dấu SL bị khoá — số cp không bán được (ESOP, phát hành thêm...)",
     )
     @app_commands.describe(
         ticker="Ticker (VD: VNM)",
-        qty="Locked qty (số cp không bán được)",
+        qty="SL bị khoá (số cp không bán được)",
         reason="Lý do khóa",
         until="Ngày dự kiến mở khóa (YYYY-MM-DD hoặc DD/MM/YYYY)",
     )
@@ -422,7 +422,7 @@ class PortfolioCog(BaseCog):
         ticker_clean = ticker.upper().strip()
 
         if qty <= 0:
-            await self.send_error(interaction, "Qty không hợp lệ", "qty phải > 0")
+            await self.send_error(interaction, "Số lượng không hợp lệ", "qty phải > 0")
             return
 
         until_date: date | None = None
@@ -471,19 +471,19 @@ class PortfolioCog(BaseCog):
             title=f"🔒 Đã khóa {qty:,.0f} cp {ticker_clean}",
             color=0xFF8F2E,
         )
-        embed.add_field(name="Holding", value=f"{position.qty:,.0f} cp", inline=True)
-        embed.add_field(name="Locked qty", value=f"{qty:,.0f} cp", inline=True)
-        embed.add_field(name="Sellable qty", value=f"{sellable:,.0f} cp", inline=True)
+        embed.add_field(name="Đang nắm", value=f"{position.qty:,.0f} cp", inline=True)
+        embed.add_field(name="SL bị khoá", value=f"{qty:,.0f} cp", inline=True)
+        embed.add_field(name="SL bán được", value=f"{sellable:,.0f} cp", inline=True)
         embed.add_field(name="Lý do", value=reason_vi, inline=True)
         embed.add_field(name="Mở khóa dự kiến", value=until_txt, inline=True)
         embed.set_footer(
-            text="Dashboard sẽ hiển thị tag Locked qty; quick-trade chặn Sell vượt Sellable qty."
+            text="Dashboard sẽ hiển thị tag SL bị khoá; quick-trade chặn bán vượt SL bán được."
         )
         await interaction.followup.send(embed=embed, ephemeral=True)
 
     @app_commands.command(
         name="position_unlock",
-        description="Mở khóa toàn bộ Locked qty",
+        description="Mở khóa toàn bộ SL bị khoá",
     )
     @app_commands.describe(ticker="Ticker (VD: VNM)")
     async def position_unlock(
@@ -515,8 +515,8 @@ class PortfolioCog(BaseCog):
             title=f"🔓 Đã mở khóa {ticker_clean}",
             color=0x4F98A3,
         )
-        embed.add_field(name="Holding", value=f"{position.qty:,.0f} cp", inline=True)
-        embed.add_field(name="Sellable qty", value=f"{position.qty:,.0f} cp", inline=True)
+        embed.add_field(name="Đang nắm", value=f"{position.qty:,.0f} cp", inline=True)
+        embed.add_field(name="SL bán được", value=f"{position.qty:,.0f} cp", inline=True)
         await interaction.followup.send(embed=embed, ephemeral=True)
 
     # ------------------------------------------------------------------
@@ -526,7 +526,7 @@ class PortfolioCog(BaseCog):
     @app_commands.command(name="dividend", description="Ghi nhận Dividend nhận được")
     @app_commands.describe(
         ticker="Ticker",
-        qty="Qty đang giữ lúc nhận Dividend",
+        qty="Số lượng đang giữ lúc nhận Dividend",
         dividend_per_share="Dividend trên mỗi cổ phiếu (VND)",
         note="Ghi chú tùy chọn",
     )
@@ -564,7 +564,7 @@ class PortfolioCog(BaseCog):
 
         total = record.qty * record.dividend_per_share
         embed = discord.Embed(title=f"💰 Dividend {record.ticker}", color=0x4F98A3)
-        embed.add_field(name="Qty", value=f"{record.qty:,.0f}", inline=True)
+        embed.add_field(name="Số lượng", value=f"{record.qty:,.0f}", inline=True)
         embed.add_field(
             name="Dividend/cp", value=self.fmt_vnd(record.dividend_per_share), inline=True
         )
@@ -722,7 +722,9 @@ class PortfolioCog(BaseCog):
         if data.get("total_cost_basis"):
             embed.add_field(name="Vốn", value=self.fmt_vnd(data["total_cost_basis"]), inline=True)
         if not data.get("has_quantity_data"):
-            embed.set_footer(text="⚠️ Một số Thesis chưa có Qty — thị giá/vốn có thể không đầy đủ")
+            embed.set_footer(
+                text="⚠️ Một số Thesis chưa có số lượng — thị giá/vốn có thể không đầy đủ"
+            )
         elif footer:
             embed.set_footer(text=footer)
 
