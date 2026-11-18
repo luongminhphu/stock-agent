@@ -33,7 +33,7 @@ test('filters: held / watched / needs review', () => {
 
 test('hero: a probability always comes with its natural frequency', () => {
   const out = String(heroView(SUMMARY));
-  assert.match(out, /54%[\s\S]*11\/22 đợt ở các mã Holding/);
+  assert.match(out, /54%[\s\S]*11\/22 đợt ở các mã đang nắm/);
   assert.match(out, /1 · 0 · 0[\s\S]*2 chưa có/);
   assert.match(out, /HPG lỗ sâu hơn mức sụt thường gặp/);
   const none = String(heroView({ ...SUMMARY, weighted_win_prob: null }));

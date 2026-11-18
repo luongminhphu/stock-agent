@@ -72,7 +72,7 @@ export function openUnwatchDialog({ ticker, held = false, onSaved = () => {} }) 
     prefix: 'wlr',
     title: `Bỏ ${ticker} khỏi Watchlist?`,
     body: html`<p>${ticker} sẽ rời Watchlist, kèm ghi chú và Alert của mã này.</p>
-      ${held ? html`<p class="muted">Position đang nắm không bị ảnh hưởng; mã vẫn hiện ở nhóm “Holding”.</p>` : ''}`,
+      ${held ? html`<p class="muted">Position đang nắm không bị ảnh hưởng; mã vẫn hiện ở nhóm “Đang nắm”.</p>` : ''}`,
     confirmLabel: 'Bỏ khỏi Watchlist',
     pendingLabel: 'Đang bỏ…',
     onConfirm: async () => {

@@ -27,7 +27,7 @@ test('plans list: light, reasons, levels; empty state', () => {
 
 test('journal: verdict chips, pending, AI lesson, escaping', () => {
   const out = String(journalList(JOURNAL));
-  assert.match(out, /<b>Buy<\/b>[\s\S]*Đúng \+5,5%/);
+  assert.match(out, /<b>Mua<\/b>[\s\S]*Đúng \+5,5%/);
   assert.match(out, /Vào &lt;theo&gt; kế hoạch/);
   assert.match(out, /class="ai-note lesson">Bài học: Chờ nến xác nhận/);
   assert.match(out, /Chưa có kết quả/);

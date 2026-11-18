@@ -36,7 +36,7 @@ test('attention + plans + decisions', () => {
   assert.doesNotMatch(watch, /Đúng hướng/);
   assert.match(watch, /1 Plan khác đang đúng Plan/);
   assert.match(String(plansView(PLANS, { all: true })), /Đúng hướng/);
-  assert.match(String(decisionsView(DEC)), /FPT[\s\S]*<b>Sell<\/b>[\s\S]*124\.600/);
+  assert.match(String(decisionsView(DEC)), /FPT[\s\S]*<b>Bán<\/b>[\s\S]*124\.600/);
   assert.match(String(decisionsView([])), /chưa ghi quyết định nào/);
 });
 

@@ -8,10 +8,10 @@ import { chartFigure, lossMark, winMark } from '../../components/chart-figure.js
 import { MIN_EPISODES } from '../../components/evidence.js';
 
 export const FEATURE_TITLES = {
-  trend: 'Xu hướng', range_52w: 'Biên 52 tuần', momentum_3m: 'Động lượng 3 tháng', volume: 'Volume',
+  trend: 'Xu hướng', range_52w: 'Biên 52 tuần', momentum_3m: 'Động lượng 3 tháng', volume: 'Khối lượng',
   valuation: 'Định giá', market: 'Market', earnings: 'Lợi nhuận',
 };
-export const DECISION_LABELS = { BUY: 'Buy', SELL: 'Sell', HOLD: 'Giữ', ADD: 'Mua thêm', REDUCE: 'Bán bớt' };
+export const DECISION_LABELS = { BUY: 'Mua', SELL: 'Bán', HOLD: 'Giữ', ADD: 'Mua thêm', REDUCE: 'Bán bớt' };
 const VERDICT = { CORRECT: ['chip--ok', 'Đúng'], INCORRECT: ['chip--bad', 'Sai'], MIXED: ['chip--warn', 'Một phần'] };
 
 export const mainHorizon = (ev) => ev?.horizons?.find((h) => h.horizon === 120) ?? null;
@@ -29,13 +29,13 @@ export function headerView(t, d) {
         : html`<span class="muted">Chưa có giá.</span>`}</div>
     </div>
     <div class="tk-actions"><button class="btn btn--primary" type="button" data-trade="BUY">Mua</button>
-      <button class="btn" type="button" data-trade="SELL"${pos?.qty > 0 ? '' : html` disabled title="Chưa nắm mã này"`}>Sell</button></div>
-    ${pos ? html`<p class="tk-pos">Holding <b class="num">${fmtPrice(pos.qty)}</b> cp · Avg cost <span class="num">${fmtPrice(pos.avg_cost)}</span>${
+      <button class="btn" type="button" data-trade="SELL"${pos?.qty > 0 ? '' : html` disabled title="Chưa nắm mã này"`}>Bán</button></div>
+    ${pos ? html`<p class="tk-pos">Đang nắm <b class="num">${fmtPrice(pos.qty)}</b> cp · Avg cost <span class="num">${fmtPrice(pos.avg_cost)}</span>${
       pos.pnl != null ? html` · <span class="chg ${pos.pnl > 0 ? 'up' : pos.pnl < 0 ? 'down' : 'ref'} num">${fmtPct(pos.pnl, { digits: 2 })}</span>` : ''}</p>
     <div class="pos-actions" role="group" aria-label="Điều chỉnh Position ${t}">
       <button class="btn btn--quiet" type="button" data-pos="adjust">Stock dividend / Stock split</button>
       <button class="btn btn--quiet" type="button" data-pos="edit">Sửa Position</button>
-      <button class="btn btn--quiet" type="button" data-pos="lock">Locked qty</button>
+      <button class="btn btn--quiet" type="button" data-pos="lock">SL bị khoá</button>
       <button class="btn btn--quiet" type="button" data-pos="history">Lịch sử giao dịch</button></div>` : ''}`;
 }
 

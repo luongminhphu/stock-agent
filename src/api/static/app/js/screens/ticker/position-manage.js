@@ -15,7 +15,7 @@ export const LOCK_REASONS = {
   esop: 'ESOP', private_placement: 'Phát hành riêng lẻ', pending_settlement: 'Cổ phiếu chờ về (T+)',
   pledged: 'Cầm cố / Margin', odd_lot: 'Lô lẻ', core_hold: 'Nắm giữ lõi (không chủ động bán)',
 };
-const TRADE_TYPES = { buy: 'Buy', sell: 'Sell', adjust: 'Điều chỉnh', edit: 'Sửa trực tiếp' };
+const TRADE_TYPES = { buy: 'Mua', sell: 'Bán', adjust: 'Điều chỉnh', edit: 'Sửa trực tiếp' };
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Pure: ratio in percent (15 = +15 cp per 100 cp) → POST /portfolio/adjust body + preview. */
@@ -39,7 +39,7 @@ export function buildAdjust({ ratio, reason, note }, { ticker, qty = 0, avgCost 
 export function buildPositionEdit({ qty, avg_cost: avg }, current = {}) {
   const errors = {};
   const q = parseNumber(qty), a = parseNumber(avg);
-  if (q !== null && !(Number.isFinite(q) && q > 0)) errors.qty = 'Qty phải lớn hơn 0.';
+  if (q !== null && !(Number.isFinite(q) && q > 0)) errors.qty = 'Số lượng phải lớn hơn 0.';
   if (a !== null && !(Number.isFinite(a) && a > 0)) errors.avg_cost = 'Avg cost phải là số dương, ví dụ 118295.';
   if (Object.keys(errors).length) return { errors };
   const body = {};
@@ -52,8 +52,8 @@ export function buildPositionEdit({ qty, avg_cost: avg }, current = {}) {
 export function buildLock({ locked_qty: lq, locked_reason: reason, locked_until: until }, qty = 0) {
   const errors = {};
   const n = parseNumber(lq);
-  if (n === null) errors.locked_qty = 'Nhập Locked qty (0 = mở khoá toàn bộ).';
-  else if (!(Number.isFinite(n) && n >= 0)) errors.locked_qty = 'Locked qty phải từ 0 trở lên.';
+  if (n === null) errors.locked_qty = 'Nhập SL bị khoá (0 = mở khoá toàn bộ).';
+  else if (!(Number.isFinite(n) && n >= 0)) errors.locked_qty = 'SL bị khoá phải từ 0 trở lên.';
   else if (qty > 0 && n > qty) errors.locked_qty = `Không thể khoá quá ${fmtPrice(qty)} cp đang nắm.`;
   if (n > 0 && !LOCK_REASONS[reason]) errors.locked_reason = 'Chọn lý do khoá.';
   if (n > 0 && until && !DATE_RE.test(until)) errors.locked_until = 'Chọn ngày hợp lệ.';
@@ -80,7 +80,7 @@ export function openAdjustDialog({ ticker, position, onSaved = () => {} }) {
   const qty = position?.qty ?? 0, avgCost = position?.avg_cost ?? 0;
   const d = formDialog(P, `Stock dividend / Stock split · ${ticker}`, html`<form class="in form" novalidate>
     <div class="error-summary" role="alert" tabindex="-1" hidden></div>
-    <p class="muted">Holding <span class="num">${fmtPrice(qty)}</span> cp · Avg cost <span class="num">${fmtPrice(avgCost)}</span>. Dùng sau ngày chốt quyền;
+    <p class="muted">Đang nắm <span class="num">${fmtPrice(qty)}</span> cp · Avg cost <span class="num">${fmtPrice(avgCost)}</span>. Dùng sau ngày chốt quyền;
       tổng vốn không đổi.</p>
     <fieldset class="field" data-field="reason"><legend>Loại Corporate action</legend>
       <div class="segmented">${Object.entries(ADJUST_REASONS).map(([k, v], i) => html`<label><input type="radio" name="reason" value="${k}"${i === 0 ? html` checked` : ''}> ${v}</label>`)}</div>
@@ -122,9 +122,9 @@ export function openPositionEditDialog({ ticker, position, onSaved = () => {} })
   const r = (x) => (x ? String(Math.round(x)) : '');
   const d = formDialog(P, `Sửa Position · ${ticker}`, html`<form class="in form" novalidate>
     <div class="error-summary" role="alert" tabindex="-1" hidden></div>
-    <p class="muted">Sửa thẳng để khớp với tài khoản chứng khoán. Không tạo lệnh Buy/Sell; Realized P&L không đổi.</p>
+    <p class="muted">Sửa thẳng để khớp với tài khoản chứng khoán. Không tạo lệnh Mua/Bán; Realized P&L không đổi.</p>
     <div class="field-row">
-      ${field(P, 'qty', 'Qty (cp)', html`<input id="${P}-qty" name="qty" inputmode="numeric" autocomplete="off" value="${r(position?.qty)}" aria-describedby="${P}-qty-err">`)}
+      ${field(P, 'qty', 'Số lượng (cp)', html`<input id="${P}-qty" name="qty" inputmode="numeric" autocomplete="off" value="${r(position?.qty)}" aria-describedby="${P}-qty-err">`)}
       ${field(P, 'avg_cost', 'Avg cost (đ)', html`<input id="${P}-avg_cost" name="avg_cost" inputmode="decimal" autocomplete="off" value="${r(position?.avg_cost)}" aria-describedby="${P}-avg_cost-err">`)}
     </div>
     <div class="form-actions"><button class="btn btn--primary" type="submit">Lưu Position</button></div></form>`);
@@ -154,17 +154,17 @@ export function openPositionEditDialog({ ticker, position, onSaved = () => {} })
 export function openLockDialog({ ticker, position, onSaved = () => {} }) {
   const P = 'lck';
   const qty = position?.qty ?? 0;
-  const d = formDialog(P, `Locked qty · ${ticker}`, html`<form class="in form" novalidate>
+  const d = formDialog(P, `SL bị khoá · ${ticker}`, html`<form class="in form" novalidate>
     <div class="error-summary" role="alert" tabindex="-1" hidden></div>
-    <p class="muted" data-current>Holding <span class="num">${fmtPrice(qty)}</span> cp. Đang tải phần đã khoá…</p>
-    ${field(P, 'locked_qty', 'Locked qty', html`<input id="${P}-locked_qty" name="locked_qty" inputmode="numeric" autocomplete="off" value="0"
+    <p class="muted" data-current>Đang nắm <span class="num">${fmtPrice(qty)}</span> cp. Đang tải phần đã khoá…</p>
+    ${field(P, 'locked_qty', 'SL bị khoá', html`<input id="${P}-locked_qty" name="locked_qty" inputmode="numeric" autocomplete="off" value="0"
       aria-describedby="${P}-locked_qty-hint ${P}-locked_qty-err">`, '0 = mở khoá toàn bộ.')}
     <div class="field-row">
       ${field(P, 'locked_reason', 'Lý do', html`<select id="${P}-locked_reason" name="locked_reason" aria-describedby="${P}-locked_reason-err">
         ${Object.entries(LOCK_REASONS).map(([k, v]) => html`<option value="${k}">${v}</option>`)}</select>`)}
       ${field(P, 'locked_until', 'Dự kiến mở khoá', html`<input id="${P}-locked_until" name="locked_until" type="date" aria-describedby="${P}-locked_until-err">`)}
     </div>
-    <div class="form-actions"><button class="btn btn--primary" type="submit">Lưu Locked qty</button></div></form>`);
+    <div class="form-actions"><button class="btn btn--primary" type="submit">Lưu SL bị khoá</button></div></form>`);
   const { form, submit, errors } = wire(d, P);
   (async () => {
     const cur = form.querySelector('[data-current]');
@@ -175,12 +175,12 @@ export function openLockDialog({ ticker, position, onSaved = () => {} }) {
         form.elements.locked_qty.value = String(Math.round(p.locked_qty));
         if (LOCK_REASONS[p.locked_reason]) form.elements.locked_reason.value = p.locked_reason;
         if (p.locked_until) form.elements.locked_until.value = String(p.locked_until).slice(0, 10);
-        cur.textContent = `Holding ${fmtPrice(qty)} cp · Locked qty ${fmtPrice(p.locked_qty)} cp, Sellable qty ${fmtPrice(p.sellable_qty)} cp.`;
+        cur.textContent = `Đang nắm ${fmtPrice(qty)} cp · SL bị khoá ${fmtPrice(p.locked_qty)} cp, SL bán được ${fmtPrice(p.sellable_qty)} cp.`;
       } else {
-        cur.textContent = `Holding ${fmtPrice(qty)} cp · chưa khoá phần nào.`;
+        cur.textContent = `Đang nắm ${fmtPrice(qty)} cp · chưa khoá phần nào.`;
       }
     } catch {
-      cur.textContent = `Holding ${fmtPrice(qty)} cp. Chưa tải được phần đã khoá; lưu sẽ ghi đè.`;
+      cur.textContent = `Đang nắm ${fmtPrice(qty)} cp. Chưa tải được phần đã khoá; lưu sẽ ghi đè.`;
     }
   })();
   form.addEventListener('submit', async (e) => {
@@ -193,7 +193,7 @@ export function openLockDialog({ ticker, position, onSaved = () => {} }) {
       const res = await request(`/api/v1/portfolio/positions/${enc(ticker)}`, { method: 'PUT', body });
       d.close();
       toast(res.locked_qty > 0
-        ? `${ticker}: Locked qty ${fmtPrice(res.locked_qty)} cp, Sellable qty ${fmtPrice(res.qty - res.locked_qty)} cp.`
+        ? `${ticker}: SL bị khoá ${fmtPrice(res.locked_qty)} cp, SL bán được ${fmtPrice(res.qty - res.locked_qty)} cp.`
         : `${ticker}: đã mở khoá toàn bộ.`);
       onSaved();
     } catch (err) {
@@ -231,12 +231,12 @@ export function sizingView(s) {
   if (s.cap_reason === 'averaging_down_blocked') {
     return html`<div class="advice"><p><b>Không nên mua thêm lúc này.</b></p>${(s.warnings ?? []).map((w) => html`<p>${w}</p>`)}</div>`;
   }
-  const CAP = { risk: 'Risk per trade', concentration: 'giới hạn Weight một mã', cash: 'Cash khả dụng', invalid: 'dữ liệu chưa hợp lệ' };
-  return html`<div class="advice"><p>Qty tối đa gợi ý: <b class="num">${fmtPrice(s.max_qty)} cp</b> (≈ ${fmtPrice(s.max_value_vnd)} đ,
+  const CAP = { risk: 'Risk per trade', concentration: 'giới hạn tỷ trọng một mã', cash: 'tiền mặt khả dụng', invalid: 'dữ liệu chưa hợp lệ' };
+  return html`<div class="advice"><p>Số lượng tối đa gợi ý: <b class="num">${fmtPrice(s.max_qty)} cp</b> (≈ ${fmtPrice(s.max_value_vnd)} đ,
       ${fmtNumber(s.portfolio_pct_after, 1)}% NAV sau lệnh).</p>
     <p class="muted">Stop-loss ${fmtPrice(s.stop_price)} (${s.stop_source === 'thesis' ? 'theo Plan' : 'mặc định'}) · rủi ro tối đa ${fmtPrice(s.risk_budget_vnd)} đ
       (${fmtPct(s.risk_per_trade_pct, { sign: false })} NAV) · giới hạn bởi ${CAP[s.cap_reason] ?? s.cap_reason}.</p>
-    ${s.cash_known ? '' : html`<p class="muted">Cash là ước tính — con số có thể thấp hơn thực tế.</p>`}
+    ${s.cash_known ? '' : html`<p class="muted">Tiền mặt là ước tính — con số có thể thấp hơn thực tế.</p>`}
     ${[...(s.warnings ?? []), s.pyramiding_note, s.sector_note].filter(Boolean).map((w) => html`<p>${w}</p>`)}
     <p class="footnote">Tính theo quy tắc rủi ro đã đặt — tham khảo, không chặn lệnh.</p></div>`;
 }

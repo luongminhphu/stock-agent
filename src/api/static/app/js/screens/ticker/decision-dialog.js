@@ -19,7 +19,7 @@ export function buildDecision({ ticker, planId, type, rationale, price, quantity
   const px = num(price);
   if (px !== null && !(px > 0)) errors.price = 'Giá phải là số dương, ví dụ 124600.';
   const qty = num(quantity);
-  if (qty !== null && !(Number.isInteger(qty) && qty > 0)) errors.quantity = 'Qty phải là số nguyên dương.';
+  if (qty !== null && !(Number.isInteger(qty) && qty > 0)) errors.quantity = 'Số lượng phải là số nguyên dương.';
   if (Object.keys(errors).length) return { errors };
   const body = { ticker, decision_type: type, rationale: why };
   if (planId) body.thesis_id = planId;
@@ -46,7 +46,7 @@ export function openDecisionDialog({ ticker, planId = null, price = null, onSave
       <div class="field-row">
         ${field('price', 'Fill price', html`<input id="dec-price" name="price" inputmode="decimal" autocomplete="off"
           placeholder="${price ? String(Math.round(price)) : ''}" aria-describedby="dec-price-hint dec-price-err">`, 'Bỏ trống → dùng giá hiện tại.')}
-        ${field('quantity', 'Qty (cp)', html`<input id="dec-quantity" name="quantity" inputmode="numeric" autocomplete="off"
+        ${field('quantity', 'Số lượng (cp)', html`<input id="dec-quantity" name="quantity" inputmode="numeric" autocomplete="off"
           aria-describedby="dec-quantity-err">`)}
       </div>
       <div class="form-actions"><button class="btn btn--primary" type="submit">Lưu quyết định</button></div>

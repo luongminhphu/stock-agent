@@ -29,7 +29,7 @@ export function mount(el) {
 
   const draw = (state) => {
     const handled = renderState(body, state, {
-      empty: 'Chưa có mã nào Holding hay trong Watchlist.',
+      empty: 'Chưa có mã nào đang nắm hay trong Watchlist.',
       emptyAction: html`<button class="btn btn--primary" type="button" data-watch-add>Thêm mã vào Watchlist</button>`,
       onRetry: () => store.load(),
       rows: 6,
