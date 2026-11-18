@@ -23,6 +23,10 @@ dependencies = [
     "structlog>=24.2.0",
     "discord.py>=2.4.0",
     "python-dotenv>=1.0.0",
+    # Statistics engine (src/stats, owner approval 18/11/2026).
+    "numpy>=2.0",
+    "pandas>=2.2",
+    "scipy>=1.13",
 ]
 
 [project.optional-dependencies]
@@ -93,6 +97,8 @@ module = [
     "structlog.*",
     "tenacity.*",
     "alembic.*",
+    "pandas.*",
+    "scipy.*",
 ]
 ignore_missing_imports = true
 
