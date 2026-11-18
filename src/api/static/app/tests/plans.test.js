@@ -1,6 +1,7 @@
 // node --test — "Kế hoạch" (+ Nhật ký, Kiểm chứng) and "Giả lập" views.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { plain } from './_plain.js';
 
 import { decisionStatsCard, fmtSignedVnd, journalList, plansList, plansView, subNav, verifyView } from '../js/screens/plans/view.js';
 import { simView } from '../js/screens/sim/view.js';
@@ -73,7 +74,7 @@ const DSTAT = { available: true, summary: 'Trong 12 lệnh đã đóng, 5 lệnh
   ], unmatched_sell_qty: 300 };
 
 test('decision stats card: summary first, frequency, signed expectancy, hold days, benchmarks, warnings, period', () => {
-  const out = String(decisionStatsCard(DSTAT));
+  const out = plain(decisionStatsCard(DSTAT));
   assert.match(out, /Nhật ký quyết định qua các con số[\s\S]*từ 05\/01\/2026 đến 14\/11\/2026/);
   assert.ok(out.indexOf('Trong 12 lệnh đã đóng') < out.indexOf('5/12 lệnh có lãi'));
   assert.match(out, /Win rate<\/dt><dd>5\/12 lệnh có lãi<small>42% · 12 lệnh đã đóng/);

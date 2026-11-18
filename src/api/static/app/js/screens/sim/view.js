@@ -7,6 +7,8 @@ import { confidenceLabel, fmtDate, fmtNumber, fmtPct, fmtPrice, fmtTime } from '
 import { kpi } from '../../components/evidence.js';
 import { numTable } from '../../components/num-table.js';
 import { chartFigure, lossMark, winMark } from '../../components/chart-figure.js';
+import { term } from '../../components/term.js';
+import { explainSlot } from '../../components/explain.js';
 import { MODES } from './sim-dialog.js';
 import {
   BOOK_LABEL, INTRADAY_TEXT, REASON, buildTimeline, lastSession, byReason, dailyPnl, dayLabel, drawdown, equityNow, fmtDuration, fmtMoneyShort,
@@ -93,19 +95,19 @@ function heroView(m) {
   const oPts = o ? tradePoints(o, o.mark_price) : null;
   const pf = st.profit_factor;
   return html`<div class="hero sim-hero">
-    ${kpi({ label: 'NAV', value: pnl(eq), sub: m.session?.pnl != null
+    ${kpi({ label: 'NAV', term: 'nav', value: pnl(eq), sub: m.session?.pnl != null
       ? html`Phiên ${m.session.label}: ${fmtMoneyShort(m.session.pnl)} · Unrealized ${fmtMoneyShort(o?.unrealized_pnl ?? 0)}`
       : html`Realized ${fmtMoneyShort(st.total_pnl ?? 0)} · Unrealized ${fmtMoneyShort(o?.unrealized_pnl ?? 0)}` })}
-    ${kpi({ label: 'Unrealized P&L', value: o ? pnl(o.unrealized_pnl) : '0',
+    ${kpi({ label: 'Unrealized P&L', term: 'unrealized_pnl', value: o ? pnl(o.unrealized_pnl) : '0',
       sub: o ? `${o.pnl_on_margin_pct != null ? `${fmtPct(o.pnl_on_margin_pct / 100)} trên Margin · ` : ''}${fmtPoints(oPts)} điểm` : 'Không có Position mở' })}
     ${kpi({ label: 'Lệnh đã đóng', value: n ? `${st.wins ?? d.wins}/${n}` : '0',
       sub: n ? `có lãi · Win rate ${fmtPct(st.win_rate ?? d.winRate, { sign: false, digits: 0 })} · n = ${n} · độ tin cậy ${confidenceLabel(n)}`
         : 'Thống kê có sau lệnh đóng đầu tiên' })}
-    ${kpi({ label: 'Profit factor', value: pf != null ? fmtNumber(pf, 2) : '—',
+    ${kpi({ label: 'Profit factor', term: 'profit_factor', value: pf != null ? fmtNumber(pf, 2) : '—',
       sub: n ? (pf != null ? `TB lãi ${fmtMoneyShort(st.avg_win)} · TB lỗ ${fmtMoneyShort(st.avg_loss)}` : `chưa có lệnh lỗ · n = ${n}`) : 'cần lệnh đã đóng' })}
-    ${kpi({ label: 'Expectancy', value: d.n ? pnl(d.expectancy) : '—',
+    ${kpi({ label: 'Expectancy', term: 'expectancy', value: d.n ? pnl(d.expectancy) : '—',
       sub: d.n ? `TB mỗi lệnh · ${fmtPoints(d.avgPoints)} điểm · n = ${d.n}` : 'TB P&L mỗi lệnh đã đóng' })}
-    ${kpi({ label: 'Max drawdown', value: pnl(st.max_drawdown ?? 0),
+    ${kpi({ label: 'Max drawdown', term: 'max_drawdown', value: pnl(st.max_drawdown ?? 0),
       sub: `theo lệnh đã đóng${m.mtmDrawdown != null ? ` · tính cả lệnh mở: ${fmtMoneyShort(m.mtmDrawdown)}` : ''}` })}
   </div>`;
 }
@@ -157,6 +159,9 @@ function equityCard(m) {
           { key: 'dd', label: `Drawdown sâu nhất (${P})`, align: 'r', cell: (r) => fmtSigned(r.dd) }],
         rows: equityByDay(m),
       },
+    })}${explainSlot('sim_nav', {
+      sessions: m.dayStarts.length, first: first, last: last(m.equity), max_drawdown: m.mtmDrawdown,
+      compare_last: m.altEquity ? last(m.altEquity) : null, trades: m.derived.n, wins: m.derived.wins,
     })}</div></div>`;
 }
 
@@ -197,7 +202,7 @@ function priceCard(m) {
         ],
         rows: exits.slice().reverse(),
       },
-    })}</div></div>`;
+    })}${explainSlot('sim_price', { first: ps[0], last: ps[ps.length - 1], low: Math.min(...ps), high: Math.max(...ps), closed_trades: inWindow })}</div></div>`;
 }
 
 function gaugeView(o) {
@@ -248,13 +253,13 @@ export function compareCard(m) {
     { label: 'NAV hiện tại', cell: (k) => pnl(equityNow(m.books[k]), true) },
     { label: 'Realized P&L', cell: (k) => pnl(S(k).total_pnl ?? 0, true) },
     { label: 'Lệnh có lãi', cell: (k) => (S(k).trades ? `${S(k).wins}/${S(k).trades}` : '0') },
-    { label: 'Win rate', cell: (k) => (S(k).trades ? html`${fmtPct(S(k).win_rate, { sign: false, digits: 0 })}<small>n = ${S(k).trades}</small>` : '—') },
-    { label: 'Profit factor', cell: (k) => (S(k).profit_factor != null ? fmtNumber(S(k).profit_factor, 2) : '—') },
-    { label: 'Expectancy', cell: (k) => (D[k].n ? pnl(D[k].expectancy, true) : '—') },
-    { label: 'Max drawdown', cell: (k) => pnl(S(k).max_drawdown ?? 0, true) },
+    { label: term('win_rate', 'Win rate'), cell: (k) => (S(k).trades ? html`${fmtPct(S(k).win_rate, { sign: false, digits: 0 })}<small>n = ${S(k).trades}</small>` : '—') },
+    { label: term('profit_factor', 'Profit factor'), cell: (k) => (S(k).profit_factor != null ? fmtNumber(S(k).profit_factor, 2) : '—') },
+    { label: term('expectancy', 'Expectancy'), cell: (k) => (D[k].n ? pnl(D[k].expectancy, true) : '—') },
+    { label: term('max_drawdown', 'Max drawdown'), cell: (k) => pnl(S(k).max_drawdown ?? 0, true) },
     { label: 'Position mở', cell: (k) => { const o = m.books[k]?.open; return o ? `${side(o.side)[1]} ${o.qty} HĐ` : '—'; } },
   ];
-  return html`<div class="card"><header><h2 id="h-cmp">So sánh Book</h2><span class="meta">Book chính: ${BOOK_LABEL[m.primary]}</span></header><div class="in">
+  return html`<div class="card"><header><h2 id="h-cmp">So sánh ${term('book', 'Book')}</h2><span class="meta">Book chính: ${BOOK_LABEL[m.primary]}</span></header><div class="in">
     <div class="sim-cmp">${numTable({ id: 'sim-cmp', caption: 'So sánh Book Thuận Signal và Ngược Signal', stack: false, rows,
       columns: [{ key: 'label', label: 'Chỉ số', rowHeader: true },
         ...keys.map((k) => ({ key: k, label: k === m.primary ? `${BOOK_LABEL[k]} (chính)` : BOOK_LABEL[k], align: 'r', cell: (r) => r.cell(k) }))] })}</div>

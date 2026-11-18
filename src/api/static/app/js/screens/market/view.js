@@ -4,6 +4,7 @@
 import { html } from '../../core/escape.js';
 import { fmtDate, fmtNumber, fmtPct, fmtTime } from '../../core/format.js';
 import { numTable } from '../../components/num-table.js';
+import { term } from '../../components/term.js';
 
 export const SECTORS = {
   Banking: 'Ngân hàng', 'Real Estate': 'Bất động sản', 'Consumer Goods': 'Tiêu dùng', Industrials: 'Công nghiệp',
@@ -26,7 +27,7 @@ export function heatClass(r) {
 const tone = (v) => (v > 0 ? 'up' : v < 0 ? 'down' : 'ref');
 
 export function indicesView(indices, mood) {
-  return html`<div class="card"><header><h2 id="h-idx">Index</h2>
+  return html`<div class="card"><header><h2 id="h-idx">${term('index', 'Index')}</h2>
       ${indices[0]?.at ? html`<span class="meta">số liệu lúc ${fmtTime(indices[0].at)}</span>` : ''}</header><div class="in">
     ${indices.length ? html`<dl class="kv">${indices.map((i) => html`<dt>${i.label}</dt>
       <dd>${fmtNumber(i.price, i.symbol === 'VN30F1M' ? 1 : 2)} <span class="chg ${tone(i.change)}">${fmtPct(i.change_ratio, { digits: 2 })}</span></dd>`)}</dl>`
@@ -38,12 +39,12 @@ export function indicesView(indices, mood) {
 
 export function heatmapView(groups) {
   if (!groups.length) {
-    return html`<div class="card"><header><h2 id="h-heat">Heatmap hôm nay</h2></header><div class="in">
+    return html`<div class="card"><header><h2 id="h-heat">${term('heatmap', 'Heatmap')} hôm nay</h2></header><div class="in">
       <p class="muted">Chưa có mã nào trong Portfolio, Watchlist hay Plan.</p></div></div>`;
   }
   const rows = groups.flatMap((g) => g.cells.map((c) => ({ ...c, sector: SECTORS[g.sector] ?? g.sector })));
-  return html`<div class="card"><header><h2 id="h-heat">Heatmap hôm nay</h2>
-      <span class="meta">các mã bạn quan tâm, nhóm theo Sector</span></header><div class="in">
+  return html`<div class="card"><header><h2 id="h-heat">${term('heatmap', 'Heatmap')} hôm nay</h2>
+      <span class="meta">các mã bạn quan tâm, nhóm theo ${term('sector', 'Sector')}</span></header><div class="in">
     ${groups.map((g) => html`<section class="heat-group" aria-label="${SECTORS[g.sector] ?? g.sector}">
       <h3>${SECTORS[g.sector] ?? g.sector} <span class="chg ${tone(g.avg_change)}">${fmtPct(g.avg_change, { digits: 2 })}</span></h3>
       <ul class="heat">${g.cells.map((c) => html`<li><a class="${heatClass(c.change_ratio)}" href="#/ma/${c.ticker}">
@@ -58,7 +59,7 @@ export function heatmapView(groups) {
 }
 
 export function catalystsView(items) {
-  return html`<div class="card"><header><h2 id="h-cat">Catalyst sắp tới</h2></header><div class="in">
+  return html`<div class="card"><header><h2 id="h-cat">${term('catalyst', 'Catalyst')} sắp tới</h2></header><div class="in">
     ${items.length ? html`<ol class="journal">${items.map((c) => html`<li>
         <div><a class="tk" href="#/ma/${c.ticker}">${c.ticker}</a>
           <span class="muted">${c.expected_date ? html`${fmtDate(c.expected_date)}${c.days_until != null ? ` · còn ${c.days_until} ngày` : ''}` : 'chưa có ngày'}</span></div>
@@ -71,8 +72,8 @@ export const QUADRANTS = {
 };
 
 export function rrgCard() {
-  return html`<div class="card"><header><h2 id="h-rrg">Xoay vòng so với VN-Index (RRG)</h2></header><div class="in" data-rrg>
-    <p class="muted">Relative strength 26 tuần của các mã có Plan. Tính khá nặng nên chỉ tải khi cần.</p>
+  return html`<div class="card"><header><h2 id="h-rrg">Xoay vòng so với ${term('vnindex', 'VN-Index')} (${term('rrg', 'RRG')})</h2></header><div class="in" data-rrg>
+    <p class="muted">${term('relative_strength', 'Relative strength')} 26 tuần của các mã có Plan. Tính khá nặng nên chỉ tải khi cần.</p>
     <button class="btn" type="button" data-load-rrg>Tải RRG</button></div></div>`;
 }
 
@@ -83,8 +84,8 @@ export function rrgTable(res) {
     columns: [
       { key: 'ticker', label: 'Ticker', rowHeader: true },
       { key: 'q', label: 'Góc phần tư', cell: (t) => { const [g, l] = QUADRANTS[t.quadrant] ?? ['', t.quadrant]; return html`<span aria-hidden="true">${g}</span> ${l}`; } },
-      { key: 'r', label: 'RS-Ratio', align: 'r', cell: (t) => fmtNumber(t.rs_ratio, 1) },
-      { key: 'm', label: 'RS-Momentum', align: 'r', cell: (t) => fmtNumber(t.rs_momentum, 1) },
+      { key: 'r', label: 'RS-Ratio', term: 'relative_strength', align: 'r', cell: (t) => fmtNumber(t.rs_ratio, 1) },
+      { key: 'm', label: 'RS-Momentum', term: 'relative_strength', align: 'r', cell: (t) => fmtNumber(t.rs_momentum, 1) },
     ] });
 }
 

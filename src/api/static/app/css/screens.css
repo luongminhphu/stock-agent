@@ -299,6 +299,25 @@
   .error-summary a { color: var(--down); }
   .form-actions { display: flex; justify-content: flex-end; }
 
+  /* glossary (#/thuat-ngu): search + list, AI suggestion review queue */
+  .gl-intro { max-width: 72ch; margin-bottom: var(--s4); }
+  .gl-search { display: grid; gap: var(--s1); max-width: 480px; margin-bottom: var(--s4); }
+  .gl-search label, .gl-req label { font-weight: 600; font-size: var(--fs-sm); }
+  .gl-search input, .gl-req input { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--graphic); border-radius: var(--radius-sm); padding: var(--s2) var(--s3); min-height: 40px; width: 100%; min-width: 0; }
+  .gl-req input[aria-invalid="true"] { border-color: var(--down); }
+  .gl-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); gap: var(--s3); }
+  .gl-item { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); padding: var(--s4); display: grid; gap: var(--s2); align-content: start; font-size: var(--fs-sm); }
+  .gl-item .footnote { margin-top: 0; }
+  .gl-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); }
+  .gl-head h2 { font-size: var(--fs-md); font-weight: 600; }
+  .gl-head .meta { font-size: var(--fs-xs); color: var(--text-muted); margin-left: auto; }
+  .gl-req { display: grid; gap: var(--s1); max-width: 560px; margin-bottom: var(--s5); }
+  .gl-req-row { display: flex; gap: var(--s2); }
+  .gl-req .footnote { margin-top: 0; }
+  .gl-req .field-error:empty { display: none; }
+  .gl-sugs { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s3); }
+  .gl-sug .in { display: grid; gap: var(--s2); font-size: var(--fs-sm); }
+
   @media (max-width: 1180px) {
     .hero { grid-template-columns: repeat(2, 1fr); }
     .sim .sim-hero { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -326,5 +345,7 @@
     .plan-list { grid-template-columns: minmax(0, 1fr); }
     .field-row, .field-row.three { grid-template-columns: 1fr; }
     .field :is(input:not([type=checkbox], [type=radio]), select, textarea) { min-height: 44px; font-size: 16px; }
+    .gl-search input, .gl-req input { min-height: 44px; font-size: 16px; }
+    .gl-req-row { flex-direction: column; }
   }
 }

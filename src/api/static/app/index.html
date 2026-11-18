@@ -7,7 +7,7 @@
 <script>try{document.querySelector('meta[name="color-scheme"]').content=localStorage.getItem("color-scheme")||"light dark"}catch(e){}</script>
 <title>stock-agent</title>
 <link rel="preload" href="/app/fonts/be-vietnam-pro-vietnamese-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/app/app.bundle.css?v=24">
+<link rel="stylesheet" href="/app/app.bundle.css?v=25">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" hidden>
@@ -42,7 +42,15 @@
     </div>
     <button class="scheme-toggle" type="button" data-scheme-toggle><svg class="icon" aria-hidden="true"><use href="#i-circle-half"></use></svg><span class="sr-only" data-scheme-label>Đổi giao diện</span></button>
   </div>
-  <div class="strip num" aria-label="Index Market" id="strip"></div>
+  <div class="top-sub">
+    <div class="strip num" aria-label="Index Market" id="strip"></div>
+    <div class="top-tools">
+      <a class="gl-link" href="#/thuat-ngu">Thuật ngữ</a>
+      <div class="level" role="group" aria-label="Mức giải thích" data-level-toggle>
+        <button type="button" data-level="co_ban" aria-pressed="true">Cơ bản</button><button type="button" data-level="chuyen_sau" aria-pressed="false">Chuyên sâu</button>
+      </div>
+    </div>
+  </div>
 </header>
 <main id="screen" tabindex="-1"></main>
 <nav class="bottom" aria-label="Điều hướng chính" data-nav>
@@ -52,6 +60,6 @@
   <a href="#/thi-truong"><svg class="icon icon--nav" aria-hidden="true"><use href="#i-chart-line"></use></svg><span>Market</span></a>
   <a href="#/phai-sinh"><svg class="icon icon--nav" aria-hidden="true"><use href="#i-arrows-left-right"></use></svg><span>Derivatives</span></a>
 </nav>
-<script type="module" src="/app/js/main.js?v=24"></script>
+<script type="module" src="/app/js/main.js?v=25"></script>
 </body>
 </html>

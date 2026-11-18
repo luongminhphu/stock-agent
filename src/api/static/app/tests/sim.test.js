@@ -1,6 +1,7 @@
 // node --test — Simulator: derived metrics (equity, drawdown, expectancy, P&L per day, gauge) and views.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { plain } from './_plain.js';
 
 import { niceTicks } from '../js/charts/core.js';
 import { areaPath, linePath } from '../js/charts/timeline.js';
@@ -116,7 +117,7 @@ test('sim view with 0 closed trades: signed open P&L, empty-state sentences, cha
   const s = { config: { active: true, series: 'F2M', qty: 6, mode: 'follow', stop_points: 15, target_points: 30 }, primary: 'base',
     open: OPEN, trades: [], stats: { trades: 0, wins: 0, total_pnl: 0, max_drawdown: 0, profit_factor: null }, ticks: TICKS,
     books: { base: { open: OPEN, trades: [], stats: { trades: 0, total_pnl: 0, max_drawdown: 0 }, ticks: TICKS }, fade: { open: null, trades: [], stats: { trades: 0, total_pnl: 0, max_drawdown: 0 }, ticks: [] } } };
-  const out = String(simView(s, parseAt(T('17T04:15:00Z'))));
+  const out = plain(simView(s, parseAt(T('17T04:15:00Z'))));
   assert.match(out, /NAV<\/div><div class="big num"><span class="pnl up">\+2\.640\.000/);
   assert.match(out, /Unrealized P&amp;L[\s\S]*\+1,3% trên Margin · \+4,4 điểm/);
   assert.match(out, /Thống kê có sau lệnh đóng đầu tiên/);

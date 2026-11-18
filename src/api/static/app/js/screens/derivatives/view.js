@@ -3,6 +3,8 @@ import { html } from '../../core/escape.js';
 import { fmtDate, fmtNumber, fmtPct, fmtPrice } from '../../core/format.js';
 import { kpi } from '../../components/evidence.js';
 import { numTable } from '../../components/num-table.js';
+import { term } from '../../components/term.js';
+import { explainSlot } from '../../components/explain.js';
 import { MIN_EPISODES } from '../../components/evidence.js';
 
 export const SERIES = { F1M: 'Tháng gần', F2M: 'Tháng sau', F1Q: 'Quý gần', F2Q: 'Quý xa' };
@@ -13,10 +15,10 @@ const pts = (v, d = 1) => (v == null ? '—' : `${v > 0 ? '+' : v < 0 ? '−' : 
 export function kpisView(d) {
   const f1 = d.contracts.find((c) => c.series === 'F1M');
   return html`<div class="hero">
-    ${kpi({ label: 'VN30', value: d.vn30 != null ? fmtNumber(d.vn30, 2) : '—' })}
-    ${kpi({ label: `Contract tháng gần${f1 ? ` · ${f1.code}` : ''}`, value: f1?.price != null ? fmtNumber(f1.price, 1) : '—',
+    ${kpi({ label: 'VN30', term: 'vn30', value: d.vn30 != null ? fmtNumber(d.vn30, 2) : '—' })}
+    ${kpi({ label: html`${term('futures_contract', 'Contract')} tháng gần${f1 ? ` · ${f1.code}` : ''}`, value: f1?.price != null ? fmtNumber(f1.price, 1) : '—',
       sub: f1?.basis != null ? `Basis ${pts(f1.basis)} điểm` : 'chưa có giá Contract' })}
-    ${kpi({ label: 'Unrealized P&L', value: html`<span class="chg ${tone(d.book_unrealized_pnl)}">${fmtPrice(d.book_unrealized_pnl)}</span>`,
+    ${kpi({ label: 'Unrealized P&L', term: 'unrealized_pnl', value: html`<span class="chg ${tone(d.book_unrealized_pnl)}">${fmtPrice(d.book_unrealized_pnl)}</span>`,
       sub: `${d.book.length} Position · Margin ${fmtPrice(d.book_margin)}` })}
   </div>`;
 }
@@ -25,10 +27,10 @@ export function contractsView(contracts) {
   if (!contracts.length) return html`<p class="muted">Chưa lấy được danh sách Contract.</p>`;
   return numTable({ id: 'contracts', caption: 'Contract VN30F đang lưu hành', stack: true, rows: contracts,
     columns: [
-      { key: 's', label: 'Contract', rowHeader: true, cell: (c) => html`${SERIES[c.series] ?? c.series}<small>${c.code}</small>` },
-      { key: 'e', label: 'Expiry', cell: (c) => html`${fmtDate(c.expiry)}<small>${c.days_to_expiry <= 5 ? html`<b>còn ${c.days_to_expiry} ngày</b>` : `còn ${c.days_to_expiry} ngày`}</small>` },
+      { key: 's', label: 'Contract', term: 'futures_contract', rowHeader: true, cell: (c) => html`${SERIES[c.series] ?? c.series}<small>${c.code}</small>` },
+      { key: 'e', label: 'Expiry', term: 'expiry', cell: (c) => html`${fmtDate(c.expiry)}<small>${c.days_to_expiry <= 5 ? html`<b>còn ${c.days_to_expiry} ngày</b>` : `còn ${c.days_to_expiry} ngày`}</small>` },
       { key: 'p', label: 'Giá', align: 'r', cell: (c) => (c.price != null ? fmtNumber(c.price, 1) : '—') },
-      { key: 'b', label: 'Basis (điểm)', align: 'r', cell: (c) => pts(c.basis) },
+      { key: 'b', label: 'Basis (điểm)', head: html`${term('basis', 'Basis')} (điểm)`, align: 'r', cell: (c) => pts(c.basis) },
     ] });
 }
 
@@ -36,9 +38,10 @@ export function basisView(b) {
   if (!b || b.current == null) return html`<p class="muted">Chưa đủ dữ liệu Basis.</p>`;
   return html`<p class="answer-sm">Basis hiện tại <b class="num">${pts(b.current)}</b> điểm${
     b.percentile_of_current != null ? html`, cao hơn <b>${fmtPct(b.percentile_of_current, { sign: false, digits: 0 })}</b> số phiên trong 2 năm` : ''}.</p>
-    <dl class="kv"><dt>Trung vị lịch sử</dt><dd>${pts(b.median)}</dd>
-      <dt>Khoảng 10%–90%</dt><dd>${pts(b.p10)} … ${pts(b.p90)}</dd>
-      <dt>Sample (phiên)</dt><dd>${b.samples}</dd></dl>`;
+    <dl class="kv"><dt>${term('median', 'Trung vị')} lịch sử</dt><dd>${pts(b.median)}</dd>
+      <dt class="adv-only">Khoảng ${term('p10_p90', '10%–90%')}</dt><dd class="adv-only">${pts(b.p10)} … ${pts(b.p90)}</dd>
+      <dt>${term('sample', 'Sample')} (phiên)</dt><dd>${b.samples}</dd></dl>
+    ${explainSlot('basis', { current: b.current, percentile_of_current: b.percentile_of_current, median: b.median, p10: b.p10, p90: b.p90, samples: b.samples })}`;
 }
 
 export function vn30View(ev) {
@@ -48,7 +51,8 @@ export function vn30View(ev) {
     h.episodes >= MIN_EPISODES && h.wins != null
       ? html`<b>${h.wins}/${h.episodes}</b> đợt tăng · Probability ${fmtPct(h.win_prob, { sign: false, digits: 0 })} (nền ${fmtPct(h.base_win, { sign: false, digits: 0 })})`
       : html`${h.episodes} đợt — chưa đủ để kết luận`}</span></li>`)}</ul>
-    <p class="footnote">Thống kê các lần VN30 ở trạng thái tương tự — không phải dự báo.</p>`;
+    <p class="footnote">Thống kê các lần VN30 ở trạng thái tương tự — không phải dự báo.</p>
+    ${explainSlot('vn30_base_rate', { horizons: hs.map((h) => ({ horizon: h.horizon, episodes: h.episodes, wins: h.wins, win_prob: h.win_prob, base_win: h.base_win })) })}`;
 }
 
 export function bookView(book) {
@@ -88,8 +92,8 @@ export function derivativesView({ data, meta }) {
   return html`${(meta.partial ?? []).map((k) => html`<p class="notice" role="status">${PARTIAL[k] ?? 'Một phần số liệu chưa tải được.'}</p>`)}
     ${kpisView(data)}
     <div class="tk-grid">
-      <div class="span-7 stack">${card('h-ct', 'Contract đang lưu hành', contractsView(data.contracts))}${card('h-book', 'Book', bookView(data.book),
+      <div class="span-7 stack">${card('h-ct', 'Contract đang lưu hành', contractsView(data.contracts))}${card('h-book', term('book', 'Book'), bookView(data.book),
         data.contracts.length ? html`<button class="btn" type="button" data-pos-open>Mở Position</button>` : '')}</div>
-      <div class="span-5 stack">${card('h-hedge', 'Hedge Portfolio', hedgeView(data.hedge))}${card('h-basis', 'Basis so với lịch sử', basisView(data.basis))}${card('h-vn30', 'Base rate của VN30', vn30View(data.vn30_evidence))}</div>
+      <div class="span-5 stack">${card('h-hedge', html`${term('hedge', 'Hedge')} Portfolio`, hedgeView(data.hedge))}${card('h-basis', html`${term('basis', 'Basis')} so với lịch sử`, basisView(data.basis))}${card('h-vn30', html`${term('base_rate', 'Base rate')} của VN30`, vn30View(data.vn30_evidence))}</div>
     </div>`;
 }
