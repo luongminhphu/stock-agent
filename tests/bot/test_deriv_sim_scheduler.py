@@ -85,7 +85,7 @@ async def test_fade_mode_notifies_fade_book_only(monkeypatch) -> None:  # type: 
     sch._deriv = FakeDeriv()
     out = await sch.run_once(IN_SESSION)
     assert [(e.strategy, e.side) for e in out["u2"]] == [("fade", "SHORT")]
-    assert "Book Fade" in client.channel.sent[0].title
+    assert "Book Ngược Signal" in client.channel.sent[0].title
 
 
 def test_embed_lines_and_color() -> None:

@@ -14,13 +14,14 @@ import discord
 
 from src.bot.discord_helper import COLORS, fmt_ict
 
-_BOOK = {"base": "Follow", "fade": "Fade"}
+_BOOK = {"base": "Thuận Signal", "fade": "Ngược Signal"}
 _REASON = {
     "signal": "Signal",
     "stop": "Stop-loss",
     "target": "Take-profit",
     "roll": "Roll",
     "margin": "Margin",
+    "eod": "Đóng cuối ngày",
 }
 
 
@@ -69,7 +70,7 @@ def _color(events: Sequence[Any]) -> int:
 
 def build_deriv_sim_embed(events: Sequence[Any], now_utc: datetime.datetime) -> discord.Embed:
     """events: SimEvent của sổ chính trong một lần quét (không rỗng)."""
-    book = _BOOK.get(getattr(events[0], "strategy", "base"), "Follow")
+    book = _BOOK.get(getattr(events[0], "strategy", "base"), _BOOK["base"])
     embed = discord.Embed(
         title=f"🧪 Simulator VN30F · Book {book}",
         description="\n".join(_line(e) for e in events),
