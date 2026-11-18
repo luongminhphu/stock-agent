@@ -25,6 +25,12 @@ segments call agents; agents do NOT own domain rules.
 
 Cache (`cache_ttl`) is only for scheduled or explain agents, never for pretrade.
 
+`PreTradeAgent.explain(facts)` (PR 2E) only reads the Base rate card numbers it is given as plain
+data and returns `PretradeExplanation` (summary ≤ 2 sentences + points; no verdict, confidence or
+proceed). Text failing `stats.language` (forecast / buy-sell wording) is retried once with a
+stricter instruction, then dropped (`None`, log `ai.pretrade.language_rejected`).
+`PreTradeCheckOutput` is now only the legacy /pretrade response shape built by thesis.
+
 ## Domain context in (contract `ai-no-domain`)
 
 `ai` never imports thesis/portfolio/watchlist/briefing. `context_ports.py` declares Protocol

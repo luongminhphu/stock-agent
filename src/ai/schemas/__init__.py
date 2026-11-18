@@ -40,6 +40,7 @@ from src.ai.schemas.post_mortem import PostMortemOutput, PostMortemVerdict
 from src.ai.schemas.pretrade import (
     AlignmentStatus,
     PreTradeCheckOutput,
+    PretradeExplanation,
     ResolutionCategory,
     ResolutionStep,
     TradeDecision,
@@ -88,6 +89,7 @@ __all__ = [
     "ResolutionCategory",
     "ResolutionStep",
     "PreTradeCheckOutput",
+    "PretradeExplanation",
     "OutcomeVerdict",
     "ReplayOutput",
     "SignalUrgency",

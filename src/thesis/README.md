@@ -27,6 +27,17 @@ contract `domain-no-ai-client`), Discord delivery, scheduler registration.
   from precedents, `validate_plan_levels` (Stop < Entry; Target > Entry), and `explain_plan`, which
   builds a typed `BaseRateFacts` and calls `ai.agents.PlanExplainer`. Plan prices use
   `Quote.settled_price`.
+- `pretrade_service.PreTradeService.check_card` (PR 2E): the /pretrade **Base rate card**
+  (`pretrade_card.BaseRateCard`): StatsService numbers (base rate of the current MA50/MA200
+  state, drawdown, liquidity with sessions to exit the intended quantity, vol regime),
+  deterministic risk checks (only these can block), thesis invalidation and an explanation
+  (`ai.agents.PreTradeAgent.explain`, checked by `stats.language`, else the engine summaries).
+  No verdict, no buy/sell signal. `check` returns the legacy `PreTradeCheckOutput`
+  (`to_legacy_output`, card in `base_rate_card`) until api/bot render the card.
+- `invalidation_rules.InvalidationRuleService`: quantitative invalidation
+  (`stats.invalidation.InvalidationRule`) evaluated via `StatsService.invalidation`; belief
+  templates with a `Condition` counterpart (`BELIEF_RULES`) are mapped, everything else is
+  reported "chưa định lượng". No column stores user-defined rules yet (needs a migration).
 
 ## Side effects
 
@@ -59,7 +70,7 @@ Both are wired in `platform/bootstrap.py`.
 
 ## Known gaps
 
-- `pretrade_service.py` imports the watchlist, portfolio and briefing repositories directly
-  (audit A-36).
+- `pretrade_service.py` imports the portfolio repository directly (audit A-36; the watchlist
+  and briefing reads were dropped in PR 2E).
 - `DecisionService.evaluate_outcome(decision_id)` has no ownership check (A-14).
 - `repository.list_reviews_batch` slices per thesis in Python (D-17).
