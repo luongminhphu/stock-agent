@@ -11,6 +11,7 @@ Categories:
     📋 thesis    — Thesis & Research
     🧠 decision  — Decision & Learning
     💼 portfolio — Portfolio & Watchlist
+    📖 glossary  — Thuật ngữ & cấp độ giải thích
     ⚙️ system    — System
 """
 
@@ -298,6 +299,37 @@ HELP_DATA: dict[str, GroupEntry] = {
                     "và phần diễn giải. Thống kê lịch sử, không phải dự báo hay khuyến nghị."
                 ),
                 "example": "/pretrade HPG action:Bán toàn bộ quantity:1000",
+            },
+        ],
+    },
+    # -----------------------------------------------------------------------
+    # 📖 Thuật ngữ (glossary, step 3)
+    # /hoi, /settings level
+    # -----------------------------------------------------------------------
+    "glossary": {
+        "label": "Thuật ngữ",
+        "emoji": "📖",
+        "colour": 0x3498DB,
+        "intro": (
+            "Giải thích thuật ngữ bằng tiếng Việt thông thường. Embed thống kê, Pre-trade và "
+            "Brief liệt kê thuật ngữ ở footer và có nút 📖 Giải thích (chỉ bạn thấy)."
+        ),
+        "commands": [
+            {
+                "usage": "/hoi <thuat_ngu>",
+                "description": (
+                    "Định nghĩa một câu, ví dụ đời thường, vì sao quan trọng và cấp độ của một "
+                    "thuật ngữ. Gõ vài chữ để chọn từ gợi ý, có dấu hay không dấu đều được."
+                ),
+                "example": "/hoi thuat_ngu:Base rate",
+            },
+            {
+                "usage": "/settings level [cap_do]",
+                "description": (
+                    "Cấp độ giải thích Cơ bản (mặc định) hoặc Chuyên sâu, dùng chung với web. "
+                    "Bỏ trống để xem cấp hiện tại."
+                ),
+                "example": "/settings level cap_do:Chuyên sâu",
             },
         ],
     },

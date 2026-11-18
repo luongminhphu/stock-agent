@@ -178,6 +178,7 @@ async def _register_cogs(bot: commands.Bot) -> None:
     from src.bot.commands.briefing import BriefingCog
     from src.bot.commands.conviction_timeline import ConvictionTimelineCog
     from src.bot.commands.decision import DecisionCog
+    from src.bot.commands.glossary import GlossaryCog
     from src.bot.commands.health import HealthCog
     from src.bot.commands.help import HelpCog
     from src.bot.commands.market import MarketCog
@@ -206,6 +207,7 @@ async def _register_cogs(bot: commands.Bot) -> None:
     await bot.add_cog(MemoryCog(bot))
     await bot.add_cog(ReviewsCog(bot))
     await bot.add_cog(StatsCog(bot))
+    await bot.add_cog(GlossaryCog(bot))
     logger.info(
         "bot.cogs_loaded",
         cogs=[
@@ -224,6 +226,7 @@ async def _register_cogs(bot: commands.Bot) -> None:
             "MemoryCog",
             "ReviewsCog",
             "StatsCog",
+            "GlossaryCog",
         ],
     )
 

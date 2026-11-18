@@ -18,6 +18,7 @@ from src.platform.config import settings
 from src.stats.common import Unavailable
 from src.stats.conditions import Always, DrawdownFromHigh
 from src.stats.language import find_forbidden
+from tests.bot.fakes_glossary import FakeGlossary
 
 STATS_COMMANDS = {
     "baserate",
@@ -97,7 +98,7 @@ def _interaction(user_id: int = 111) -> MagicMock:
 
 
 def _cog(service: FakeStatsService) -> StatsCog:
-    return StatsCog(MagicMock(spec=commands.Bot), stats_service=service)
+    return StatsCog(MagicMock(spec=commands.Bot), stats_service=service, glossary=FakeGlossary())
 
 
 def _sent_embed(it: MagicMock) -> discord.Embed:
@@ -124,7 +125,7 @@ async def test_baserate_preset_and_horizon_reach_the_service() -> None:
     assert embed.title == "Base rate · HPG"
     assert embed.description.startswith("Từ 01/2015")  # summary first
     assert embed.fields[0].value == CONDITION_PRESETS["dd20"][0]
-    assert embed.footer.text == FOOTER
+    assert embed.footer.text.splitlines()[0] == FOOTER  # disclaimer kept, terms line below
 
 
 async def test_baserate_defaults_to_no_condition_and_one_month() -> None:
@@ -176,7 +177,7 @@ async def test_command_calls_the_service(command: str, args: tuple, expected: tu
     it = _interaction()
     await getattr(cog, command).callback(cog, it, *args)
     assert svc.calls == [expected]
-    assert _sent_embed(it).footer.text == FOOTER
+    assert _sent_embed(it).footer.text.splitlines()[0] == FOOTER
 
 
 async def test_unavailable_is_shown_as_missing_data() -> None:
@@ -219,7 +220,7 @@ async def test_commands_are_owner_only(monkeypatch) -> None:  # type: ignore[no-
     bot = commands.Bot(
         command_prefix="/", intents=discord.Intents.default(), tree_cls=OwnerOnlyTree
     )
-    await bot.add_cog(StatsCog(bot, stats_service=FakeStatsService()))
+    await bot.add_cog(StatsCog(bot, stats_service=FakeStatsService(), glossary=FakeGlossary()))
     assert isinstance(bot.tree, OwnerOnlyTree)
     assert {c.name for c in bot.tree.get_commands()} >= STATS_COMMANDS
 

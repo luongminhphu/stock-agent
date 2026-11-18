@@ -2,7 +2,8 @@
 
 Owner: bot segment. Adapter only: validate the input, call ``market.stats_service.StatsService``
 (through ``platform.bootstrap.get_stats_service``), send the embed built by
-``stats_embeds.build_stats_embed``. No statistics are computed here.
+``stats_embeds.build_stats_embed`` with the glossary terms footer and the "📖 Giải thích"
+button (``bot.glossary_ui``, PR 3D). No statistics are computed here.
 
 Commands (owner-only through ``OwnerOnlyTree``):
     /baserate <ticker> [dieu_kien] [khung]   Base rate after a preset condition
@@ -27,6 +28,7 @@ from discord.ext import commands
 
 from src.bot.commands.base import BaseCog
 from src.bot.commands.stats_embeds import build_stats_embed, build_stats_error_embed
+from src.bot.glossary_ui import GlossaryGateway, GlossaryPort, annotate_embeds, send_with_explain
 from src.platform.bootstrap import get_stats_service
 from src.platform.logging import get_logger
 from src.stats.common import Unavailable
@@ -98,11 +100,18 @@ def _choice_value[T: (str, int, float)](choice: app_commands.Choice[T] | T | Non
 
 
 class StatsCog(BaseCog):
-    """Slash commands over ``StatsService``; ``stats_service`` is injectable for tests."""
+    """Slash commands over ``StatsService``; ``stats_service`` and ``glossary`` are injectable
+    for tests."""
 
-    def __init__(self, bot: commands.Bot, stats_service: Any | None = None) -> None:
+    def __init__(
+        self,
+        bot: commands.Bot,
+        stats_service: Any | None = None,
+        glossary: GlossaryPort | None = None,
+    ) -> None:
         super().__init__(bot)
         self._stats_service = stats_service
+        self._glossary: GlossaryPort = glossary or GlossaryGateway()
 
     def _service(self) -> Any:
         return self._stats_service if self._stats_service is not None else get_stats_service()
@@ -134,8 +143,10 @@ class StatsCog(BaseCog):
                 error_type=type(exc).__name__,
                 exc_info=exc,
             )
-            embed = build_stats_error_embed(title)
-        await interaction.followup.send(embed=embed)
+            await interaction.followup.send(embed=build_stats_error_embed(title))
+            return
+        keys = annotate_embeds([embed], await self._glossary.index())
+        await send_with_explain(interaction, embed, keys, self._glossary)
 
     async def _ticker_or_reject(self, interaction: discord.Interaction, raw: str) -> str | None:
         ticker = normalize_ticker(raw)

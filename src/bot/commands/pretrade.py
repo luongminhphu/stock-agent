@@ -3,7 +3,8 @@ Owner: bot segment. Adapter only — no domain logic.
 
 Renders the Base rate card of ``thesis.PreTradeService.check_card``: summary first, then the
 statistics, the deterministic risk checks, Thesis invalidation, sizing, the explanation and
-data warnings. No verdict, no confidence score and no buy/sell label: the card is historical
+data warnings, with the glossary terms footer and the "📖 Giải thích" button
+(``bot.glossary_ui``, PR 3D). No verdict, no confidence score and no buy/sell label: the card is historical
 statistics, not a forecast or a recommendation.
 """
 
@@ -14,9 +15,11 @@ from typing import Any
 
 import discord
 from discord import app_commands
+from discord.ext import commands
 
 from src.ai.schemas import TradeDecision
 from src.bot.commands.base import BaseCog
+from src.bot.glossary_ui import GlossaryGateway, GlossaryPort, annotate_embeds, send_with_explain
 from src.platform.bootstrap import (
     get_market_regime_service,
     get_pretrade_agent,
@@ -61,6 +64,10 @@ _ACTION_CHOICES = [
 
 
 class PretradeCog(BaseCog):
+    def __init__(self, bot: commands.Bot, glossary: GlossaryPort | None = None) -> None:
+        super().__init__(bot)
+        self._glossary: GlossaryPort = glossary or GlossaryGateway()
+
     @app_commands.command(
         name="pretrade",
         description="Thẻ Base rate trước khi đặt lệnh (thống kê lịch sử, không khuyến nghị)",
@@ -110,7 +117,8 @@ class PretradeCog(BaseCog):
             return
 
         embed = build_card_embed(card)
-        await interaction.followup.send(embed=embed, ephemeral=False)
+        keys = annotate_embeds([embed], await self._glossary.index())
+        await send_with_explain(interaction, embed, keys, self._glossary)
 
 
 def _clamp(text: str, limit: int = FIELD_VALUE_LIMIT - 24) -> str:
