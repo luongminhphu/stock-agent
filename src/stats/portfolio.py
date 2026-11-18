@@ -54,32 +54,39 @@ class CrisisWindow(BaseModel):
     end: date
 
 
-# Approximate VN-Index peak -> trough of each stress episode (closes; rounded to the session).
+# VN-Index closing high right before each stress decline -> closing low of that decline.
+# Checked against VCI daily VN-Index closes (gap-chart, history from 2004-01-05) on 18/11/2026:
+#   2008: 03/10/2007 1106,60 -> 24/02/2009 235,50 (−78,7%); the all-time high of 12/03/2007
+#         (1170,67) belongs to the 2007 domestic bubble, not to the global crisis.
+#   2011: 09/02/2011 522,60 -> 06/01/2012 336,73 (−35,6%).
+#   2018: 09/04/2018 1204,33 -> 11/07/2018 893,16 (−25,8%).
+#   2020: 22/01/2020 991,46 (last session before Tết) -> 24/03/2020 659,21 (−33,5%).
+#   2022: 04/04/2022 1524,70 -> 15/11/2022 911,90 (−40,2%); the January top (06/01/2022,
+#         1528,57) is 0,25% higher but the bond-market stress starts in April.
 CRISIS_WINDOWS: Final[tuple[CrisisWindow, ...]] = (
     CrisisWindow(
         key="2008",
         label="Khủng hoảng tài chính 2008",
-        start=date(2008, 1, 2),
+        start=date(2007, 10, 3),
         end=date(2009, 2, 24),
     ),
     CrisisWindow(
         key="2011",
         label="Lạm phát, siết tín dụng 2011",
-        start=date(2011, 1, 4),
+        start=date(2011, 2, 9),
         end=date(2012, 1, 6),
     ),
-    CrisisWindow(key="2018", label="Điều chỉnh 2018", start=date(2018, 4, 9), end=date(2018, 7, 5)),
-    CrisisWindow(key="2020", label="COVID-19 2020", start=date(2020, 1, 20), end=date(2020, 3, 24)),
+    CrisisWindow(
+        key="2018", label="Điều chỉnh 2018", start=date(2018, 4, 9), end=date(2018, 7, 11)
+    ),
+    CrisisWindow(key="2020", label="COVID-19 2020", start=date(2020, 1, 22), end=date(2020, 3, 24)),
     CrisisWindow(
         key="2022",
         label="Trái phiếu doanh nghiệp 2022",
         start=date(2022, 4, 4),
-        end=date(2022, 11, 16),
+        end=date(2022, 11, 15),
     ),
 )
-
-
-# ---------------------------------------------------------------- correlation
 
 
 class CorrelationReport(BaseModel):
