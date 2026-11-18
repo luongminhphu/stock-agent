@@ -29,6 +29,11 @@ Tư duy ngược (contrarian) — mọi cơ chế đều đo được bằng win
   - Không đuổi đám đông: sổ theo tín hiệu không mở mới khi VN30 trong phiên đã chạy cùng chiều
     tín hiệu ≥ ``crowd_atr`` × ATR (đã muộn, rủi ro mua đỉnh/bán đáy). Sổ Fade không bị lọc.
 
+Chỉ trong ngày (quyết định chủ dự án 18/11/2026): không giữ Position qua đêm. Từ
+``NO_NEW_AFTER_HHMM`` (14:00) không mở lệnh mới; từ ``EOD_CLOSE_HHMM`` (14:25, trước ATC) mọi
+Position đóng theo giá hiện tại (reason=eod). Position còn sót từ phiên trước (dữ liệu cũ)
+đóng ở lần quét đầu tiên của phiên. Phần này nằm ở service (cần giờ), ``step`` không đổi.
+
 P&L tính theo hệ số 100.000 đ/điểm, trừ phí mỗi chiều (fee_per_side × số HĐ).
 """
 
@@ -47,6 +52,8 @@ BOOKS = ("base", "fade")
 AUTO_MIN_TRADES = 20
 AUTO_EDGE = 0.10
 SIGNAL_SIDE = {"NGHIENG_MUA": LONG, "NGHIENG_TRANH": SHORT}
+NO_NEW_AFTER_HHMM = 1400  # giờ VN: từ đây không mở lệnh mới trong ngày
+EOD_CLOSE_HHMM = 1425  # giờ VN: đóng mọi Position trước phiên ATC 14:30
 DEFAULT_FEE_PER_SIDE = 5_000.0  # đồng / HĐ / chiều — phí sở + phí CTCK ước tính
 
 
@@ -314,6 +321,15 @@ def stats(trades: Sequence[dict[str, Any]]) -> dict[str, Any]:
             for r in ("signal", "stop", "target", "roll")
         },
     }
+
+
+def intraday_phase(hhmm: int) -> str:
+    """open → giao dịch bình thường; no_new → chỉ đóng, không mở; close → đóng hết."""
+    if hhmm >= EOD_CLOSE_HHMM:
+        return "close"
+    if hhmm >= NO_NEW_AFTER_HHMM:
+        return "no_new"
+    return "open"
 
 
 def is_trading_slot(now_ict_date: date, hhmm: int, is_trading_day: Any) -> bool:
