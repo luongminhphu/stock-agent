@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { journalList, plansList, plansView, subNav, verifyView } from '../js/screens/plans/view.js';
+import { decisionStatsCard, fmtSignedVnd, journalList, plansList, plansView, subNav, verifyView } from '../js/screens/plans/view.js';
 import { simView } from '../js/screens/sim/view.js';
 
 const PLANS = [{ id: 2, ticker: 'HPG', title: 'HPG', light: 'do', summary: 'Thủng mức sai', reasons: ['Giá dưới 24.500'], entry_price: 27000,
@@ -61,4 +61,43 @@ test('sim: status, natural frequency of trades, trades table', () => {
   assert.match(out, /7\/12[\s\S]*có lãi · Win rate/);
   assert.match(out, /Không có Position Simulator nào đang mở/);
   assert.match(out, /▼<\/span> Short · 1 HĐ[\s\S]*1\.360,0 → 1\.345,0[\s\S]*1\.460\.000/);
+});
+
+const DSTAT = { available: true, summary: 'Trong 12 lệnh đã đóng, 5 lệnh có lãi. Lệnh lỗ được giữ lâu hơn lệnh lãi.', detail: [],
+  warnings: ['3 lệnh bán không khớp được lệnh mua <cũ>.'], n: 12, wins: 5, frequency: '5/12 lệnh có lãi', win_rate: 5 / 12,
+  expectancy: -125000, expectancy_return: -0.012, avg_win: 900000, avg_loss: -800000, avg_hold_winners_days: 8.5, avg_hold_losers_days: 31,
+  losers_held_longer: true, period: { start: '2026-01-05', end: '2026-11-14' },
+  benchmarks: [
+    { name: 'VN-Index', available: true, reason: null, n_trades: 12, n_excluded: 0, invested: 1e9, trades_pnl: -1.5e6, benchmark_pnl: 2e7, trades_return: -0.015, benchmark_return: 0.02 },
+    { name: 'E1VFVN30', available: false, reason: 'Thiếu giá <ETF> trước 03/2026.', n_trades: 0, n_excluded: 12, invested: null, trades_pnl: null, benchmark_pnl: null, trades_return: null, benchmark_return: null },
+  ], unmatched_sell_qty: 300 };
+
+test('decision stats card: summary first, frequency, signed expectancy, hold days, benchmarks, warnings, period', () => {
+  const out = String(decisionStatsCard(DSTAT));
+  assert.match(out, /Nhật ký quyết định qua các con số[\s\S]*từ 05\/01\/2026 đến 14\/11\/2026/);
+  assert.ok(out.indexOf('Trong 12 lệnh đã đóng') < out.indexOf('5/12 lệnh có lãi'));
+  assert.match(out, /Win rate<\/dt><dd>5\/12 lệnh có lãi<small>42% · 12 lệnh đã đóng/);
+  assert.match(out, /class="chg down">−125\.000 ₫[\s\S]*−1,2% mỗi lệnh/);
+  assert.match(out, /lệnh lãi 8,5 ngày · lệnh lỗ 31 ngày/);
+  assert.match(out, /Lệnh lỗ được giữ lâu hơn lệnh lãi: trung bình 31 ngày so với 8,5 ngày\./);
+  assert.match(out, /VN-Index[\s\S]*class="chg down">−1,5%[\s\S]*class="chg up">\+2,0%/);
+  assert.match(out, /E1VFVN30[\s\S]*Thiếu giá &lt;ETF&gt; trước 03\/2026\./);
+  assert.match(out, /Mới có 12 lệnh đã đóng — dưới 30 lệnh/);
+  assert.match(out, /không khớp được lệnh mua &lt;cũ&gt;/);
+  assert.equal(fmtSignedVnd(1250000), '+1.250.000');
+  assert.doesNotMatch(String(decisionStatsCard({ ...DSTAT, summary: 'S.', n: 40, losers_held_longer: false })), /dưới 30 lệnh|được giữ lâu hơn/);
+});
+
+test('decision stats card: null hides it, unavailable shows the sentence only; partial notice', () => {
+  assert.equal(String(decisionStatsCard(null)), '');
+  const un = String(decisionStatsCard({ ...DSTAT, available: false, summary: 'Chưa có lệnh nào đã đóng.', period: null }));
+  assert.match(un, /Chưa có lệnh nào đã đóng\./);
+  assert.doesNotMatch(un, /Win rate|Expectancy|VN-Index/);
+  const tally = { evaluated: 0, correct: 0, incorrect: 0, mixed: 0, pending: 0 };
+  const res = { data: { plans: [], journal: [], tally, accuracy: null, decision_stats: DSTAT }, meta: { partial: [] } };
+  assert.match(String(plansView(res, 'kiem-chung')), /h-tally[\s\S]*h-dstat/);
+  const none = { data: { ...res.data, decision_stats: null }, meta: { partial: ['decision_stats'] } };
+  const out = String(plansView(none, 'kiem-chung'));
+  assert.doesNotMatch(out, /h-dstat/);
+  assert.match(out, /Chưa tính được nhật ký quyết định qua các con số/);
 });

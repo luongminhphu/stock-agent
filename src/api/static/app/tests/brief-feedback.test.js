@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { briefView, feedbackView } from '../js/screens/today/view.js';
 
-const BRIEF = { id: 77, phase: 'morning', created_at: '2026-11-14T01:30:00Z', headline: 'H', summary: 'S', sentiment: 'neutral',
+const BRIEF = { id: 77, phase: 'morning', created_at: '2026-11-14T01:30:00Z', headline: 'H', summary: 'S',
   key_movers: [], watchlist_alerts: [], action_items: [] };
 
 test('feedback: three outcomes for a stored brief, none without an id', () => {

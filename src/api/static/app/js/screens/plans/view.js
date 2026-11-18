@@ -1,7 +1,8 @@
 // screens/plans/view.js — pure views for "Kế hoạch" (+ Nhật ký, Kiểm chứng). Unit-tested, no DOM.
 import { html } from '../../core/escape.js';
-import { fmtDate, fmtPct, fmtPrice } from '../../core/format.js';
+import { fmtDate, fmtNumber, fmtPct, fmtPrice } from '../../core/format.js';
 import { planChip } from '../../components/evidence.js';
+import { numTable } from '../../components/num-table.js';
 import { DECISION_LABELS } from '../ticker/view.js';
 
 export const SECTIONS = [
@@ -11,6 +12,8 @@ export const SECTIONS = [
 ];
 const VERDICT = { CORRECT: ['chip--ok', 'Đúng'], INCORRECT: ['chip--bad', 'Sai'], MIXED: ['chip--warn', 'Một phần'] };
 const MIN_EVALUATED = 5;
+/** Below this many closed trades the numbers describe, they do not conclude (owner rule). */
+export const MIN_TRADES = 30;
 
 export function subNav(current) {
   return html`<nav class="subnav" aria-label="Mục trong Plan">${SECTIONS.map((s) => html`<a href="#${s.path}"${
@@ -54,7 +57,55 @@ export function journalList(journal) {
       : !j.lesson ? html`<div class="row-actions"><button class="btn btn--quiet" type="button" data-replay="${j.id}" aria-label="Rút bài học bằng AI cho quyết định ${j.ticker} ngày ${fmtDate(j.at)}">Rút bài học (AI)</button></div>` : ''}</li>`)}</ol></div></div>`;
 }
 
-export function verifyView(tally, accuracy) {
+/** Signed VND: 1250000 → "+1.250.000", −80000 → "−80.000". */
+export function fmtSignedVnd(v) {
+  if (v === null || v === undefined || Number.isNaN(Number(v))) return '—';
+  const s = fmtPrice(v);
+  return Math.round(Number(v)) > 0 ? `+${s}` : s;
+}
+
+const toneOf = (v) => (v == null ? '' : v > 0 ? 'up' : v < 0 ? 'down' : 'ref');
+const signedPct = (v) => (v == null ? '—' : html`<span class="chg ${toneOf(v)}">${fmtPct(v)}</span>`);
+const days = (v) => (v == null ? '—' : `${fmtNumber(v, v < 10 ? 1 : 0)} ngày`);
+
+function benchmarksTable(rows) {
+  return numTable({
+    id: 'dstat-bench',
+    caption: 'So với cùng dòng tiền bỏ vào chỉ số',
+    columns: [
+      { key: 'name', label: 'So với', rowHeader: true },
+      { key: 'n', label: 'Số lệnh', align: 'r', cell: (b) => String(b.n_trades) },
+      { key: 'mine', label: 'Lệnh thật', align: 'r', cell: (b) => (b.available ? signedPct(b.trades_return) : '—') },
+      { key: 'bench', label: 'Nếu mua chỉ số', align: 'r', cell: (b) => (b.available ? signedPct(b.benchmark_return) : '—') },
+      { key: 'note', label: 'Ghi chú', cell: (b) => (b.available ? (b.n_excluded ? `${b.n_excluded} lệnh không so được` : '') : (b.reason ?? 'Chưa so được.')) },
+    ],
+    rows,
+  });
+}
+
+/** "Nhật ký quyết định qua các con số": real closed trades (FIFO). null → nothing. */
+export function decisionStatsCard(st) {
+  if (!st) return '';
+  const period = st.period ? `từ ${fmtDate(st.period.start)} đến ${fmtDate(st.period.end)}` : '';
+  const head = html`<header><h2 id="h-dstat">Nhật ký quyết định qua các con số</h2>${period ? html`<span class="meta">${period}</span>` : ''}</header>`;
+  if (!st.available) return html`<div class="card dstat">${head}<div class="in"><p class="answer-sm">${st.summary}</p></div></div>`;
+  const few = st.n < MIN_TRADES;
+  return html`<div class="card dstat">${head}<div class="in">
+    <p class="answer-sm">${st.summary}</p>
+    <dl class="kv">
+      <dt>Win rate</dt><dd>${st.frequency ?? `${st.wins}/${st.n} lệnh có lãi`}${st.win_rate != null ? html`<small>${fmtPct(st.win_rate, { sign: false, digits: 0 })} · ${st.n} lệnh đã đóng</small>` : ''}</dd>
+      <dt>Expectancy mỗi lệnh</dt><dd><span class="chg ${toneOf(st.expectancy)}">${fmtSignedVnd(st.expectancy)} ₫</span>${st.expectancy_return != null ? html`<small>${fmtPct(st.expectancy_return)} mỗi lệnh</small>` : ''}</dd>
+      <dt>Thời gian nắm trung bình</dt><dd>lệnh lãi ${days(st.avg_hold_winners_days)} · lệnh lỗ ${days(st.avg_hold_losers_days)}</dd>
+    </dl>
+    ${st.losers_held_longer ? html`<p class="dstat-note">Lệnh lỗ được giữ lâu hơn lệnh lãi: trung bình ${days(st.avg_hold_losers_days)} so với ${days(st.avg_hold_winners_days)}.</p>` : ''}
+    ${st.benchmarks?.length ? benchmarksTable(st.benchmarks) : ''}
+    ${few ? html`<p class="footnote">Mới có ${st.n} lệnh đã đóng — dưới ${MIN_TRADES} lệnh, các con số chỉ mô tả, chưa đủ để kết luận.</p>` : ''}
+    ${st.warnings?.length ? html`<ul class="notes">${st.warnings.map((w) => html`<li>${w}</li>`)}</ul>` : ''}
+    <p class="footnote">Thống kê lệnh đã đóng (khớp FIFO) — không phải dự báo, không phải khuyến nghị.</p>
+  </div></div>`;
+}
+
+export function verifyView(tally, accuracy, decisionStats = null) {
   const t = tally;
   const sentence = t.evaluated
     ? html`Trong <b>${t.evaluated}</b> quyết định đã có kết quả: <b>${t.correct}</b> đúng, <b>${t.incorrect}</b> sai${t.mixed ? html`, <b>${t.mixed}</b> một phần` : ''}.`
@@ -70,15 +121,17 @@ export function verifyView(tally, accuracy) {
       ${accuracy ? html`<p><b>${accuracy.headline}</b></p><p class="muted">${accuracy.detail}</p>
         ${accuracy.pretrade_evaluated != null ? html`<p class="footnote">${accuracy.pretrade_evaluated} lời khuyên Pre-trade check đã có kết quả · làm theo ${accuracy.pretrade_followed ?? 0} · bỏ qua ${accuracy.pretrade_ignored ?? 0}.</p>` : ''}`
         : html`<p class="muted">Chưa tải được sổ đối chiếu.</p>`}
-    </div></div></div></div>`;
+    </div></div></div>
+    ${decisionStats ? html`<div class="span-12">${decisionStatsCard(decisionStats)}</div>` : ''}</div>`;
 }
 
-const PARTIAL = { plans: 'Chưa tải được Plan.', journal: 'Chưa tải được nhật ký.', accuracy: 'Chưa tải được sổ đối chiếu.' };
+const PARTIAL = { plans: 'Chưa tải được Plan.', journal: 'Chưa tải được nhật ký.', accuracy: 'Chưa tải được sổ đối chiếu.',
+  decision_stats: 'Chưa tính được nhật ký quyết định qua các con số.' };
 
 export function plansView({ data, meta }, section) {
   const notices = (meta.partial ?? []).map((k) => html`<p class="notice" role="status">${PARTIAL[k] ?? 'Một phần số liệu chưa tải được.'}</p>`);
   const body = section === 'nhat-ky' ? journalList(data.journal)
-    : section === 'kiem-chung' ? verifyView(data.tally, data.accuracy)
+    : section === 'kiem-chung' ? verifyView(data.tally, data.accuracy, data.decision_stats ?? null)
       : plansList(data.plans);
   return html`${notices}${body}`;
 }
