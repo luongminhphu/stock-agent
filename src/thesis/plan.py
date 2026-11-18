@@ -93,7 +93,7 @@ BELIEF_TEMPLATES: dict[str, BeliefTemplate] = {
         BeliefTemplate(
             "dong_tien_vao",
             "Dòng tiền đang quan tâm mã này",
-            "Volume 20 phiên gần đây cao hơn mức thường ngày.",
+            "Khối lượng 20 phiên gần đây cao hơn mức thường ngày.",
             _map("volume", {"heavy"}, {"dry"}),
         ),
     )

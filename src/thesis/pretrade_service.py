@@ -167,8 +167,8 @@ class PreTradeService:
         ):
             self._block(
                 result,
-                f"Qty giảm {quantity:,} ≥ Position {position.qty:,.0f} cp — "
-                "đây là Sell toàn bộ, không phải giảm Weight.",
+                f"Số lượng giảm {quantity:,} ≥ Position {position.qty:,.0f} cp — "
+                "đây là bán toàn bộ, không phải giảm tỷ trọng.",
             )
 
         # 6b. Quantitative sizing gate (Wave 2) — portfolio segment owns the

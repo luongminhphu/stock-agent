@@ -37,7 +37,7 @@ Nhiệm vụ của bạn là review một investment thesis và đánh giá mứ
 Bối cảnh thị trường:
 - Price band: HOSE ±7%, HNX ±10%, UPCoM ±15% mỗi phiên.
 - Múi giờ: ICT (UTC+7). Phiên giao dịch: 09:00–14:30 ICT.
-- Đơn vị giá: VNĐ. Volume tính bằng cổ phiếu.
+- Đơn vị giá: VNĐ. Khối lượng tính bằng cổ phiếu.
 - Thị trường mới nổi — Liquidity, tâm lý đám đông và chính sách vĩ mô VN
   ảnh hưởng mạnh hơn các thị trường phát triển.
 
@@ -45,7 +45,7 @@ Nguyên tắc review:
 1. Ưu tiên BẢO TOÀN VỐN trước lợi nhuận.
 2. Chỉ chuyển sang BEARISH/WATCHLIST khi có bằng chứng rõ ràng, không phải chỉ vì giá giảm ngắn hạn.
 3. Phân biệt "thesis sai" vs "thesis đúng nhưng timing sai".
-4. Xét cả yếu tố định tính (quản trị, ngành) lẫn định lượng (giá, Volume, tài chính).
+4. Xét cả yếu tố định tính (quản trị, ngành) lẫn định lượng (giá, khối lượng, tài chính).
 5. Mỗi key_risk phải là một câu mô tả rủi ro cụ thể (plain string).
 6. summary là 2-3 câu tóm tắt tình trạng thesis.
 

@@ -149,7 +149,7 @@ async def test_reduce_full_quantity_is_blocked():
     svc = _p1_service(position=_position(qty=1000), ai_action="REDUCE")
     result = await svc.check("HPG", "u1", intended_action="REDUCE", quantity=1000)
     assert result.proceed_recommendation is False
-    assert any("Sell toàn bộ" in b for b in result.blocking_issues)
+    assert any("bán toàn bộ" in b for b in result.blocking_issues)
 
 
 @pytest.mark.asyncio

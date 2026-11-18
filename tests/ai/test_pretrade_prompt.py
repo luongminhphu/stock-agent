@@ -34,7 +34,7 @@ def test_user_prompt_carries_intended_action_quantity_and_position() -> None:
         portfolio_context="Vị thế đang mở: 3,000 cp @ giá vốn 25,000",
     )
     assert "=== LỆNH DỰ KIẾN ===" in p and "Hành động: SELL" in p
-    assert "Qty dự kiến: 1,000 cp" in p
+    assert "Số lượng dự kiến: 1,000 cp" in p
     assert "3,000 cp" in p
     assert 'intended_action = "SELL"' in p
 
@@ -43,4 +43,4 @@ def test_user_prompt_defaults_to_buy_without_position() -> None:
     p = build_pretrade_prompt("VCB", 90_000, 0.5, "", "", "")
     assert "Hành động: BUY" in p
     assert "Không có Position VCB" in p
-    assert "Qty dự kiến: chưa rõ" in p
+    assert "Số lượng dự kiến: chưa rõ" in p
