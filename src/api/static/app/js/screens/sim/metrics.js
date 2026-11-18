@@ -4,9 +4,12 @@
 // drawdown curves, expectancy, P&L per day, exit reasons, points and holding time per trade.
 import { fmtNumber, fmtPrice } from '../../core/format.js';
 
-export const BOOK_LABEL = { base: 'Follow', fade: 'Fade' };
-export const BOOK_NAME = { base: 'Theo Signal (Follow)', fade: 'Đánh ngược (Fade)' };
-export const REASON = { signal: 'Signal đảo chiều', stop: 'Stop-loss', target: 'Take-profit', roll: 'Chuyển kỳ', stopped: 'Dừng Simulator' };
+// Owner decision 18/11/2026: "Thuận Signal / Ngược Signal" instead of Follow/Fade (stored keys unchanged).
+export const BOOK_LABEL = { base: 'Thuận Signal', fade: 'Ngược Signal' };
+export const BOOK_NAME = { base: 'Thuận Signal (vào lệnh theo Signal)', fade: 'Ngược Signal (vào lệnh ngược Signal)' };
+export const REASON = { signal: 'Signal đảo chiều', stop: 'Stop-loss', target: 'Take-profit', eod: 'Đóng cuối ngày', roll: 'Chuyển kỳ', stopped: 'Dừng Simulator' };
+/** Intraday rule (market.deriv_sim): no new entries from 14:00, every Position closed at 14:25. */
+export const INTRADAY_TEXT = 'Chỉ trong ngày: không mở lệnh mới từ 14:00, đóng mọi Position lúc 14:25';
 const MINUS = '−';
 
 /** API datetimes: ISO with offset (Postgres) or naive UTC (SQLite) → epoch ms, or NaN. */
@@ -136,6 +139,31 @@ export function buildTimeline(books = {}) {
   return { times, books: out };
 }
 
+/**
+ * Restrict a timeline to the latest ICT session. Equity is rebased to 0 at the session start
+ * (the last value before it), so the curve reads as "P&L trong phiên".
+ * @returns {{times:number[], books:object, day:string|null, base:Record<string,number>}}
+ */
+export function lastSession(tl) {
+  const n = tl.times.length;
+  if (!n) return { ...tl, day: null, base: {} };
+  const day = ictDay(tl.times[n - 1]);
+  let start = n - 1;
+  while (start > 0 && ictDay(tl.times[start - 1]) === day) start -= 1;
+  const books = {}, base = {};
+  for (const [name, b] of Object.entries(tl.books)) {
+    let b0 = 0;
+    for (let i = start - 1; i >= 0; i--) if (b.equity[i] != null) { b0 = b.equity[i]; break; }
+    base[name] = b0;
+    books[name] = {
+      equity: b.equity.slice(start).map((v) => (v == null ? null : v - b0)),
+      price: b.price.slice(start),
+      side: b.side.slice(start),
+    };
+  }
+  return { times: tl.times.slice(start), books, day, base };
+}
+
 /** Index of the last time ≤ t (or the first one if t is earlier); −1 when outside the window. */
 export function indexAt(times, t) {
   if (!times.length || !Number.isFinite(t) || t < times[0] - 5 * 60000 || t > times[times.length - 1] + 5 * 60000) return -1;
@@ -179,7 +207,7 @@ export function dailyPnl(trades = [], limit = 20) {
 
 /** Closed trades grouped by exit reason, in a fixed order; reasons with no trade are kept (n = 0). */
 export function byReason(trades = []) {
-  const keys = ['signal', 'stop', 'target', 'roll'];
+  const keys = ['signal', 'stop', 'target', 'eod', 'roll'];
   const rows = new Map(keys.map((k) => [k, { reason: k, n: 0, wins: 0, pnl: 0 }]));
   for (const t of trades) {
     if (t.realized_pnl === null || t.realized_pnl === undefined) continue;

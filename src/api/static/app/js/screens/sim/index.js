@@ -23,7 +23,7 @@ function drawCharts(body, m) {
   if (eq && m.times.length) {
     off.push(timelineChart(eq, {
       times: m.times, dayStarts: m.dayStarts,
-      label: `NAV của ${P}${m.altEquity ? ` và ${O}` : ''} theo thời gian, kèm Drawdown`,
+      label: `${m.range === 'day' ? `P&L trong phiên ${m.session?.label ?? ''}` : 'NAV theo thời gian'} của ${P}${m.altEquity ? ` và ${O}` : ''}, kèm Drawdown`,
       panels: [
         { height: 220, zero: true, minSpan: 1e6, fmt: (v) => fmtMoneyShort(v),
           series: [
@@ -78,12 +78,13 @@ export function mount(el) {
   const body = el.querySelector('[data-body]');
   const store = createStore((_, signal) => get('/api/v1/derivatives/sim', { signal }), { isEmpty: () => false });
   let disposeCharts = () => {};
-  let priceBook = null; // Follow/Fade switch of the price chart; null = primary book
+  let priceBook = null; // Book switch of the price chart; null = primary book
+  let range = 'day'; // charts: latest session ('day') or every session ('all')
   const draw = (state) => {
     disposeCharts();
     disposeCharts = () => {};
     if (renderState(body, state, { onRetry: () => store.load(), rows: 6 })) return;
-    const m = simModel(state.data, priceBook);
+    const m = simModel(state.data, priceBook, range);
     render(body, simView(state.data, Date.now(), m));
     disposeCharts = drawCharts(body, m);
   };
@@ -94,6 +95,13 @@ export function mount(el) {
       priceBook = pb.dataset.priceBook;
       draw(store.state);
       body.querySelector(`[data-price-book="${priceBook}"]`)?.focus();
+      return;
+    }
+    const rg = e.target.closest('[data-sim-range]');
+    if (rg) {
+      range = rg.dataset.simRange === 'all' ? 'all' : 'day';
+      draw(store.state);
+      body.querySelector(`[data-sim-range="${range}"]`)?.focus();
       return;
     }
     const config = store.state.data?.config;
