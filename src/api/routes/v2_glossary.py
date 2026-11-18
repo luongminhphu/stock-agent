@@ -5,6 +5,10 @@ Owner: api segment (thin adapter). Logic in ``glossary.service.GlossaryService``
 Endpoints (mounted under /api/v2, owner-only via ``require_api_access``):
     GET  /glossary?level=co_ban|chuyen_sau&q=      list (or search) terms
     GET  /glossary/suggestions?status=pending|approved|rejected|all&limit=
+    POST /glossary/suggestions {"term": "..."}  AI drafts an entry -> stored ``pending``
+         (201, label "AI giải thích"); 409 TERM_DUPLICATE when the term is already in the
+         glossary or has an open suggestion; 422 SUGGESTION_INVALID; 503 AI_UNAVAILABLE
+         (AI off, failing, over budget or the draft was rejected twice by the validator)
     POST /glossary/suggestions/{id}/approve | /reject
          404 SUGGESTION_NOT_FOUND, 409 SUGGESTION_NOT_PENDING / TERM_DUPLICATE
     POST /glossary/find   {"text": "..."} -> matches with spans (NFC offsets) + matched terms
@@ -13,19 +17,20 @@ Endpoints (mounted under /api/v2, owner-only via ``require_api_access``):
     GET  /settings/level  -> {"level": "co_ban"} (default)
     PUT  /settings/level  {"level": "co_ban"|"chuyen_sau"}
 
-Suggestions are created by the AI agent (PR 3B), never through this API, and only the owner's
-approve call publishes one. Unexpected failures -> 500 through ``hide_exc``.
+Suggestions are drafted by ``ai.agents.glossary_suggest.GlossarySuggestAgent`` (PR 3B); clients
+never send definition text, and only the owner's approve call publishes one. Unexpected failures -> 500 through ``hide_exc``.
 """
 
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.api.deps import get_current_user_id, get_db
+from src.ai.agents.glossary_suggest import GlossarySuggestAgent
+from src.api.deps import get_ai_client_or_none, get_current_user_id, get_db
 from src.api.dto.v2 import MAX_PAGE_LIMIT, Envelope, Meta
 from src.api.dto.v2.glossary import (
     FindIn,
@@ -33,6 +38,7 @@ from src.api.dto.v2.glossary import (
     LevelIn,
     LevelOut,
     LevelValue,
+    SuggestIn,
     SuggestionListOut,
     SuggestionOut,
     TermListOut,
@@ -45,6 +51,8 @@ from src.api.errors import api_error, hide_exc
 from src.glossary.service import (
     DuplicateTermError,
     GlossaryService,
+    InvalidSuggestionError,
+    SuggestionInput,
     SuggestionNotFoundError,
     SuggestionNotPendingError,
 )
@@ -87,6 +95,61 @@ async def list_suggestions(
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(500, detail=hide_exc(exc, _FAIL, event="api.v2.glossary")) from exc
     return Envelope(data=SuggestionListOut(items=[suggestion_out(r) for r in rows]), meta=_meta())
+
+
+def get_suggest_agent(
+    client: Any = Depends(get_ai_client_or_none),
+) -> GlossarySuggestAgent | None:
+    return None if client is None else GlossarySuggestAgent(client)
+
+
+_AI_DOWN = "AI chưa soạn được định nghĩa cho thuật ngữ này, thử lại sau."
+
+
+@router.post(
+    "/glossary/suggestions",
+    response_model=Envelope[SuggestionOut],
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_suggestion(
+    body: SuggestIn,
+    svc: GlossaryService = Depends(_service),
+    agent: GlossarySuggestAgent | None = Depends(get_suggest_agent),
+) -> Envelope[SuggestionOut]:
+    try:
+        existing = await svc.get(body.term)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(500, detail=hide_exc(exc, _FAIL, event="api.v2.glossary")) from exc
+    if existing is not None:  # checked before the paid AI call
+        raise api_error(409, "TERM_DUPLICATE", "Thuật ngữ này đã có trong bảng thuật ngữ.")
+    if agent is None:
+        raise api_error(503, "AI_UNAVAILABLE", _AI_DOWN)
+    try:
+        draft = await agent.suggest(body.term)
+    except Exception as exc:  # noqa: BLE001 — timeout, budget, circuit open, bad JSON
+        raise api_error(
+            503, "AI_UNAVAILABLE", hide_exc(exc, _AI_DOWN, event="api.v2.glossary.ai")
+        ) from exc
+    if draft is None:
+        raise api_error(503, "AI_UNAVAILABLE", _AI_DOWN)
+    try:
+        row = await svc.add_pending(
+            SuggestionInput(
+                term=body.term,
+                definition=draft.definition,
+                example=draft.example,
+                why=draft.why,
+                level=draft.level,
+            )
+        )
+    except DuplicateTermError as exc:
+        raise api_error(409, "TERM_DUPLICATE", exc.message) from exc
+    except InvalidSuggestionError as exc:
+        raise api_error(422, "SUGGESTION_INVALID", exc.message) from exc
+    except Exception as exc:  # noqa: BLE001
+        msg = "Không lưu được đề xuất, thử lại sau."
+        raise HTTPException(500, detail=hide_exc(exc, msg, event="api.v2.glossary")) from exc
+    return Envelope(data=suggestion_out(row), meta=_meta())
 
 
 async def _review(svc: GlossaryService, suggestion_id: int, action: str) -> SuggestionOut:

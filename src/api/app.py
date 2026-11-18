@@ -51,6 +51,7 @@ from src.api.routes.readmodel import router as readmodel_router
 from src.api.routes.rrg import router as rrg_router
 from src.api.routes.thesis import router as thesis_router
 from src.api.routes.today_loop import router as today_loop_router
+from src.api.routes.v2_explain import router as v2_explain_router
 from src.api.routes.v2_glossary import router as v2_glossary_router
 from src.api.routes.v2_screens import router as v2_screens_router
 from src.api.routes.v2_shell import router as v2_shell_router
@@ -237,6 +238,7 @@ def create_app() -> FastAPI:
     app.include_router(v2_stats_router, prefix="/api/v2", dependencies=protected)
     app.include_router(v2_theses_router, prefix="/api/v2", dependencies=protected)
     app.include_router(v2_glossary_router, prefix="/api/v2", dependencies=protected)
+    app.include_router(v2_explain_router, prefix="/api/v2", dependencies=protected)
 
     app.add_exception_handler(Exception, unhandled_exception_handler)
 

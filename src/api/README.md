@@ -73,6 +73,15 @@ label}`; approved AI suggestions have `ai_explained=true`, `label="AI giải th�
 | `GET /glossary/suggestions?status=pending\|approved\|rejected\|all&limit=` | `list_suggestions` |
 | `POST /glossary/suggestions/{id}/approve`, `/reject` | `approve`, `reject` (404 `SUGGESTION_NOT_FOUND`, 409 `SUGGESTION_NOT_PENDING` / `TERM_DUPLICATE`) |
 | `GET /settings/level`, `PUT /settings/level {level}` | `get_level` (default `co_ban`), `set_level` |
+| `POST /glossary/suggestions {term}` | `ai.agents.glossary_suggest.GlossarySuggestAgent.suggest` → `add_pending` (201, always `pending`, label "AI giải thích"; 409 `TERM_DUPLICATE` before any AI call for a known term; 422 `SUGGESTION_INVALID`; 503 `AI_UNAVAILABLE` when AI is off, fails or the draft fails the validator twice) |
+
+### /api/v2/explain ("Con số này nghĩa là gì?", `routes/v2_explain.py`)
+
+`POST /explain {kind (≤ 40, [A-Za-z0-9_-]), numbers (object, compact JSON ≤ 8 KB → else 422),
+level?}` → `{data: {text: str|null, source: "ai"|"none", label: "AI diễn giải số liệu"}}`.
+Calls `ai.agents.explain_numbers.ExplainNumbersAgent` (1–2 sentences, `stats.language`, cached
+by kind + level + numbers). `level` defaults to the saved explain level. AI off, over budget,
+failing or a rejected answer → 200 with `text: null`. Body over 9 KB (Content-Length) → 413.
 
 ### /api/v2/stats (precedent statistics, `routes/v2_stats.py`)
 
