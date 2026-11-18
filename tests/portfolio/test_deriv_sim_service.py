@@ -94,9 +94,39 @@ async def test_open_stop_block_and_stats(session) -> None:  # type: ignore[no-un
     assert v["primary"] == "base" and v["books"]["fade"]["open"]["side"] == "SHORT"
     assert v["books"]["fade"]["stats"]["trades"] == 0
 
-    # Phiên sau → vào lại
+    # Phiên sau → vào lại; Position Fade còn sót từ hôm qua đóng ngay (chỉ trong ngày)
     ev = await svc.run_tick(USER, T0 + timedelta(days=1), TODAY + timedelta(days=1))
-    assert [(e.strategy, e.kind) for e in ev] == [("base", "open")]
+    assert [(e.strategy, e.kind, e.reason) for e in ev] == [
+        ("base", "open", "signal"),
+        ("fade", "close", "eod"),
+        ("fade", "open", "signal"),
+    ]
+
+
+async def test_intraday_no_new_after_1400_and_eod_close_at_1425(session) -> None:  # type: ignore[no-untyped-def]
+    d = FakeDeriv()
+    svc = DerivSimService(session, d)
+    await svc.update_config(USER, active=True, clear_stop=True, clear_target=True, now=T0)
+    t1400 = datetime(2026, 11, 12, 7, 0, tzinfo=UTC)  # 14:00 ICT
+    # Từ 14:00 không mở lệnh mới
+    assert await svc.run_tick(USER, t1400, TODAY) == []
+    assert (await svc.view(USER, TODAY))["open"] is None
+
+    # Mở trước 14:00, giữ qua 14:00, đóng ở lần quét >= 14:25
+    t1355 = t1400 - timedelta(minutes=5)
+    assert [e.kind for e in await svc.run_tick(USER, t1355, TODAY)] == ["open", "open"]
+    assert await svc.run_tick(USER, t1400 + timedelta(minutes=20), TODAY) == []
+    d.price = 1384.0
+    ev = await svc.run_tick(USER, t1400 + timedelta(minutes=25), TODAY)
+    assert [(e.strategy, e.kind, e.reason, e.price) for e in ev] == [
+        ("base", "close", "eod", 1384.0),
+        ("fade", "close", "eod", 1384.0),
+    ]
+    v = await svc.view(USER, TODAY)
+    assert v["open"] is None and v["books"]["fade"]["open"] is None
+    assert v["stats"]["by_reason"]["eod"] == 1
+    # Sau khi đóng cuối ngày cũng không mở lại
+    assert await svc.run_tick(USER, t1400 + timedelta(minutes=30), TODAY) == []
 
 
 async def test_flip_margin_alert_and_stop_sim(session) -> None:  # type: ignore[no-untyped-def]
@@ -203,12 +233,12 @@ async def test_service_uses_signal_horizon_edge_for_buffer(session) -> None:  # 
         ("base", "SHORT"),
         ("fade", "LONG"),
     ]
-    # Hôm sau tín hiệu về Neutral, độ lệch -8 điểm % → cả hai sổ vẫn giữ
+    # Lần quét sau tín hiệu về Neutral, độ lệch -8 điểm % → cả hai sổ vẫn giữ
     d.suggestion, d.edge = "TRUNG_TINH", -0.08
-    assert await svc.run_tick(USER, T0 + timedelta(days=1), TODAY + timedelta(days=1)) == []
+    assert await svc.run_tick(USER, T0 + timedelta(minutes=5), TODAY) == []
     # Độ lệch rút về -3 điểm % → đóng cả hai sổ
     d.edge = -0.03
-    ev = await svc.run_tick(USER, T0 + timedelta(days=2), TODAY + timedelta(days=2))
+    ev = await svc.run_tick(USER, T0 + timedelta(minutes=10), TODAY)
     assert sorted((e.strategy, e.kind, e.reason) for e in ev) == [
         ("base", "close", "signal"),
         ("fade", "close", "signal"),

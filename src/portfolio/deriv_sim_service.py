@@ -15,6 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 
@@ -26,6 +27,7 @@ from src.market.deriv_sim import (
     SimParams,
     SimPosition,
     choose_primary,
+    intraday_phase,
     stats,
     step,
     trade_pnl,
@@ -34,6 +36,11 @@ from src.market.derivatives import initial_margin
 from src.portfolio.models import DerivSimConfig, DerivSimTick, DerivSimTrade
 
 FEE_PER_SIDE = DEFAULT_FEE_PER_SIDE
+_ICT = ZoneInfo("Asia/Ho_Chi_Minh")
+
+
+def _ict(dt: datetime) -> datetime:
+    return (dt if dt.tzinfo else dt.replace(tzinfo=UTC)).astimezone(_ICT)
 
 
 class DerivSimError(ValueError):
@@ -74,6 +81,12 @@ def _trade_dict(t: DerivSimTrade) -> dict[str, Any]:
         "exit_reason": t.exit_reason,
         "realized_pnl": t.realized_pnl,
     }
+
+
+def _with_eod(st: dict[str, Any], closed: list[dict[str, Any]]) -> dict[str, Any]:
+    # ``stats`` is golden-locked; the intraday EOD close is counted here instead.
+    st["by_reason"]["eod"] = sum(1 for t in closed if t.get("exit_reason") == "eod")
+    return st
 
 
 class DerivSimService:
@@ -265,6 +278,8 @@ class DerivSimService:
                 ctx = {}
         params = self._params(cfg)
         primary = await self._primary(user_id, cfg.mode or "follow")
+        local = _ict(now)
+        phase = intraday_phase(local.hour * 100 + local.minute)
 
         events: list[SimEvent] = []
         for book in BOOKS:
@@ -280,6 +295,7 @@ class DerivSimService:
                 ctx_book,
                 now,
                 today,
+                phase,
             )
         cfg.last_signal = suggestion
         cfg.last_run_at = now
@@ -298,9 +314,39 @@ class DerivSimService:
         ctx: dict[str, Any],
         now: datetime,
         today: date,
+        phase: str = "open",
     ) -> list[SimEvent]:
         fade = book == "fade"
         trade = await self._open_trade(user_id, book)
+
+        def ev(kind: str, **kw: Any) -> SimEvent:
+            return SimEvent(kind, strategy=book, primary=primary, **kw)
+
+        events: list[SimEvent] = []
+        # Intraday only: close at EOD, and close a position left over from an earlier session.
+        if trade is not None and (phase == "close" or _ict(trade.entry_at).date() < today):
+            px = next(
+                (c.get("price") for c in contracts if c.get("code") == trade.contract_code), None
+            )
+            if px is not None:
+                trade.exit_price = float(px)
+                trade.exit_at = now
+                trade.exit_reason = "eod"
+                trade.realized_pnl = round(
+                    trade_pnl(trade.side, trade.qty, trade.entry_price, float(px), FEE_PER_SIDE)
+                )
+                events.append(
+                    ev(
+                        "close",
+                        side=trade.side,
+                        code=trade.contract_code,
+                        qty=trade.qty,
+                        price=float(px),
+                        reason="eod",
+                        pnl=trade.realized_pnl,
+                    )
+                )
+                trade = None
         pos = (
             SimPosition(
                 trade.contract_code,
@@ -319,17 +365,13 @@ class DerivSimService:
             suggestion,
             contracts,
             params,
-            reentry_blocked=blocked_on == today,
+            reentry_blocked=blocked_on == today or phase != "open",
             fade=fade,
             atr=ctx.get("atr"),
             move=ctx.get("move"),
             edge=ctx.get("edge"),
         )
 
-        def ev(kind: str, **kw: Any) -> SimEvent:
-            return SimEvent(kind, strategy=book, primary=primary, **kw)
-
-        events: list[SimEvent] = []
         for a in result.actions:
             if a.kind == "close" and trade is not None:
                 trade.exit_price = a.price
@@ -493,7 +535,7 @@ class DerivSimService:
             books[b] = {
                 "open": self._open_view(t_open, ticks) if t_open else None,
                 "trades": b_closed[:500],
-                "stats": stats(b_closed),
+                "stats": _with_eod(stats(b_closed), b_closed),
                 "ticks": [
                     {
                         "at": k.at,
