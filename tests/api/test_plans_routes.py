@@ -11,7 +11,7 @@ from src.market.baserate import BaseRateReport, Outcome
 
 
 def _report(t: str) -> BaseRateReport:
-    o = Outcome(120, 10, 0.6, 0.6, 0.5, 0.1, 0.5, 0.7, 0.08, -0.1, 0.25, 0.02, -0.10)
+    o = Outcome(60, 10, 0.6, 0.6, 0.5, 0.1, 0.5, 0.7, 0.08, -0.1, 0.25, 0.02, -0.10)
     return BaseRateReport(
         ticker=t,
         as_of=date(2026, 11, 10),
@@ -19,7 +19,7 @@ def _report(t: str) -> BaseRateReport:
         matched_on=("valuation",),
         dropped=(),
         matching_days=30,
-        outcomes={120: o},
+        outcomes={60: o},
         analogs=[],
         suggestion="NGHIENG_MUA",
         confidence="trung_binh",

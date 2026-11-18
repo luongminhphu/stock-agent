@@ -257,7 +257,7 @@ def suggest_levels(
     today: date,
     *,
     typical_drawdown: float | None = None,  # vd -0.12: các lần trước thường sụt 12% trong kỳ
-    median_return: float | None = None,  # vd 0.08: trung vị lợi nhuận sau 6 tháng
+    median_return: float | None = None,  # vd 0.08: trung vị lợi nhuận sau 60 phiên (~3 tháng)
     p90_return: float | None = None,
     round_to: Callable[[float], float] = lambda x: round(x, -1),
 ) -> LevelSuggestion:
@@ -281,12 +281,14 @@ def suggest_levels(
     target: float | None = None
     if median_return is not None and median_return > 0:
         target = round_to(entry_price * (1 + median_return))
-        target_note = f"Một nửa số lần trước lãi ít nhất {median_return * 100:.0f}% sau 6 tháng."
+        target_note = (
+            f"Một nửa số lần trước lãi ít nhất {median_return * 100:.0f}% sau 60 phiên (~3 tháng)."
+        )
     elif p90_return is not None and p90_return > 0:
         target = round_to(entry_price * (1 + p90_return))
         target_note = (
-            "Base rate cho thấy đa số lần không lãi sau 6 tháng; Target này chỉ đạt ở 10% trường hợp "
-            "tốt nhất — cân nhắc kỹ trước khi mua."
+            "Base rate cho thấy đa số lần không lãi sau 60 phiên (~3 tháng); Target này chỉ đạt "
+            "ở 10% trường hợp tốt nhất — cân nhắc kỹ trước khi mua."
         )
     else:
         target_note = "Chưa đủ Base rate để gợi ý Target."

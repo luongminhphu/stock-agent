@@ -364,7 +364,7 @@ async def create_plan(
 
 # ── Gợi ý khi tạo kế hoạch ───────────────────────────────────────────────────
 
-SUGGEST_HORIZON = 120  # sessions (~6 months): the horizon the level suggestion reads
+SUGGEST_HORIZON = 60  # sessions (~3 months): base-rate main horizon the level suggestion reads
 
 
 @dataclass(frozen=True)
@@ -387,7 +387,7 @@ async def suggest_for_ticker(
 ) -> PlanSuggestion:
     """Which beliefs currently hold for ``ticker`` + Stop-loss / Target from its base rate.
 
-    ``entry`` defaults to the settled quote. Levels use the 120-session outcome and are
+    ``entry`` defaults to the settled quote. Levels use the 60-session (main horizon) outcome and are
     rounded to the exchange tick. Raises UnknownTickerError or PlanSourceUnavailableError
     (``source`` "quote" / "baserate", cause chained).
     """
