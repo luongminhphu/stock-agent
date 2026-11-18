@@ -13,9 +13,9 @@ from src.readmodel.position_board import PositionBoardService, build_rows, summa
 
 def _report(ticker: str, suggestion: str, win: float, edge: float, mdd: float) -> BaseRateReport:
     o = Outcome(
-        120, 12, win, win, win - edge, edge, win - 0.1, win + 0.1, 0.05, -0.1, 0.2, 0.01, mdd
+        60, 12, win, win, win - edge, edge, win - 0.1, win + 0.1, 0.05, -0.1, 0.2, 0.01, mdd
     )
-    o60 = Outcome(60, 20, 0.55, 0.55, 0.5, 0.05, 0.45, 0.65, 0.02, -0.05, 0.1, 0.0, -0.05)
+    o20 = Outcome(20, 20, 0.55, 0.55, 0.5, 0.05, 0.45, 0.65, 0.02, -0.05, 0.1, 0.0, -0.05)
     return BaseRateReport(
         ticker=ticker,
         as_of=date(2026, 11, 10),
@@ -23,7 +23,7 @@ def _report(ticker: str, suggestion: str, win: float, edge: float, mdd: float) -
         matched_on=("trend",),
         dropped=(),
         matching_days=40,
-        outcomes={60: o60, 120: o},
+        outcomes={20: o20, 60: o},
         analogs=[],
         suggestion=suggestion,
         confidence="trung_binh",
@@ -65,7 +65,7 @@ def test_build_rows_orders_holdings_then_watchlist_and_flags_drawdown() -> None:
     assert s["lean_buy_watchlist"] == ["VNM"]
     assert s["abnormal_drawdowns"] == ["FPT"]
     assert s["insufficient"] == ["MWG"]
-    assert 0.35 < s["weighted_win_prob_120"] < 0.5
+    assert 0.35 < s["weighted_win_prob"] < 0.5
 
 
 @pytest.mark.anyio

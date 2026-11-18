@@ -6,7 +6,7 @@ Panels (run concurrently; DB panels open their own session):
   quote     — live/closing quote (QuoteService)
   evidence  — precedents of the ticker's current state (BaseRateService.analyze):
               natural frequency per horizon, shrunk probability, base rate, 10–90%
-              range, the 120-session return of every episode, path to Stop/Target
+              range, the main-horizon (60-session) return of every episode, path to Stop/Target
   candles   — last 120 daily closes (OHLCVService)
   plan      — the user's open plan for the ticker (stored after-close check, worst light)
   position  — open position (qty, cost, P&L)
@@ -26,12 +26,12 @@ from typing import Any
 from src.market.baserate import FEATURE_LABELS
 from src.platform.logging import get_logger
 from src.readmodel.board_screen import LIGHT_ORDER
+from src.readmodel.position_board import MAIN_HORIZON
 
 logger = get_logger(__name__)
 
 CANDLES = 120
 JOURNAL_LIMIT = 10
-MAIN_HORIZON = 120
 PANELS = ("quote", "evidence", "candles", "plan", "position", "journal")
 
 

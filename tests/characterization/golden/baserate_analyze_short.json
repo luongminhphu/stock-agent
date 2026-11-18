@@ -18,20 +18,20 @@
   "Không đủ Sample khớp toàn bộ trạng thái — đã bỏ điều kiện: volume, momentum_3m, range_52w"
  ],
  "outcomes": {
-  "120": {
-   "avg_max_drawdown": null,
-   "base_median_return": null,
-   "base_win_rate": 0.5,
-   "edge": 0.0,
-   "episodes": 0,
-   "horizon": 120,
-   "median_return": null,
-   "p10_return": null,
-   "p90_return": null,
-   "prob_high": 0.7422,
-   "prob_low": 0.2578,
-   "raw_win_rate": null,
-   "win_prob": 0.5
+  "20": {
+   "avg_max_drawdown": -0.068,
+   "base_median_return": 0.1217,
+   "base_win_rate": 0.8276,
+   "edge": -0.0819,
+   "episodes": 2,
+   "horizon": 20,
+   "median_return": 0.1217,
+   "p10_return": -0.0659,
+   "p90_return": 0.1389,
+   "prob_high": 0.9317,
+   "prob_low": 0.5597,
+   "raw_win_rate": 0.5714,
+   "win_prob": 0.7457
   },
   "60": {
    "avg_max_drawdown": null,

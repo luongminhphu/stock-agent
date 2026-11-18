@@ -1,18 +1,18 @@
-"""Base-rate engine — "Những lần trước mã này ở trạng thái như hôm nay, 3–6 tháng sau ra sao?"
+"""Base-rate engine — "Những lần trước mã này ở trạng thái như hôm nay, 1–3 tháng sau ra sao?"
 
 Owner: market segment. Pure functions, không I/O, không AI.
 
 Triết lý: không dự báo. Chỉ (1) mô tả trạng thái hiện tại bằng đặc trưng quan sát được,
 (2) tìm các lần TRONG LỊCH SỬ CHÍNH MÃ ĐÓ có cùng trạng thái, (3) thống kê kết quả sau
-60/120 phiên, (4) đối chiếu với mức nền của chính mã → gợi ý kèm xác suất và độ tin cậy.
+20/60 phiên, (4) đối chiếu với mức nền của chính mã → gợi ý kèm xác suất và độ tin cậy.
 
 Kỷ luật thống kê (đọc trước khi sửa):
   - Không nhìn trước: đặc trưng tại ngày t chỉ dùng dữ liệu <= t. Dữ liệu cơ bản dùng
     bản công bố gần nhất có published_on <= t (không dùng kỳ báo cáo chưa công bố).
-  - Đợt độc lập: cửa sổ 120 phiên của các ngày liền nhau chồng lên nhau gần hết →
+  - Đợt độc lập: cửa sổ 60 phiên của các ngày liền nhau chồng lên nhau gần hết →
     phân phối kết quả lấy trên mọi ngày khớp, nhưng SỐ MẪU (độ tin cậy, mức co) chỉ
     tính theo ĐỢT không chồng nhau (cách nhau ≥ `horizon` phiên).
-  - Mẫu nhỏ: một mã ~10 năm chỉ có vài chục đợt 120 phiên. Xác suất được co về mức nền
+  - Mẫu nhỏ: một mã ~10 năm chỉ có vài chục đợt 60 phiên. Xác suất được co về mức nền
     của chính mã (Beta prior, PRIOR_WEIGHT quan sát giả) — n càng nhỏ càng gần mức nền.
   - So với mức nền, không so với 50%: mã tăng dài hạn thì "mua lúc nào cũng thắng".
   - "Thắng" = lợi nhuận vượt chi phí khứ hồi (phí 2 chiều + thuế bán), không phải > 0.
@@ -32,7 +32,7 @@ from typing import Protocol
 
 # ── Tham số ──────────────────────────────────────────────────────────────────
 
-HORIZONS: tuple[int, ...] = (60, 120)  # ~3 và ~6 tháng giao dịch
+HORIZONS: tuple[int, ...] = (20, 60)  # ~1 và ~3 tháng giao dịch; 60 là tầm chính
 ROUND_TRIP_COST = 0.004  # 0.15% phí × 2 chiều + 0.1% thuế bán
 PRIOR_WEIGHT = 6.0  # số quan sát giả của prior (mức nền của chính mã)
 MIN_EPISODES = 5  # dưới mức này: không gợi ý
@@ -757,7 +757,7 @@ class BaseRateService:
         """Tiền lệ cho trạng thái của PHIÊN ĐÃ ĐÓNG CỬA gần nhất.
 
         Trong giờ giao dịch, nến hôm nay còn chạy theo giá → trạng thái (MA, RSI, khối
-        lượng) và gợi ý sẽ đổi liên tục trong phiên; với kỳ nắm giữ 3–6 tháng điều đó
+        lượng) và gợi ý sẽ đổi liên tục trong phiên; với kỳ nắm giữ 1–3 tháng điều đó
         chỉ là nhiễu và làm bảng Danh mục lệch với drawer chi tiết. Nên bỏ nến của
         phiên chưa chốt giá (theo giờ đóng cửa từng sàn).
 
