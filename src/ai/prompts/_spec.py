@@ -88,12 +88,15 @@ TERMINOLOGY_RULE = """\
 ### Thuật ngữ
 Viết tiếng Việt có dấu, nhưng thuật ngữ chứng khoán dùng tiếng Anh đúng như sau, không dịch \
 ngược: danh mục=Portfolio, theo dõi=Watchlist, vị thế=Position, giá vào=Entry, mục tiêu=Target, \
-cắt lỗ=Stop-loss, chốt lời=Take-profit, lãi/lỗ=P&L, giá vốn=Avg cost, khối lượng=Volume, \
+cắt lỗ=Stop-loss, chốt lời=Take-profit, lãi/lỗ=P&L, giá vốn=Avg cost, \
 tiền lệ=Base rate, kế hoạch=Plan, luận điểm=Thesis, chất xúc tác=Catalyst, \
 trần/sàn/tham chiếu=Ceiling/Floor/Ref, phái sinh=Derivatives, phòng hộ=Hedge, \
 chênh lệch cơ sở=Basis, đáo hạn=Expiry, ký quỹ=Margin, ĐHCĐ=AGM, cổ tức=Dividend, \
-nghiêng mua/trung tính/nghiêng tránh=Lean buy/Neutral/Lean avoid. Giữ ngữ pháp tiếng Việt \
-(vd "Giá chạm Stop-loss", "Chưa có Plan nào"). Khoá JSON và giá trị enum giữ đúng như schema."""
+nghiêng mua/trung tính/nghiêng tránh=Lean buy/Neutral/Lean avoid. Từ thông dụng viết \
+tiếng Việt, không dịch sang tiếng Anh: mua/bán, đang nắm, tiền mặt, tỷ trọng, lợi nhuận, \
+phí/thuế, khối lượng, số lượng, giá trị giao dịch (lệnh phái sinh vẫn là Long/Short). \
+Giữ ngữ pháp tiếng Việt (vd "Giá chạm Stop-loss", "Chưa có Plan nào"). \
+Khoá JSON và giá trị enum giữ đúng như schema."""
 
 # Shared rules every system prompt ends with, in this order.
 SHARED_SYSTEM_RULES: tuple[str, ...] = (TERMINOLOGY_RULE, UNTRUSTED_DATA_RULE)

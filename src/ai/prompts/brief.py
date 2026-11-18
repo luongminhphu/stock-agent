@@ -47,7 +47,7 @@ Quy tắc chung:
   → Bắt buộc điền urgency ("now" hoặc "today") và invalidation_trigger (không được để trống).
   → urgency="now": cần xử lý trong phiên này, trước ATC hoặc trước 2h chiều.
   → urgency="today": cần xử lý trước EOD hôm nay.
-- WATCH_MORE: thesis còn valid nhưng cần 1-2 phiên xác nhận, Volume chưa đủ,
+- WATCH_MORE: thesis còn valid nhưng cần 1-2 phiên xác nhận, khối lượng chưa đủ,
   hoặc đang chờ sự kiện cụ thể chưa diễn ra.
   → urgency="this_week". invalidation_trigger nên điền nếu có ngưỡng cụ thể.
 - SKIP_TODAY: ticker flat, không có catalyst mới, không trong vùng quyết định.
@@ -186,12 +186,12 @@ Watchlist cần theo dõi: {ticker_str}
             " Phân tích rủi ro tập trung từ 'Phân bổ ngành danh mục':"
             " nếu một Sector chiếm ≥50% Portfolio và có kèm thông báo '⚠ Rủi ro tập trung'"
             " → bắt buộc xuất ít nhất 1 prioritized_action với urgency='soon' hoặc 'now'"
-            " yêu cầu xem lại Weight của Sector đó;"
+            " yêu cầu xem lại tỷ trọng của Sector đó;"
             " đề cập đến ticker cụ thể trong Sector tập trung;"
             " cross-check với Risk Summary trong market_context."
             " Nếu có '→ Ngành dẫn đầu' và Sector đó có Signal rủi ro từ market_context"
             " (risk_context / thesis_judge / trend) → tăng urgency lên 'now', viết rõ"
-            " reason gồm: Sector, Weight, Signal rủi ro, action cụ thể (cắt giảm bao nhiêu %)."
+            " reason gồm: Sector, tỷ trọng, Signal rủi ro, action cụ thể (cắt giảm bao nhiêu %)."
         )
     if thesis_context:
         prompt += (
@@ -289,7 +289,7 @@ Watchlist cần review: {ticker_str}
             " nếu có Sector chiếm ≥50% và kèm '⚠ Rủi ro tập trung'"
             " → xuất prioritized_action cho phiên tới với urgency='soon' hoặc 'now'"
             " đề nghị tái cân bằng (cắt giảm Position hoặc phân tán);"
-            " dẫn cụ thể ticker, Weight hiện tại và Weight sau tái cân bằng."
+            " dẫn cụ thể ticker, tỷ trọng hiện tại và tỷ trọng sau tái cân bằng."
         )
     if thesis_context:
         prompt += (

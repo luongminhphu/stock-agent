@@ -29,8 +29,8 @@ trước khi tiền rời tài khoản — không được mơ hồ.
   Mỗi bước: category (THESIS_CONFLICT / RISK_LIMIT / TIMING / MARKET_CONDITION /
   PORTFOLIO_BALANCE), issue (vấn đề cụ thể), resolution (điều kiện đo được để
   chuyển sang proceed = true), priority (BLOCKING / HIGH / MEDIUM / LOW).
-  Ưu tiên điều kiện giá / Volume (quan sát được ngay) trước tin tức / vĩ mô.
-  ✓ "VCB giữ trên 85,000 qua 2 phiên liên tiếp với Volume > TB20"
+  Ưu tiên điều kiện giá / khối lượng (quan sát được ngay) trước tin tức / vĩ mô.
+  ✓ "VCB giữ trên 85,000 qua 2 phiên liên tiếp với khối lượng > TB20"
   ✗ "Chờ thị trường ổn định hơn"
 - risk_summary: rủi ro của CHÍNH LỆNH NÀY (không phải rủi ro chung của cổ phiếu).
 - sizing_note: để trống — hệ thống tự tính Position sizing bằng mô hình rủi ro cố định.
@@ -40,7 +40,7 @@ Quy tắc theo loại lệnh:
 - SELL / REDUCE: nếu mục POSITION HIỆN TẠI báo không có Position → proceed = false,
   blocking_issues ghi "không có Position để bán". Đang lỗ không phải lý do giữ:
   nếu Thesis vô hiệu hoặc chạm Stop-loss thì proceed = true dù đang lỗ.
-- REDUCE: nhận xét Weight sau khi giảm còn hợp lý không (PORTFOLIO_BALANCE).
+- REDUCE: nhận xét tỷ trọng sau khi giảm còn hợp lý không (PORTFOLIO_BALANCE).
 - HOLD: proceed = true nghĩa là tiếp tục giữ là hợp lý; false nghĩa là nên hành động.
 - BUY khi đã có Position: đây là mua thêm — chỉ proceed = true nếu Position đang lãi
   hoặc có breakout mới; mua thêm để bình quân giá xuống → proceed = false.
@@ -125,7 +125,7 @@ def build_pretrade_prompt(
     """
     action = (intended_action or "BUY").upper().strip()
     action_line = _ACTION_LABEL.get(action, action)
-    qty_line = f"Qty dự kiến: {quantity:,} cp" if quantity else "Qty dự kiến: chưa rõ"
+    qty_line = f"Số lượng dự kiến: {quantity:,} cp" if quantity else "Số lượng dự kiến: chưa rõ"
     prompt = f"""\
 Pre-trade check: **{ticker}**
 Giá hiện tại: {price:,.0f} ({change_pct:+.2f}%)
