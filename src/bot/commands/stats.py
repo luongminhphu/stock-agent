@@ -89,7 +89,7 @@ def normalize_ticker(raw: str) -> str | None:
     return t if TICKER_RE.fullmatch(t) else None
 
 
-def _choice_value[T](choice: app_commands.Choice[T] | T | None, default: T) -> T:
+def _choice_value[T: (str, int, float)](choice: app_commands.Choice[T] | T | None, default: T) -> T:
     if choice is None:
         return default
     if isinstance(choice, app_commands.Choice):
@@ -156,7 +156,8 @@ class StatsCog(BaseCog):
         dieu_kien="Điều kiện (mặc định: không điều kiện)",
         khung="Khung thời gian cho câu tóm tắt (mặc định: 1 tháng)",
     )
-    @app_commands.choices(dieu_kien=_CONDITION_CHOICES, khung=_HORIZON_CHOICES)
+    @app_commands.choices(dieu_kien=_CONDITION_CHOICES)
+    @app_commands.choices(khung=_HORIZON_CHOICES)
     async def baserate(
         self,
         interaction: discord.Interaction,
