@@ -50,6 +50,7 @@ src/
 ├── api/         # FastAPI routes, DTOs, response models
 ├── bot/         # Discord runtime, command handlers, schedulers
 ├── briefing/    # Morning brief, EOD brief, narrative generation
+├── glossary/    # Thuật ngữ cho người mới: định nghĩa 1 câu, đề xuất AI chờ duyệt, cấp độ
 ├── market/      # Quotes, OHLCV, technical context, market adapters
 ├── platform/    # Config, DB, logging, bootstrap, event bus
 ├── portfolio/   # Holdings, exposure, performance context
@@ -71,7 +72,7 @@ README riêng trong `src/<segment>/README.md`; tài liệu kiến trúc (event, 
 - **prompt/schema concern** → giữ trong ai; ngữ cảnh domain vào ai qua port (`ai/context_ports.py`)
 - Job định kỳ: logic ở `src/<segment>/jobs.py`, `bot/scheduler.py` chỉ đăng ký giờ
 - Side effect ra ngoài (Discord, AI tốn tiền) chuyển dần sang bảng `outbox`, ghi cùng transaction
-- `.importlinter` có 10 contract, tất cả chặn merge (`PYTHONPATH=. lint-imports --no-cache`)
+- `.importlinter` có 11 contract, tất cả chặn merge (`PYTHONPATH=. lint-imports --no-cache`)
 - Mỗi PR chạm tối đa 2 segment trong `src/` (`.github/workflows/pr-check.yml`)
 
 Hướng dẫn làm việc cho agent: skill dự án `.claude/skills/stock-backend/` và
@@ -219,7 +220,7 @@ pytest --cov=src --cov-report=term-missing
 pytest tests/characterization                    # khoá kết quả tính toán (golden)
 node --test src/api/static/app/tests/*.test.js   # JS của /app
 ruff format --check src tests && ruff check src tests
-PYTHONPATH=. lint-imports --no-cache             # 10 contract ranh giới
+PYTHONPATH=. lint-imports --no-cache             # 11 contract ranh giới
 ```
 
 Test chạy trên SQLite in-memory. Riêng characterization và
