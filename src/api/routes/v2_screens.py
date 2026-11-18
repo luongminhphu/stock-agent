@@ -12,9 +12,11 @@ Endpoints (mounted under /api/v2, owner-only):
     GET /screens/derivatives — "Phái sinh": VN30F contracts, basis vs history, VN30
                          precedents, futures book, hedge plan for open stock positions.
     GET /screens/plans — "Kế hoạch": open plans, decision journal + lessons, and how past
-                         decisions turned out (natural frequency + accuracy ledger).
+                         decisions turned out (natural frequency + accuracy ledger), plus
+                         ``decision_stats`` of real closed trades (StatsService injected).
     GET /screens/ticker/{ticker} — "Chi tiết mã": quote, precedents, 120 closes, plan,
                          position, last 10 decisions. Unknown ticker → 404 TICKER_NOT_FOUND.
+                         The plan carries its stored invalidation rules and today's status.
 """
 
 from __future__ import annotations
@@ -29,6 +31,7 @@ from src.api.deps import (
     get_current_user_id,
     get_derivatives_service,
     get_ohlcv_service,
+    get_optional_stats_service,
     get_quote_service,
     get_session_factory,
 )
@@ -79,12 +82,13 @@ async def get_ticker_screen(
     baserate_svc: Any = Depends(get_baserate_service),
     ohlcv_svc: Any = Depends(get_ohlcv_service),
     session_factory: Any = Depends(get_session_factory),
+    stats_svc: Any = Depends(get_optional_stats_service),
 ) -> Envelope[TickerScreenOut]:
     info = registry.get(ticker)
     if info is None:
         raise api_error(404, "TICKER_NOT_FOUND", f"Không tìm thấy Ticker {ticker}.")
     data, partial = await TickerScreenQuery(
-        session_factory, quote_svc, baserate_svc, ohlcv_svc
+        session_factory, quote_svc, baserate_svc, ohlcv_svc, stats_svc
     ).run(user_id, ticker)
     data["name"] = info.name or None
     data["exchange"] = str(getattr(info.exchange, "value", info.exchange) or "") or None
@@ -144,8 +148,9 @@ async def get_derivatives_screen(
 async def get_plans_screen(
     user_id: Annotated[str, Depends(get_current_user_id)],
     session_factory: Any = Depends(get_session_factory),
+    stats_svc: Any = Depends(get_optional_stats_service),
 ) -> Envelope[PlansScreenOut]:
-    data, partial = await PlansScreenQuery(session_factory).run(user_id)
+    data, partial = await PlansScreenQuery(session_factory, stats_service=stats_svc).run(user_id)
     return Envelope(
         data=PlansScreenOut.model_validate(data),
         meta=Meta(as_of=_today_ict(), generated_at=datetime.now(UTC), partial=partial),

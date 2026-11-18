@@ -8,7 +8,12 @@ Panels (run concurrently; DB panels open their own session):
               natural frequency per horizon, shrunk probability, base rate, 10–90%
               range, the main-horizon (60-session) return of every episode, path to Stop/Target
   candles   — last 120 daily closes (OHLCVService)
-  plan      — the user's open plan for the ticker (stored after-close check, worst light)
+  plan      — the user's open plan for the ticker (stored after-close check, worst light),
+              with its stored quantitative invalidation rules (``invalidation_rules``). When the
+              caller injects ``stats_service`` the rules are also evaluated for today through
+              ``thesis.invalidation_rules.InvalidationRuleService`` (``plan.invalidation``;
+              a failure there is reported as partial ``invalidation``). Belief templates of
+              a plan without stored rules are not evaluated here.
   position  — open position (qty, cost, P&L)
   journal   — last 10 decisions on the ticker (pre-trade advice rows excluded)
 
@@ -27,6 +32,7 @@ from src.market.baserate import FEATURE_LABELS
 from src.platform.logging import get_logger
 from src.readmodel.board_screen import LIGHT_ORDER
 from src.readmodel.position_board import MAIN_HORIZON
+from src.thesis.invalidation_rules import InvalidationRuleService, RuleCheck, stored_rules
 
 logger = get_logger(__name__)
 
@@ -109,10 +115,38 @@ def evidence_out(rep: Any) -> dict[str, Any] | None:
     }
 
 
-def plan_out(theses: list[Any]) -> dict[str, Any] | None:
+def rules_out(thesis: Any) -> list[dict[str, Any]]:
+    """Stored invalidation rules as written (``label`` + ``stats.conditions`` JSON)."""
+    return [
+        {
+            "label": str(r.get("label") or ""),
+            "condition": r["condition"] if isinstance(r.get("condition"), dict) else None,
+        }
+        for r in stored_rules(thesis)
+    ]
+
+
+def rule_check_out(c: RuleCheck) -> dict[str, Any]:
+    return {
+        "label": c.label,
+        "source": c.source,
+        "quantified": c.quantified,
+        "status": c.status,
+        "summary": c.summary,
+        "detail": list(c.detail),
+    }
+
+
+def pick_thesis(theses: list[Any]) -> Any | None:
     if not theses:
         return None
-    t = min(theses, key=lambda x: (LIGHT_ORDER.get(x.plan_light or "", 9), x.id))
+    return min(theses, key=lambda x: (LIGHT_ORDER.get(x.plan_light or "", 9), x.id))
+
+
+def plan_out(theses: list[Any]) -> dict[str, Any] | None:
+    t = pick_thesis(theses)
+    if t is None:
+        return None
     try:
         reasons = json.loads(t.plan_reasons) if t.plan_reasons else []
     except ValueError:
@@ -128,6 +162,8 @@ def plan_out(theses: list[Any]) -> dict[str, Any] | None:
         "target_price": t.target_price,
         "review_by": t.review_by,
         "checked_at": t.plan_checked_at,
+        "invalidation_rules": rules_out(t),
+        "invalidation": None,
     }
 
 
@@ -171,11 +207,21 @@ class TickerScreenQuery:
         quote_service: Any,
         baserate_service: Any,
         ohlcv_service: Any,
+        stats_service: Any | None = None,
     ) -> None:
         self._sessions = session_factory
         self._quotes = quote_service
         self._baserate = baserate_service
         self._ohlcv = ohlcv_service
+        self._stats = stats_service
+
+    async def _invalidation(self, thesis: Any, t: str) -> list[dict[str, Any]] | None:
+        """Today's status of the plan's stored rules; None without a stats service or rules."""
+        rules = stored_rules(thesis)
+        if self._stats is None or not rules:
+            return None
+        checks = await InvalidationRuleService(self._stats).evaluate(t, rules)
+        return [rule_check_out(c) for c in checks]
 
     async def _quote(self, t: str) -> Any:
         return await self._quotes.get_quote(t)
@@ -255,12 +301,25 @@ class TickerScreenQuery:
         candles = ok["candles"] or []
         # Without a quote, value the position at the last close we have.
         price = quote["price"] if quote else (candles[-1]["close"] if candles else None)
+        plan = plan_out(ok["plan"] or [])
+        thesis = pick_thesis(ok["plan"] or [])
+        if plan is not None and thesis is not None:
+            try:
+                plan["invalidation"] = await self._invalidation(thesis, t)
+            except Exception as exc:  # noqa: BLE001 — optional panel, never fails the screen
+                logger.warning(
+                    "readmodel.ticker_screen.panel_failed",
+                    panel="invalidation",
+                    ticker=t,
+                    error_type=type(exc).__name__,
+                )
+                partial.append("invalidation")
         data = {
             "ticker": t,
             "quote": quote,
             "evidence": evidence_out(ok["evidence"]),
             "candles": candles,
-            "plan": plan_out(ok["plan"] or []),
+            "plan": plan,
             "position": position_out(ok["position"] or [], price),
             "journal": journal_out(ok["journal"] or []),
         }

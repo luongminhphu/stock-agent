@@ -54,7 +54,10 @@ async def get_latest_brief(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Chưa có {phase} brief. Hãy bấm 'Tạo Brief'.",
         )
-    return BriefResponse(**{k: v for k, v in data.items() if k != "content"})
+    from src.readmodel.today_screen import is_extremes_brief
+
+    drop = {"content", "sentiment"} if is_extremes_brief(data) else {"content"}
+    return BriefResponse(**{k: v for k, v in data.items() if k not in drop})
 
 
 @router.get("/feedback-summary")
@@ -101,7 +104,10 @@ async def generate_brief(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail=hide_exc(exc, f"Không tạo được bản tin {phase}"),
         ) from exc
-    return BriefResponse(snapshot_id=brief.snapshot_id, **brief.output.model_dump())
+    # New briefs carry no market lean: the legacy sentiment field is not exposed.
+    return BriefResponse(
+        snapshot_id=brief.snapshot_id, **brief.output.model_dump(exclude={"sentiment"})
+    )
 
 
 # A-25: the old GET /briefing/morning and GET /briefing/eod generated an AI brief on every

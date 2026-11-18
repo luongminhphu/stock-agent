@@ -49,8 +49,12 @@ not percents) and ticker search (accent-insensitive, the user's known tickers fi
 lights; ratios as fractions; row errors as flags (never exception text).
 `ticker_screen` — "Chi tiết mã": quote, precedents (natural frequency per horizon, episode
 returns, path to Stop/Target), 120 closes, stored plan, position, last 10 decisions.
+The plan carries its stored invalidation rules (`invalidation_rules`); with an injected
+`stats_service` they are evaluated for today (`plan.invalidation`, via
+`thesis.invalidation_rules.InvalidationRuleService`; failure → partial `invalidation`).
 `today_screen` — "Hôm nay": stored brief (no AI call), attention items, plan lights, today's
-decisions; phase morning/session/eod from ICT time.
+decisions; phase morning/session/eod from ICT time. Briefs since PR 2F expose `extremes`
+(stored lines read back into metric/value/side/n/period by `extreme_out`) and no `sentiment`.
 `market_screen` — "Thị trường": indices, last scan mood, today's change of followed tickers by
 sector, pending catalysts.
 `derivatives_screen` — "Phái sinh": VN30F contracts, basis vs history, VN30 precedents, futures

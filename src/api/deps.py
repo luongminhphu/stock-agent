@@ -158,6 +158,17 @@ def get_stats_service() -> object:
     return _get_stats_svc()
 
 
+def get_optional_stats_service() -> object | None:
+    """StatsService for screens where statistics are an optional panel (plans, ticker).
+
+    None when bootstrap has not wired it, so the rest of the screen still renders.
+    """
+    try:
+        return get_stats_service()
+    except RuntimeError:
+        return None
+
+
 def get_baserate_service(
     ohlcv_svc: object = Depends(get_ohlcv_service),
 ) -> object:

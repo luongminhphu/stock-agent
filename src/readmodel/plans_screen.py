@@ -25,7 +25,7 @@ from typing import Any
 from src.platform.logging import get_logger
 from src.readmodel.board_screen import LIGHT_ORDER
 from src.readmodel.decision_stats import DecisionStatsQuery, DecisionStatsSource
-from src.readmodel.ticker_screen import journal_out
+from src.readmodel.ticker_screen import journal_out, rules_out
 
 logger = get_logger(__name__)
 
@@ -55,6 +55,8 @@ def plan_rows(theses: list[Any]) -> list[dict[str, Any]]:
                 "target_price": t.target_price,
                 "review_by": t.review_by,
                 "checked_at": t.plan_checked_at,
+                "invalidation_rules": rules_out(t),
+                "invalidation": None,  # evaluated on the ticker screen only
             }
         )
     rows.sort(key=lambda r: (LIGHT_ORDER.get(r["light"] or "", 9), r["ticker"], r["id"]))
