@@ -79,14 +79,14 @@ def test_quote_out_ratio_and_settled_price() -> None:
 
 def test_evidence_out_natural_frequency_episodes_and_labels() -> None:
     rep = Rep(
-        outcomes={120: Out(11, 0.6364), 60: Out(12, None)},
-        analogs=[A(date(2024, 3, 1), {120: 0.12, 60: 0.05}), A(date(2023, 1, 5), {60: -0.1})],
+        outcomes={60: Out(11, 0.6364), 20: Out(12, None)},
+        analogs=[A(date(2024, 3, 1), {60: 0.12, 20: 0.05}), A(date(2023, 1, 5), {20: -0.1})],
     )
     ev = evidence_out(rep)
     assert ev is not None
     by_h = {h["horizon"]: h for h in ev["horizons"]}
-    assert by_h[120]["wins"] == 7 and by_h[60]["wins"] is None
-    assert ev["episodes"] == [{"entry_date": date(2024, 3, 1), "ret": 0.12}]  # only 120-session
+    assert by_h[60]["wins"] == 7 and by_h[20]["wins"] is None
+    assert ev["episodes"] == [{"entry_date": date(2024, 3, 1), "ret": 0.12}]  # main horizon only
     state = {s["key"]: s for s in ev["state"]}
     assert state["trend"]["matched"] is True and state["volume"]["matched"] is False
     assert state["trend"]["label"] != "below_both"  # human label from FEATURE_LABELS
@@ -154,7 +154,7 @@ class FakeQuotes:
 
 class FakeBaserate:
     async def analyze(self, t: str) -> Rep:
-        return Rep(outcomes={120: Out(11, 0.6364)}, analogs=[])
+        return Rep(outcomes={60: Out(11, 0.6364)}, analogs=[])
 
 
 @dataclass

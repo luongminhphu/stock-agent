@@ -5,7 +5,7 @@ Owner: readmodel (projection đọc chéo portfolio × watchlist × market.baser
 Mỗi dòng trả lời 3 câu hỏi của nhà đầu tư nắm giữ trung hạn:
   1. Tôi đang ở đâu? — giá, lãi/lỗ, tỉ trọng (mã đang nắm).
   2. Lịch sử của CHÍNH mã này nói gì về trạng thái hiện tại? — xác suất lãi sau
-     60/120 phiên, lợi thế so với mức nền của mã, độ tin cậy (số đợt độc lập), gợi ý.
+     60 phiên (tầm chính, ~3 tháng) và 20 phiên (~1 tháng), lợi thế so với mức nền của mã, độ tin cậy (số đợt độc lập), gợi ý.
   3. Mức lỗ hiện tại có bất thường không? — so mức sụt từ giá vốn với mức sụt trung
      bình mà các tiền lệ từng chịu trước khi kết thúc kỳ nắm giữ.
 
@@ -25,8 +25,8 @@ from src.platform.logging import get_logger
 
 logger = get_logger(__name__)
 
-MAIN_HORIZON = 120
-SHORT_HORIZON = 60
+MAIN_HORIZON = 60  # sessions (~3 months): drives win_prob, edge, episodes, drawdown
+SHORT_HORIZON = 20  # sessions (~1 month)
 _MAX_CONCURRENT = 3
 
 
@@ -46,14 +46,15 @@ class BoardRow:
     state: dict[str, str] = field(default_factory=dict)
     matched_on: list[str] = field(default_factory=list)
     episodes: int = 0
-    win_prob_60: float | None = None
-    win_prob_120: float | None = None
-    base_win_120: float | None = None
-    edge_120: float | None = None
-    median_120: float | None = None
-    p10_120: float | None = None
-    p90_120: float | None = None
-    typical_drawdown: float | None = None  # mức sụt trung bình của tiền lệ trong kỳ 120 phiên
+    # *_short = SHORT_HORIZON; unsuffixed probability/return fields = MAIN_HORIZON
+    win_prob_short: float | None = None
+    win_prob: float | None = None
+    base_win: float | None = None
+    edge: float | None = None
+    median: float | None = None
+    p10: float | None = None
+    p90: float | None = None
+    typical_drawdown: float | None = None  # mức sụt trung bình của tiền lệ trong kỳ MAIN_HORIZON
     drawdown_flag: str | None = None  # binh_thuong | sau_hon_tien_le (chỉ mã đang lỗ)
     error: str | None = None
 
@@ -88,16 +89,16 @@ def build_rows(
             row.suggestion, row.confidence = rep.suggestion, rep.confidence
             row.state = {k: FEATURE_LABELS.get(k, {}).get(v, v) for k, v in rep.state.items()}
             row.matched_on = list(rep.matched_on)
-            o120 = rep.outcomes.get(MAIN_HORIZON)
-            o60 = rep.outcomes.get(SHORT_HORIZON)
-            if o60 is not None:
-                row.win_prob_60 = o60.win_prob
-            if o120 is not None:
-                row.episodes = o120.episodes
-                row.win_prob_120, row.base_win_120 = o120.win_prob, o120.base_win_rate
-                row.edge_120, row.median_120 = o120.edge, o120.median_return
-                row.p10_120, row.p90_120 = o120.p10_return, o120.p90_return
-                row.typical_drawdown = o120.avg_max_drawdown
+            main = rep.outcomes.get(MAIN_HORIZON)
+            short = rep.outcomes.get(SHORT_HORIZON)
+            if short is not None:
+                row.win_prob_short = short.win_prob
+            if main is not None:
+                row.episodes = main.episodes
+                row.win_prob, row.base_win = main.win_prob, main.base_win_rate
+                row.edge, row.median = main.edge, main.median_return
+                row.p10, row.p90 = main.p10_return, main.p90_return
+                row.typical_drawdown = main.avg_max_drawdown
         if row.pnl_pct is not None and row.pnl_pct < 0 and row.typical_drawdown is not None:
             row.drawdown_flag = (
                 "sau_hon_tien_le" if row.pnl_pct / 100 < row.typical_drawdown else "binh_thuong"
@@ -107,7 +108,7 @@ def build_rows(
     rows.sort(
         key=lambda r: (
             not r.in_portfolio,
-            -(r.weight or 0) if r.in_portfolio else -(r.edge_120 or -1),
+            -(r.weight or 0) if r.in_portfolio else -(r.edge or -1),
         )
     )
     return rows
@@ -116,13 +117,13 @@ def build_rows(
 def summarize(rows: list[BoardRow]) -> dict[str, Any]:
     held = [r for r in rows if r.in_portfolio]
     total = sum(r.market_value or 0 for r in held)
-    weighted = [(r.market_value or 0, r.win_prob_120) for r in held if r.win_prob_120 is not None]
+    weighted = [(r.market_value or 0, r.win_prob) for r in held if r.win_prob is not None]
     wsum = sum(v for v, _ in weighted)
     return {
         "holdings": len(held),
         "watchlist_only": len(rows) - len(held),
         "portfolio_value": round(total),
-        "weighted_win_prob_120": round(sum(v * p for v, p in weighted) / wsum, 4) if wsum else None,
+        "weighted_win_prob": round(sum(v * p for v, p in weighted) / wsum, 4) if wsum else None,
         "lean_avoid_holdings": [r.ticker for r in held if r.suggestion == "NGHIENG_TRANH"],
         "lean_buy_watchlist": [
             r.ticker for r in rows if not r.in_portfolio and r.suggestion == "NGHIENG_MUA"

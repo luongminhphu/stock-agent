@@ -73,7 +73,7 @@ def test_posterior_shrinks_small_samples_to_base() -> None:
 def test_cycle_bottom_leans_buy_and_top_leans_avoid() -> None:
     bars = _series(260 * 10 + 196)  # phiên cuối i=2795 ≡ 195 (3/4 chu kỳ) → đáy sin
     rep = analyze("CYC", bars)
-    out = rep.outcomes[120]
+    out = rep.outcomes[60]
     assert out.episodes >= MIN_EPISODES
     assert rep.suggestion == SUGGEST_LEAN_BUY, rep
     assert out.edge > 0 and out.median_return > 0
@@ -240,7 +240,7 @@ def test_track_record_walk_forward_no_lookahead() -> None:
 
     bars = _series(260 * 8, period=90)
     rec = track_record("X", bars, step=20)
-    assert rec.checked > 0 and rec.horizon == 120
+    assert rec.checked > 0 and rec.horizon == 60
     assert rec.verdict in {RELIABLE, WEAK, UNPROVEN}
     assert sum(r.count for r in rec.signals.values()) == rec.checked
     # Lần kiểm cuối phải còn đủ `horizon` phiên tương lai để đo kết quả

@@ -2,10 +2,10 @@
  "holding": {
   "headline": "Không có lợi thế thống kê — giữ theo Plan, không mua thêm.",
   "plan_cta": true,
-  "review_sessions": 120,
+  "review_sessions": 60,
   "steps": [
-   "Stop-loss ~2.448 (−10%), Target ~3.128 (+15%), xem lại sau 120 phiên.",
-   "Với các mức này, 9 lần trước: 11% chạm Target trước, 89% chạm Stop-loss trước, 0% hết kỳ chưa chạm mức nào.",
+   "Stop-loss ~2.448 (−10%), Target ~3.128 (+15%), xem lại sau 60 phiên.",
+   "Với các mức này, 5 lần trước: 40% chạm Target trước, 60% chạm Stop-loss trước, 0% hết kỳ chưa chạm mức nào.",
    "Chạm Stop-loss trước nhiều hơn chạm Target — Target có thể quá xa so với Base rate, cân nhắc hạ Target hoặc chờ trạng thái tốt hơn."
   ],
   "stop_price": 2448.0,
@@ -18,7 +18,7 @@
   "review_sessions": null,
   "steps": [
    "Thêm vào Watchlist — app báo khi trạng thái chuyển Lean buy/Lean avoid.",
-   "Các lần trước thường sụt tới 16% trong kỳ trước khi có kết quả — chỉ vào lệnh với số lượng chịu được mức sụt này."
+   "Các lần trước thường sụt tới 15% trong kỳ trước khi có kết quả — chỉ vào lệnh với số lượng chịu được mức sụt này."
   ],
   "stop_price": null,
   "target_price": null,

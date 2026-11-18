@@ -1,66 +1,72 @@
 {
- "base_avg_return": -0.0015,
- "base_win_rate": 0.3947,
+ "base_avg_return": -0.012,
+ "base_win_rate": 0.3673,
  "calibration": [
   {
-   "count": 10,
+   "count": 11,
    "label": "< 40%",
-   "predicted": 0.3174,
-   "realized": 0.1
+   "predicted": 0.3339,
+   "realized": 0.1818
   },
   {
-   "count": 7,
+   "count": 10,
    "label": "40%–50%",
-   "predicted": 0.4562,
-   "realized": 0.1429
+   "predicted": 0.4499,
+   "realized": 0.7
   },
   {
-   "count": 7,
+   "count": 19,
    "label": "50%–60%",
-   "predicted": 0.5553,
-   "realized": 0.5714
+   "predicted": 0.5551,
+   "realized": 0.4211
   },
   {
-   "count": 9,
+   "count": 4,
    "label": "60%–70%",
-   "predicted": 0.6498,
-   "realized": 0.6667
+   "predicted": 0.6415,
+   "realized": 0.25
+  },
+  {
+   "count": 1,
+   "label": "≥ 70%",
+   "predicted": 0.7394,
+   "realized": 0.0
   }
  ],
- "checked": 38,
- "horizon": 120,
+ "checked": 49,
+ "horizon": 60,
  "notes": [
-  "Kiểm mỗi 40 phiên; kết quả 120 phiên của các lần kiểm liền nhau chồng lên nhau nên số lần độc lập ít hơn số lần kiểm."
+  "Kiểm mỗi 40 phiên; kết quả 60 phiên của các lần kiểm liền nhau chồng lên nhau nên số lần độc lập ít hơn số lần kiểm."
  ],
- "period_from": "2018-09-26",
- "period_to": "2024-05-29",
+ "period_from": "2017-05-10",
+ "period_to": "2024-09-18",
  "signals": {
   "KHONG_DU_TIEN_LE": {
-   "avg_return": 0.0638,
-   "count": 5,
+   "avg_return": -0.1042,
+   "count": 4,
    "hit_rate": null,
-   "median_return": 0.029,
+   "median_return": -0.1043,
    "suggestion": "KHONG_DU_TIEN_LE"
   },
   "NGHIENG_MUA": {
-   "avg_return": 0.1131,
-   "count": 9,
-   "hit_rate": 0.6667,
-   "median_return": 0.0727,
+   "avg_return": -0.0026,
+   "count": 3,
+   "hit_rate": 0.3333,
+   "median_return": -0.0058,
    "suggestion": "NGHIENG_MUA"
   },
   "NGHIENG_TRANH": {
-   "avg_return": -0.1086,
-   "count": 10,
-   "hit_rate": 0.9,
-   "median_return": -0.0956,
+   "avg_return": -0.0762,
+   "count": 11,
+   "hit_rate": 0.8182,
+   "median_return": -0.1277,
    "suggestion": "NGHIENG_TRANH"
   },
   "TRUNG_TINH": {
-   "avg_return": -0.0221,
-   "count": 14,
+   "avg_return": 0.0217,
+   "count": 31,
    "hit_rate": null,
-   "median_return": -0.0891,
+   "median_return": -0.0062,
    "suggestion": "TRUNG_TINH"
   }
  },

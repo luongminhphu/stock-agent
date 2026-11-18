@@ -3,9 +3,10 @@
 **Công cụ ra quyết định cho danh mục và watchlist cổ phiếu Việt Nam, dựa trên thống kê.**
 
 Không dự báo. Hệ thống quan sát trạng thái hiện tại của từng mã, đối chiếu với các lần
-**chính mã đó** từng ở trạng thái tương tự, rồi cho biết sau 60/120 phiên kết quả ra sao:
-xác suất lãi, lãi/lỗ trung vị, mức sụt thường gặp, số đợt làm bằng chứng. AI chỉ làm
-người diễn giải các con số đã tính — không tự chấm điểm, không đoán giá.
+**chính mã đó** từng ở trạng thái tương tự, rồi cho biết sau 60 phiên (~3 tháng, tầm chính)
+và 20 phiên (~1 tháng) kết quả ra sao: xác suất lãi, lãi/lỗ trung vị, mức sụt thường gặp,
+số đợt làm bằng chứng. AI chỉ làm người diễn giải các con số đã tính — không tự chấm điểm,
+không đoán giá.
 
 ---
 
@@ -13,7 +14,8 @@ người diễn giải các con số đã tính — không tự chấm điểm, 
 
 ### Bảng Danh mục & Watchlist
 - Mỗi mã: giá, lãi/lỗ, tỉ trọng; trạng thái hiện tại (định giá, xu hướng, độ nóng,
-  dòng tiền, tăng trưởng lợi nhuận); xác suất lãi sau 60/120 phiên so với mức nền của mã;
+  dòng tiền, tăng trưởng lợi nhuận); xác suất lãi sau 60 phiên (tầm chính) và 20 phiên so
+  với mức nền của mã;
   độ tin cậy theo số đợt độc lập; gợi ý *nghiêng mua / nghiêng tránh / trung tính*.
 - Cảnh báo khi mức lỗ hiện tại sâu hơn mức sụt thường gặp của các tiền lệ.
 

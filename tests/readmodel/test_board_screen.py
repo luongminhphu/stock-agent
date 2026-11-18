@@ -36,9 +36,9 @@ def plan(i: int, light: str | None) -> PlanLight:
 
 def test_natural_wins_matches_the_posterior_input() -> None:
     # win_prob is shrunk (0.625 for 11 episodes); the natural frequency is round(raw·n).
-    assert natural_wins(R({120: Out(11, 0.6364)})) == 7
-    assert natural_wins(R({120: Out(14, 9 / 14)})) == 9
-    assert natural_wins(R({120: Out(0, None)})) is None
+    assert natural_wins(R({60: Out(11, 0.6364)})) == 7
+    assert natural_wins(R({60: Out(14, 9 / 14)})) == 9
+    assert natural_wins(R({60: Out(0, None)})) is None
     assert natural_wins(R({})) is None
     assert natural_wins(None) is None
 
@@ -60,8 +60,8 @@ def test_screen_row_uses_ratios_and_hides_error_text() -> None:
         weight=46.43,
         pnl_pct=5.33,
         episodes=11,
-        win_prob_120=0.625,
-        base_win_120=0.4374,
+        win_prob=0.625,
+        base_win=0.4374,
         error="provider said: secret-token-123",
     )
     out = screen_row(r, 7, plan(1, "xanh"))
@@ -76,8 +76,8 @@ def test_screen_row_uses_ratios_and_hides_error_text() -> None:
 
 def test_screen_summary_counts_lights_and_natural_frequency() -> None:
     rows = [
-        row(ticker="FPT", market_value=100, episodes=14, win_prob_120=0.6),
-        row(ticker="HPG", market_value=100, episodes=8, win_prob_120=0.5),
+        row(ticker="FPT", market_value=100, episodes=14, win_prob=0.6),
+        row(ticker="HPG", market_value=100, episodes=8, win_prob=0.5),
         row(ticker="MWG", market_value=100, episodes=3),
         row(ticker="VNM", in_portfolio=False, in_watchlist=True, episodes=26),
     ]
