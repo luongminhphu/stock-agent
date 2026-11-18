@@ -18,7 +18,7 @@
   "review_sessions": null,
   "steps": [
    "Thêm vào Watchlist — app báo khi trạng thái chuyển Lean buy/Lean avoid.",
-   "Các lần trước thường sụt tới 16% trong kỳ trước khi có kết quả — chỉ vào lệnh với Qty chịu được mức sụt này."
+   "Các lần trước thường sụt tới 16% trong kỳ trước khi có kết quả — chỉ vào lệnh với số lượng chịu được mức sụt này."
   ],
   "stop_price": null,
   "target_price": null,

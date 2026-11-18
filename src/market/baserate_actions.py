@@ -92,7 +92,7 @@ def next_step(rep: Any, *, holding: bool) -> NextStep:
     if main is not None and main.avg_max_drawdown is not None and main.avg_max_drawdown < 0:
         risk.append(
             f"Các lần trước thường sụt tới {_pct(abs(main.avg_max_drawdown))} trong kỳ trước khi "
-            "có kết quả — chỉ vào lệnh với Qty chịu được mức sụt này."
+            "có kết quả — chỉ vào lệnh với số lượng chịu được mức sụt này."
         )
 
     def mk(
@@ -162,9 +162,9 @@ def next_step(rep: Any, *, holding: bool) -> NextStep:
     if sug == SUGGEST_LEAN_AVOID:
         if holding:
             tighten = (
-                f"Siết Stop-loss gần hơn (vd ~{_price(close * 0.95)}, −5%) hoặc giảm Weight."
+                f"Siết Stop-loss gần hơn (vd ~{_price(close * 0.95)}, −5%) hoặc giảm tỷ trọng."
                 if close
-                else "Siết Stop-loss gần hơn hoặc giảm Weight."
+                else "Siết Stop-loss gần hơn hoặc giảm tỷ trọng."
             )
             return mk(
                 CAUTION,

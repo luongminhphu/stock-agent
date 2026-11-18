@@ -67,9 +67,9 @@ FEATURE_LABELS: dict[str, dict[str, str]] = {
         "up": "3 tháng qua tăng > 5%",
     },
     "volume": {
-        "dry": "Volume cạn (TB20 < 0.8× TB120)",
-        "normal": "Volume bình thường",
-        "heavy": "Volume lớn (TB20 > 1.5× TB120)",
+        "dry": "Khối lượng cạn (TB20 < 0.8× TB120)",
+        "normal": "Khối lượng bình thường",
+        "heavy": "Khối lượng lớn (TB20 > 1.5× TB120)",
     },
     "valuation": {
         "cheap": "P/E thuộc 1/3 thấp nhất lịch sử của mã",
