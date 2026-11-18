@@ -12,7 +12,7 @@ class _Out(BaseModel):
 
 
 class EvidenceOut(_Out):
-    episodes: int  # independent precedent episodes (120 sessions)
+    episodes: int  # independent precedent episodes (main horizon, 60 sessions)
     wins: int | None  # episodes with a profit — the natural frequency "wins/episodes"
     win_prob: float | None  # shrunk toward the ticker's base rate
     base_win: float | None
@@ -110,7 +110,7 @@ class HorizonOut(_Out):
 
 class EpisodeOut(_Out):
     entry_date: date
-    ret: float  # 120-session return of that episode
+    ret: float  # main-horizon (60-session) return of that episode
 
 
 class PathOut(_Out):

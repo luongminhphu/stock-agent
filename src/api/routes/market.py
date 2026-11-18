@@ -9,7 +9,7 @@ Endpoints:
     GET /market/quote/{ticker}          — live quote via QuoteService (VCI → VNDirect)
     GET /market/context/{ticker}        — quote + MA/RSI/ATR/vol/52w + trend + source_quality
     GET /market/ohlcv/{ticker}          — OHLCV candle history (default: last 30 trading days)
-    GET /market/baserate/{ticker}       — tiền lệ của chính mã ở trạng thái hiện tại (3–6 tháng)
+    GET /market/baserate/{ticker}       — tiền lệ của chính mã ở trạng thái hiện tại (1–3 tháng)
 """
 
 from __future__ import annotations
@@ -233,7 +233,7 @@ async def get_base_rate(
     holding: bool = Query(default=False, description="Đang nắm mã này → bước tiếp theo khác"),
     svc: BaseRateService = Depends(get_baserate_service),
 ) -> BaseRateResponse:
-    """Thống kê tiền lệ: các lần TRƯỚC ĐÂY mã ở cùng trạng thái, 60/120 phiên sau ra sao.
+    """Thống kê tiền lệ: các lần TRƯỚC ĐÂY mã ở cùng trạng thái, 20/60 phiên sau ra sao.
 
     Không dự báo. Xác suất đã co về mức nền của chính mã; luôn kèm số đợt độc lập.
     """
