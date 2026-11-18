@@ -59,6 +59,21 @@ Envelope `{data, meta}` and error contract live in `dto/v2/__init__.py`; DTOs in
 | `PUT/DELETE /theses/{id}/invalidation-rules` | `routes/v2_theses.py` | `ThesisService.set_invalidation_rules` / `clear_invalidation_rules` (422 `INVALID_RULE`, 404 `THESIS_NOT_FOUND`, 409 `THESIS_CLOSED`) |
 | `GET /screens/board` | `routes/v2_screens.py` | `board_screen.BoardScreenQuery` (panels `board` + `plans`, one session each; `partial`: plans, quotes) |
 
+### /api/v2/glossary and /settings/level (`routes/v2_glossary.py`)
+
+Thin adapter over `glossary.service.GlossaryService` (DTOs in `dto/v2/glossary.py`). Terms carry
+`{key, term, aliases, definition (1 sentence), example, why, level, source, ai_explained,
+label}`; approved AI suggestions have `ai_explained=true`, `label="AI giải thích"`.
+
+| Route | Service method |
+|---|---|
+| `GET /glossary?level=&q=` | `list_terms` (level filter, `q` = search) |
+| `GET /glossary/{key}` | `get` (key, term or alias, case/diacritics-insensitive; 404 `TERM_NOT_FOUND`) |
+| `POST /glossary/find {text}` | `index().find` → `{matches[{key,start,end,text}], terms[]}` |
+| `GET /glossary/suggestions?status=pending\|approved\|rejected\|all&limit=` | `list_suggestions` |
+| `POST /glossary/suggestions/{id}/approve`, `/reject` | `approve`, `reject` (404 `SUGGESTION_NOT_FOUND`, 409 `SUGGESTION_NOT_PENDING` / `TERM_DUPLICATE`) |
+| `GET /settings/level`, `PUT /settings/level {level}` | `get_level` (default `co_ban`), `set_level` |
+
 ### /api/v2/stats (precedent statistics, `routes/v2_stats.py`)
 
 Read-only; every route calls one `market.stats_service.StatsService` method
