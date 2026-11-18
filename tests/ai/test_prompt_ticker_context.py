@@ -1,4 +1,6 @@
-"""Wave C1/D1: section 'Bối cảnh kỹ thuật' trong prompt thesis_review, pretrade.
+"""Wave C1/D1: section 'Bối cảnh kỹ thuật' trong prompt thesis_review.
+
+(Pretrade dropped the technical context in PR 2E: it explains the Base rate card only.)
 
 Đảm bảo: (1) default rỗng → prompt không đổi, (2) có ticker_context → xuất hiện
 đúng vị trí, kèm cảnh báo stale/fallback.
@@ -6,7 +8,6 @@
 
 from __future__ import annotations
 
-from src.ai.prompts.pretrade import build_pretrade_prompt
 from src.ai.prompts.thesis_review import build_review_prompt, build_user_prompt
 
 _CTX = (
@@ -48,25 +49,3 @@ class TestThesisReviewPrompt:
         assert _CTX in full
         # Vẫn trước output schema
         assert full.index(_CTX) < full.index("JSON")
-
-
-class TestPretradePrompt:
-    _KW = dict(
-        ticker="VNM",
-        price=70_000.0,
-        change_pct=0.72,
-        thesis_context="",
-        signal_context="",
-        brief_context="",
-    )
-
-    def test_default_omits_section(self) -> None:
-        assert "BỐI CẢNH KỸ THUẬT" not in build_pretrade_prompt(**self._KW)
-
-    def test_section_before_market_regime(self) -> None:
-        p = build_pretrade_prompt(
-            **self._KW, ticker_context=_CTX, market_context="VN-Index RISK_ON"
-        )
-        assert "=== BỐI CẢNH KỸ THUẬT ===" in p and _CTX in p
-        assert p.index("=== BỐI CẢNH KỸ THUẬT ===") < p.index("=== THỊ TRƯỜNG CHUNG ===")
-        assert p.index("=== BRIEF HÔM NAY ===") < p.index("=== BỐI CẢNH KỸ THUẬT ===")
