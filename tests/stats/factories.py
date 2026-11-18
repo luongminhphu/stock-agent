@@ -56,3 +56,28 @@ def quarterly_pe(
         for e in ends
     ]
     return PitFundamentals(snaps)
+
+
+def perturb_after(frame: PriceFrame, day: date, *, seed: int = 99) -> PriceFrame:
+    """Same frame up to ``day``; every later bar replaced by unrelated random data.
+
+    Look-ahead tests compare a result at ``day`` on the original and on this frame: anything
+    that reads data after ``day`` changes.
+    """
+    df = frame.data.copy()
+    later = df.index > pd.Timestamp(day)
+    rng = np.random.default_rng(seed)
+    k = int(later.sum())
+    noise = rng.uniform(0.3, 3.0, k)
+    for col in ("open", "high", "low", "close"):
+        df.loc[later, col] = df.loc[later, col].to_numpy() * noise
+    df.loc[later, "volume"] = rng.integers(1, 10_000_000, k).astype(float)
+    return frame.with_data(df)
+
+
+def assert_plain_summary(text: str) -> None:
+    from src.stats.language import count_sentences, find_forbidden
+
+    assert text.strip()
+    assert find_forbidden(text) == [], text
+    assert count_sentences(text) <= 2, text
