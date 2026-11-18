@@ -26,6 +26,9 @@ Registered tasks (ICT; JobSpec name in brackets):
     EodPortfolioSnapshotScheduler._eod_task    — weekdays 15:20 [portfolio.eod_snapshot]
     PlanCheckScheduler._task                   — weekdays 15:30 [plan.check]
     DerivSimScheduler._task                    — every 5 min in derivatives session [deriv.sim]
+    CorporateActionSyncScheduler._task         — trading days 17:30, catch-up until 21:00;
+                                                 JobSpec and @guarded live in market.jobs
+                                                 [market.corporate_actions_sync]
     MemoryConsolidatorScheduler._consolidate_task — Sundays 09:00 [memory.consolidate]
     OutboxWorker._task                         — every 20 s, every day (outbox delivery; no JobSpec)
 
@@ -1439,6 +1442,80 @@ class DerivSimScheduler:
             await channel.send(embed=build_deriv_sim_embed(events, now_utc))  # type: ignore[union-attr]
         except Exception as exc:  # noqa: BLE001 — lỗi Discord không làm hỏng lượt quét
             logger.warning("scheduler.deriv_sim.send_failed", error=str(exc))
+
+
+# ---------------------------------------------------------------------------
+# CorporateActionSyncScheduler — đồng bộ sự kiện doanh nghiệp sau giờ giao dịch
+# ---------------------------------------------------------------------------
+_CORPORATE_ACTIONS_SYNC_TIME = datetime.time(hour=10, minute=30, tzinfo=datetime.UTC)  # 17:30 ICT
+
+
+class CorporateActionSyncScheduler:
+    """Registers ``market.jobs.CorporateActionSyncJob`` at 17:30 ICT on trading days.
+
+    Only the clock lives here. The job owns its ``@guarded(JOB_CORPORATE_ACTIONS_SYNC)``
+    (trading calendar, ``job_runs`` ledger, never raises) and its logic; this class builds
+    it through ``platform.bootstrap.build_corporate_action_sync_job`` (or ``job_factory`` in
+    tests), runs it on the clock and in the catch-up window (until 21:00 ICT), and records
+    success in the monitor (failures are recorded by the guard). No Discord message.
+    """
+
+    TASK_NAME = "market.corporate_actions_sync"
+
+    def __init__(
+        self,
+        client: discord.Client,
+        monitor: SchedulerMonitor | None = None,
+        job_factory: Callable[[Any], Any] | None = None,
+    ) -> None:
+        self._client = client
+        self._monitor = monitor or get_monitor()
+        self._job_factory = job_factory
+        self._job: Any = None
+
+    def start(self) -> None:
+        self._monitor.register_task(self.TASK_NAME)
+        self._task.start()
+        logger.info("scheduler.corporate_actions_sync.started", time_ict="17:30")
+
+    def stop(self) -> None:
+        self._task.cancel()
+
+    def _get_job(self) -> Any:
+        if self._job is None:
+            if self._job_factory is not None:
+                self._job = self._job_factory(self._monitor)
+            else:
+                from src.platform.bootstrap import build_corporate_action_sync_job
+
+                self._job = build_corporate_action_sync_job(monitor=self._monitor)
+        return self._job
+
+    async def run_once(self) -> str:
+        """Run the guarded job once; returns its outcome (``ok``, ``already_done``, ...)."""
+        try:
+            job = self._get_job()
+        except Exception as exc:  # noqa: BLE001 — wiring failure must not kill the loop
+            logger.error(
+                "scheduler.corporate_actions_sync.wiring_failed", error_type=type(exc).__name__
+            )
+            await self._monitor.record_failure(self.TASK_NAME, exc)
+            return "failed"
+        outcome = str(await job.run())  # @guarded in market.jobs: never raises
+        if outcome == "ok":
+            await self._monitor.record_success(self.TASK_NAME)
+        return outcome
+
+    @tasks.loop(time=_CORPORATE_ACTIONS_SYNC_TIME)
+    async def _task(self) -> None:
+        await self.run_once()
+
+    @_task.before_loop
+    async def _before(self) -> None:
+        await self._client.wait_until_ready()
+        from src.market.jobs import JOB_CORPORATE_ACTIONS_SYNC
+
+        await catch_up(JOB_CORPORATE_ACTIONS_SYNC, self.run_once)
 
 
 # ---------------------------------------------------------------------------
