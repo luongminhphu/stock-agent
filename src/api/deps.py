@@ -34,6 +34,9 @@ from src.platform.bootstrap import (
     get_replay_agent as _get_replay_agent,
 )
 from src.platform.bootstrap import (
+    get_stats_service as _get_stats_svc,
+)
+from src.platform.bootstrap import (
     get_thesis_review_agent as _get_agent,
 )
 from src.platform.bootstrap import (
@@ -148,6 +151,11 @@ def get_ohlcv_service() -> object:
     Used by GET /market/ohlcv/{ticker}.
     """
     return _get_ohlcv_svc()
+
+
+def get_stats_service() -> object:
+    """Return the StatsService singleton (owner: market). Used by /api/v2/stats/*."""
+    return _get_stats_svc()
 
 
 def get_baserate_service(
