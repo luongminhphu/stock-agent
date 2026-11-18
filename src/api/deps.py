@@ -222,6 +222,21 @@ def get_ai_client() -> object:
     return _get_ai_client()
 
 
+def get_ai_client_or_none() -> object | None:
+    """The AIClient, or ``None`` when AI is off (no Perplexity key, or bootstrap not run).
+
+    For optional AI features that degrade to "no text" instead of failing the request.
+    """
+    from src.platform.config import settings  # noqa: PLC0415
+
+    if not settings.perplexity_api_key.get_secret_value():
+        return None
+    try:
+        return _get_ai_client()
+    except RuntimeError:
+        return None
+
+
 def get_symbol_registry() -> SymbolRegistry:  # type: ignore[name-defined]  # noqa: F821
     """Return a SymbolRegistry instance for ticker → metadata resolution.
 

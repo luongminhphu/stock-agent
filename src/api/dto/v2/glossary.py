@@ -11,6 +11,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from src.ai.agents.glossary_suggest import TERM_MAX
 from src.api.dto.v2 import RequestModel
 from src.glossary.service import FIND_TEXT_MAX
 from src.glossary.terms import Term, TermMatch
@@ -70,6 +71,10 @@ class SuggestionOut(BaseModel):
 
 class SuggestionListOut(BaseModel):
     items: list[SuggestionOut]
+
+
+class SuggestIn(RequestModel):
+    term: str = Field(min_length=1, max_length=TERM_MAX)
 
 
 class LevelIn(RequestModel):
