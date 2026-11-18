@@ -1,11 +1,13 @@
 // trade-dialog.js — Mua / Bán one ticker into the real portfolio (POST /api/v1/portfolio/buy|sell;
-// write paths stay v1 per plan §3.5). Optional "Hỏi AI trước" (POST /api/v1/pretrade/check):
-// only on click, labelled as AI, and its advice_id travels with the order for later review.
+// write paths stay v1 per plan §3.5). Optional "Xem Base rate" (POST /api/v1/pretrade/check): only
+// on click; renders the Base rate card (statistics, no verdict) and its advice_id travels with the
+// order for later review.
 import { get, post } from '../../core/api.js';
 import { html, render } from '../../core/escape.js';
 import { fmtPrice } from '../../core/format.js';
 import { toast } from '../../components/feedback.js';
-import { aiErrorMessage, field, parseNumber, pending, showFieldErrors, wireSummary } from '../../components/form-field.js';
+import { field, parseNumber, pending, showFieldErrors, wireSummary } from '../../components/form-field.js';
+import { cardErrorMessage, errorCardView, loadingCardView, pretradeView } from './base-rate-card.js';
 import { sizingView } from './position-manage.js';
 
 const SIDES = { BUY: 'Mua', SELL: 'Bán' };
@@ -29,15 +31,6 @@ export function buildTrade({ ticker, side, qty, price, rationale, planId = null,
   if (planId) body.thesis_id = planId;
   if (adviceId) body.advice_id = adviceId;
   return { body, path: side === 'BUY' ? '/api/v1/portfolio/buy' : '/api/v1/portfolio/sell' };
-}
-
-export function adviceView(a) {
-  const go = a.proceed_recommendation;
-  return html`<div class="advice" role="status">
-    <p class="ai-note">${go ? 'Không thấy điểm chặn lớn.' : 'Nên cân nhắc lại trước khi đặt.'}</p>
-    ${a.risk_summary ? html`<p>${a.risk_summary}</p>` : ''}
-    ${a.blocking_issues?.length ? html`<ul class="notes">${a.blocking_issues.map((b) => html`<li>${b}</li>`)}</ul>` : ''}
-  </div>`;
 }
 
 export function openTradeDialog({ ticker, side = 'BUY', price = null, held = 0, planId = null, onSaved = () => {} }) {
@@ -68,7 +61,7 @@ export function openTradeDialog({ ticker, side = 'BUY', price = null, held = 0, 
       <div data-sizing aria-live="polite"></div>
       <div data-advice></div>
       <div class="form-actions">
-        <button class="btn" type="button" data-ask>Hỏi AI trước</button>
+        <button class="btn" type="button" data-ask>Xem Base rate</button>
         <button class="btn btn--primary" type="submit">Ghi lệnh</button>
       </div>
     </form>`);
@@ -113,17 +106,18 @@ export function openTradeDialog({ ticker, side = 'BUY', price = null, held = 0, 
 
   form.querySelector('[data-ask]').addEventListener('click', async (e) => {
     const v = values();
-    const restore = pending(e.currentTarget, 'AI đang xem…');
+    const restore = pending(e.currentTarget, 'Đang tính…');
     const box = form.querySelector('[data-advice]');
+    render(box, loadingCardView());
     try {
       const q = parseNumber(v.qty);
       const a = await post('/api/v1/pretrade/check', {
         ticker, intended_action: v.side === 'SELL' ? 'SELL' : 'BUY', ...(q > 0 && Number.isInteger(q) ? { quantity: q } : {}),
       });
       adviceId = a.advice_id ?? null;
-      render(box, adviceView(a));
+      render(box, pretradeView(a));
     } catch (err) {
-      render(box, html`<p class="field-error">${aiErrorMessage(err)}</p>`);
+      render(box, errorCardView(cardErrorMessage(err)));
     } finally {
       restore();
     }

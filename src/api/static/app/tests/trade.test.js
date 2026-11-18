@@ -1,9 +1,9 @@
-// node --test — trade dialog validation, advice view, shared number parsing.
+// node --test — trade dialog validation, shared number parsing (card view: base-rate-card.test.js).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { parseNumber } from '../js/components/form-field.js';
-import { adviceView, buildTrade } from '../js/screens/ticker/trade-dialog.js';
+import { buildTrade } from '../js/screens/ticker/trade-dialog.js';
 
 test('parseNumber: grouping dots, decimal comma, empty, garbage', () => {
   assert.equal(parseNumber('124.600'), 124600);
@@ -27,11 +27,4 @@ test('buildTrade: sell cannot exceed holdings; validation messages', () => {
   const e = buildTrade({ ticker: 'FPT', side: 'X', qty: '1,5', price: '-3' }).errors;
   assert.deepEqual(Object.keys(e).sort(), ['price', 'qty', 'side']);
   assert.ok(buildTrade({ ticker: 'FPT', side: 'BUY', qty: '', price: '' }).errors.price);
-});
-
-test('advice view: AI label, escaped text', () => {
-  const out = String(adviceView({ proceed_recommendation: false, risk_summary: 'Giá <gần> mức sai', blocking_issues: ['Thiếu kế hoạch'] }));
-  assert.match(out, /class="ai-note">Nên cân nhắc lại/);
-  assert.match(out, /Giá &lt;gần&gt; mức sai/);
-  assert.match(out, /Thiếu kế hoạch/);
 });
