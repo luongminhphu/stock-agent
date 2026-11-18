@@ -5,6 +5,8 @@ import { html } from '../../core/escape.js';
 import { fmtDate, fmtPct, fmtPrice, fmtTime } from '../../core/format.js';
 import { MAIN_HORIZON, freq, kpi, leanChip, planChip, rangeBar, rangeDomain, tally } from '../../components/evidence.js';
 import { numTable } from '../../components/num-table.js';
+import { term } from '../../components/term.js';
+import { explainSlot } from '../../components/explain.js';
 
 export const FILTERS = [
   { key: 'all', label: 'Tất cả' },
@@ -64,35 +66,48 @@ export function boardTable(id, caption, rows, domain) {
     id,
     caption,
     columns: [
-      { key: 'tk', label: 'Ticker', rowHeader: true, cell: tickerCell },
+      { key: 'tk', label: 'Ticker', term: 'ticker', rowHeader: true, cell: tickerCell },
       { key: 'px', label: 'Giá', align: 'r', cell: priceCell },
-      { key: 'ev', label: `Bằng chứng (${MAIN_HORIZON} phiên)`, cell: evidenceCell },
-      { key: 'rg', label: 'Khoảng kết quả 10%–90%', cell: (r) => rangeCell(r, domain) },
-      { key: 'act', label: 'Gợi ý · Plan', cell: actCell },
+      { key: 'ev', label: `Bằng chứng (${MAIN_HORIZON} phiên)`, head: html`${term('sample', 'Bằng chứng')} (${MAIN_HORIZON} phiên)`, cell: evidenceCell },
+      { key: 'rg', label: 'Khoảng kết quả 10%–90%', head: html`Khoảng kết quả ${term('p10_p90', '10%–90%')}`, cell: (r) => rangeCell(r, domain) },
+      { key: 'act', label: 'Gợi ý · Plan', head: html`${term('signal', 'Gợi ý')} · ${term('plan', 'Plan')}`, cell: actCell },
     ],
     rows,
   });
 }
 
+const probLabel = () => html`${term('sample', 'Sample')} có lãi (theo ${term('weight', 'tỷ trọng')})`;
+
 export function heroView(s) {
   const prob = s.weighted_win_prob == null
-    ? kpi({ label: 'Sample có lãi (theo tỷ trọng)', value: '—', sub: 'Chưa đủ Base rate ở các mã đang nắm' })
+    ? kpi({ label: probLabel(), value: '—', sub: 'Chưa đủ Base rate ở các mã đang nắm' })
     : kpi({
-      label: 'Sample có lãi (theo tỷ trọng)',
+      label: probLabel(),
       value: fmtPct(s.weighted_win_prob, { sign: false, digits: 0 }),
       sub: s.holdings_episodes ? `${s.holdings_wins}/${s.holdings_episodes} đợt ở các mã đang nắm` : '',
     });
   const L = s.plan_lights;
   return html`<div class="hero">
-    ${kpi({ label: 'Portfolio', value: fmtPrice(s.portfolio_value), sub: `${s.holdings} mã đang nắm · ${s.watchlist_only} Watchlist` })}
+    ${kpi({ label: 'Portfolio', term: 'portfolio', value: fmtPrice(s.portfolio_value), sub: `${s.holdings} mã đang nắm · ${s.watchlist_only} Watchlist` })}
     ${prob}
-    ${kpi({ label: 'Plan status', value: `${L.xanh} · ${L.vang} · ${L.do}`, sub: `đúng · cần xem lại · sai${L.none ? ` · ${L.none} chưa có` : ''}` })}
+    ${kpi({ label: 'Plan status', term: 'plan_status', value: `${L.xanh} · ${L.vang} · ${L.do}`, sub: `đúng · cần xem lại · sai${L.none ? ` · ${L.none} chưa có` : ''}` })}
     ${kpi({
-      label: 'Lệch khỏi Base rate',
+      label: html`Lệch khỏi ${term('base_rate', 'Base rate')}`,
       value: String(s.abnormal_drawdowns.length),
       sub: s.abnormal_drawdowns.length ? `${s.abnormal_drawdowns.join(', ')} lỗ sâu hơn mức sụt thường gặp` : 'Không mã nào lỗ sâu bất thường',
     })}
   </div>`;
+}
+
+/** "Con số này nghĩa là gì?" for the hero: frequencies and counts only, never money amounts. */
+export function boardExplain(s) {
+  if (!s) return '';
+  const L = s.plan_lights ?? {};
+  return explainSlot('board_evidence', {
+    weighted_win_prob: s.weighted_win_prob, holdings_wins: s.holdings_wins, holdings_episodes: s.holdings_episodes,
+    holdings: s.holdings, watchlist_only: s.watchlist_only, abnormal_drawdowns: s.abnormal_drawdowns?.length ?? null,
+    plan_ok: L.xanh, plan_review: L.vang, plan_wrong: L.do, plan_none: L.none, horizon: MAIN_HORIZON,
+  });
 }
 
 const PARTIAL = { plans: 'Chưa tải được Plan status.', quotes: 'Chưa lấy được giá mới; P&L tính theo giá gần nhất có được.' };
@@ -105,6 +120,7 @@ export function boardView({ data, meta }, filter) {
   const count = (k) => applyFilter(data.rows, k).length;
   return html`
     ${heroView(data.summary)}
+    ${boardExplain(data.summary)}
     ${(meta.partial ?? []).map((p) => html`<p class="notice" role="status">${PARTIAL[p] ?? 'Một phần số liệu chưa tải được.'}</p>`)}
     <div class="filters" role="group" aria-label="Lọc Portfolio">
       ${FILTERS.map((f) => html`<button type="button" class="btn" data-filter="${f.key}" aria-pressed="${String(f.key === filter)}">${f.label} · ${count(f.key)}</button>`)}
@@ -114,7 +130,7 @@ export function boardView({ data, meta }, filter) {
     </div>
     ${held.length ? html`<section class="board-group" aria-labelledby="g-held"><h2 id="g-held">Đang nắm <span>${held.length} mã</span></h2>
       ${boardTable('held', 'Các mã đang nắm', held, domain)}</section>` : ''}
-    ${watched.length ? html`<section class="board-group" aria-labelledby="g-watch"><h2 id="g-watch">Watchlist <span>${watched.length} mã</span></h2>
+    ${watched.length ? html`<section class="board-group" aria-labelledby="g-watch"><h2 id="g-watch">${term('watchlist', 'Watchlist')} <span>${watched.length} mã</span></h2>
       ${boardTable('watch', 'Các mã trong Watchlist', watched, domain)}</section>` : ''}
     ${!rows.length ? html`<p class="state">Không có mã nào khớp bộ lọc này.</p>` : ''}
     <p class="footnote">Thống kê các lần chính mã đó ở trạng thái tương tự trong quá khứ — không phải dự báo, không phải khuyến nghị.

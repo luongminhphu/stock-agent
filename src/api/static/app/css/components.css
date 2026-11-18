@@ -31,7 +31,46 @@
   .scheme button[aria-pressed="true"] { border-color: var(--graphic); color: var(--text); }
   .scheme-toggle { display: none; }
   /* market strip: wraps instead of a hidden-scrollbar horizontal scroller */
-  .strip { max-width: 1320px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: var(--s1) var(--s5); padding: 0 var(--s5) var(--s2); font-size: var(--fs-xs); color: var(--text-muted); }
+  /* second header row: market strip, then the glossary link and the explanation level */
+  .top-sub { max-width: 1320px; margin: 0 auto; display: flex; align-items: center; gap: var(--s2) var(--s5); padding: 0 var(--s5) var(--s2); }
+  .strip { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; gap: var(--s1) var(--s5); font-size: var(--fs-xs); color: var(--text-muted); }
+  .top-tools { display: flex; align-items: center; gap: var(--s3); flex: none; margin-left: auto; }
+  .gl-link { display: inline-flex; align-items: center; min-height: 40px; font-size: var(--fs-xs); color: var(--text-muted); }
+  .gl-link:hover { color: var(--text); }
+  .level { display: inline-flex; gap: var(--s0); background: var(--surface-2); border-radius: 99px; padding: var(--s0); }
+  .level button { border: 1px solid transparent; background: none; color: var(--text-muted); font-size: var(--fs-xs); font-weight: 500; min-height: 36px; padding: 0 var(--s3); border-radius: 99px; cursor: pointer; }
+  .level button:hover { color: var(--text); }
+  .level button:active { background: var(--rule); }
+  .level button[aria-pressed="true"] { background: var(--surface); color: var(--text); border-color: var(--graphic); }
+
+  /* glossary term: a toggletip button that reads as the word itself (dotted underline) */
+  .term { display: inline; font: inherit; color: inherit; letter-spacing: inherit; text-align: inherit; text-transform: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: help;
+    text-decoration: underline dotted var(--graphic); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+  .term:hover, .term[aria-expanded="true"] { text-decoration-color: var(--accent); }
+  .term-pop { position: fixed; inset: auto; margin: 0; z-index: 70; width: max-content; max-width: min(340px, calc(100vw - 2 * var(--s2))); padding: var(--s3) var(--s4);
+    background: var(--surface); color: var(--text); border: 1px solid var(--graphic); border-radius: var(--radius-sm); box-shadow: 0 8px 24px light-dark(#0002, #0008);
+    font: 400 var(--fs-sm)/1.45 var(--font-ui); letter-spacing: 0; text-align: left; text-transform: none; white-space: normal; }
+  .term-pop[hidden] { display: none; }
+  @supports (anchor-name: --a) and (position-area: block-end) {
+    .term-pop { position-anchor: --term; position-area: block-end span-inline-end; position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline; margin-block: var(--s1); }
+  }
+  .term-pop-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); margin-bottom: var(--s1); }
+  .term-pop-head strong { font-size: var(--fs-md); font-weight: 600; }
+  .term-pop p + p { margin-top: var(--s2); }
+  .term-ex > span, .term-why > span { font-weight: 600; }
+  .term-ai { color: var(--accent); border-color: color-mix(in oklab, var(--accent) 40%, transparent); }
+  .term-ai::before { background: currentColor; }
+
+  /* "Con số này nghĩa là gì?" — in-place disclosure under a card or chart */
+  .explain { margin-top: var(--s3); font-size: var(--fs-sm); }
+  .explain > summary { display: inline-flex; align-items: center; min-height: 40px; padding: 0 var(--s3); margin-left: calc(-1 * var(--s3)); border-radius: 99px; color: var(--accent); font-weight: 500; cursor: pointer; }
+  .explain > summary:hover { background: var(--accent-soft); }
+  .explain-body { margin-top: var(--s1); padding: var(--s2) var(--s3); border-left: 2px solid var(--graphic); max-width: 72ch; }
+  .explain-body .btn { margin-top: var(--s2); }
+  :root[data-explain-off] .explain { display: none; }
+
+  /* Cơ bản (default) hides advanced details; summaries, frequencies and n always stay */
+  :root:not([data-level="chuyen_sau"]) .adv-only { display: none !important; }
   .strip > * { white-space: nowrap; }
   .strip b { color: var(--text); font-weight: 600; margin-right: var(--s1); }
   .strip .asof { margin-left: auto; }
@@ -175,10 +214,13 @@
     .search { position: static; }
     .search-list { left: var(--s4); right: var(--s4); top: calc(100% - var(--s1)); min-width: 0; }
     /* phones: only the first two indices, no horizontal scroller */
-    .strip { padding: 0 var(--s4) var(--s2); flex-wrap: nowrap; overflow: hidden; }
+    .top-sub { padding: 0 var(--s4) var(--s2); flex-wrap: wrap; }
+    .strip { flex-basis: 100%; flex-wrap: nowrap; overflow: hidden; }
+    .top-tools { width: 100%; justify-content: space-between; }
+    .gl-link, .level button { min-height: 44px; }
     .strip > :nth-child(n + 3) { display: none; }
     main { padding: var(--s4) var(--s4) 96px; }
-    .btn, .toast-close, .chart-table > summary { min-height: 44px; }
+    .btn, .toast-close, .chart-table > summary, .explain > summary { min-height: 44px; }
     .toasts { left: var(--s4); right: var(--s4); bottom: calc(72px + env(safe-area-inset-bottom)); max-width: none; }
     .bottom { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; inset: auto 0 0; background: var(--surface); border-top: 1px solid var(--rule); padding-bottom: env(safe-area-inset-bottom); z-index: 6; }
     .bottom a { min-height: 56px; display: grid; place-items: center; align-content: center; gap: var(--s0); font-size: var(--fs-xs); color: var(--text-muted); text-decoration: none; }

@@ -4,6 +4,8 @@ import { fmtDate, fmtNumber, fmtPct, fmtPrice } from '../../core/format.js';
 import { planChip } from '../../components/evidence.js';
 import { numTable } from '../../components/num-table.js';
 import { DECISION_LABELS } from '../ticker/view.js';
+import { term } from '../../components/term.js';
+import { explainSlot } from '../../components/explain.js';
 
 export const SECTIONS = [
   { key: 'ke-hoach', path: '/ke-hoach', label: 'Plan' },
@@ -83,6 +85,16 @@ function benchmarksTable(rows) {
   });
 }
 
+/** Explainer numbers: counts, rates and holding days only — never VND amounts. */
+export function decisionNumbers(st) {
+  if (!st?.available) return null;
+  return {
+    n: st.n, wins: st.wins, win_rate: st.win_rate, expectancy_return: st.expectancy_return,
+    avg_hold_winners_days: st.avg_hold_winners_days, avg_hold_losers_days: st.avg_hold_losers_days,
+    benchmarks: (st.benchmarks ?? []).filter((b) => b.available).map((b) => ({ n_trades: b.n_trades, trades_return: b.trades_return, benchmark_return: b.benchmark_return })),
+  };
+}
+
 /** "Nhật ký quyết định qua các con số": real closed trades (FIFO). null → nothing. */
 export function decisionStatsCard(st) {
   if (!st) return '';
@@ -93,8 +105,8 @@ export function decisionStatsCard(st) {
   return html`<div class="card dstat">${head}<div class="in">
     <p class="answer-sm">${st.summary}</p>
     <dl class="kv">
-      <dt>Win rate</dt><dd>${st.frequency ?? `${st.wins}/${st.n} lệnh có lãi`}${st.win_rate != null ? html`<small>${fmtPct(st.win_rate, { sign: false, digits: 0 })} · ${st.n} lệnh đã đóng</small>` : ''}</dd>
-      <dt>Expectancy mỗi lệnh</dt><dd><span class="chg ${toneOf(st.expectancy)}">${fmtSignedVnd(st.expectancy)} ₫</span>${st.expectancy_return != null ? html`<small>${fmtPct(st.expectancy_return)} mỗi lệnh</small>` : ''}</dd>
+      <dt>${term('win_rate', 'Win rate')}</dt><dd>${st.frequency ?? `${st.wins}/${st.n} lệnh có lãi`}${st.win_rate != null ? html`<small>${fmtPct(st.win_rate, { sign: false, digits: 0 })} · ${st.n} lệnh đã đóng</small>` : ''}</dd>
+      <dt>${term('expectancy', 'Expectancy')} mỗi lệnh</dt><dd><span class="chg ${toneOf(st.expectancy)}">${fmtSignedVnd(st.expectancy)} ₫</span>${st.expectancy_return != null ? html`<small>${fmtPct(st.expectancy_return)} mỗi lệnh</small>` : ''}</dd>
       <dt>Thời gian nắm trung bình</dt><dd>lệnh lãi ${days(st.avg_hold_winners_days)} · lệnh lỗ ${days(st.avg_hold_losers_days)}</dd>
     </dl>
     ${st.losers_held_longer ? html`<p class="dstat-note">Lệnh lỗ được giữ lâu hơn lệnh lãi: trung bình ${days(st.avg_hold_losers_days)} so với ${days(st.avg_hold_winners_days)}.</p>` : ''}
@@ -102,6 +114,7 @@ export function decisionStatsCard(st) {
     ${few ? html`<p class="footnote">Mới có ${st.n} lệnh đã đóng — dưới ${MIN_TRADES} lệnh, các con số chỉ mô tả, chưa đủ để kết luận.</p>` : ''}
     ${st.warnings?.length ? html`<ul class="notes">${st.warnings.map((w) => html`<li>${w}</li>`)}</ul>` : ''}
     <p class="footnote">Thống kê lệnh đã đóng (khớp FIFO) — không phải dự báo, không phải khuyến nghị.</p>
+    ${explainSlot('decision_stats', decisionNumbers(st))}
   </div></div>`;
 }
 

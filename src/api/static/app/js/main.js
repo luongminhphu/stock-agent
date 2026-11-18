@@ -3,6 +3,11 @@ import { createRouter } from './core/router.js';
 import { installShortcuts } from './core/keys.js';
 import { mountMarketStrip } from './components/market-strip.js';
 import { mountSearchBox } from './components/search-box.js';
+import { loadGlossary } from './core/glossary.js';
+import { currentLevel, mountLevelToggle } from './core/level.js';
+import { installTerms } from './components/term.js';
+import { installExplain } from './components/explain.js';
+import { findTerms } from './components/term-text.js';
 
 const routes = [
   { path: '/hom-nay', nav: '/hom-nay', load: () => import('./screens/today/index.js') },
@@ -14,6 +19,7 @@ const routes = [
   { path: '/thi-truong', nav: '/thi-truong', load: () => import('./screens/market/index.js') },
   { path: '/phai-sinh', nav: '/phai-sinh', load: () => import('./screens/derivatives/index.js') },
   { path: '/phai-sinh/gia-lap', nav: '/phai-sinh', load: () => import('./screens/sim/index.js') },
+  { path: '/thuat-ngu', nav: null, load: () => import('./screens/glossary/index.js') },
   { path: '/_thanh-phan', nav: null, load: () => import('./screens/components-demo.js') },
 ];
 
@@ -50,6 +56,14 @@ document.addEventListener('click', (e) => {
 });
 systemDark.addEventListener('change', () => setScheme(meta.content));
 setScheme(meta.content);
+
+// Glossary terms (toggletip popover), "Con số này nghĩa là gì?" and the Cơ bản/Chuyên sâu level.
+// The glossary loads once per session, in parallel with the first screen.
+loadGlossary();
+installTerms();
+installExplain({ getLevel: () => currentLevel(), findTerms: (text) => findTerms(text) });
+const levelGroup = document.querySelector('[data-level-toggle]');
+if (levelGroup) mountLevelToggle(levelGroup);
 
 const outlet = document.getElementById('screen');
 const router = createRouter({

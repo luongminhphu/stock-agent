@@ -1,6 +1,7 @@
 // node --test — Base rate card view of the trade dialog (/pretrade answer, no verdict).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { plain } from './_plain.js';
 
 import {
   baseRateCardView, cardErrorMessage, emptyCardView, errorCardView, fmtMoney, loadingCardView, pickCard, pretradeView, smallSampleHorizons,
@@ -118,7 +119,7 @@ test('explanation source label: AI vs automatic summary', () => {
 });
 
 test('escaping: every API string is escaped', () => {
-  const out = String(baseRateCardView({ ...CARD, ticker: '<img src=x onerror=1>' }));
+  const out = plain(baseRateCardView({ ...CARD, ticker: '<img src=x onerror=1>' }));
   assert.ok(!out.includes('<img'));
   assert.ok(!out.includes('<script'));
   assert.ok(!out.includes('<i>'));

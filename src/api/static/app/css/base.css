@@ -3,7 +3,7 @@
   *, *::before, *::after { box-sizing: border-box; }
   /* Keep keyboard focus clear of the sticky header (and the fixed bottom nav on phones):
      WCAG 2.2 focus-not-obscured. Values track .top / .bottom heights in components.css. */
-  html { -webkit-text-size-adjust: 100%; scroll-padding-top: 104px; }
+  html { -webkit-text-size-adjust: 100%; scroll-padding-top: 112px; }
   body { margin: 0; background: var(--bg); color: var(--text); font: 400 var(--fs-md)/1.5 var(--font-ui); }
   h1, h2, h3 { margin: 0; line-height: 1.2; text-wrap: balance; }
   p { margin: 0; text-wrap: pretty; }
@@ -23,7 +23,7 @@
   .icon { width: 20px; height: 20px; flex: none; fill: currentColor; vertical-align: middle; }
   .icon--nav { width: 24px; height: 24px; }
   @media (max-width: 760px) {
-    html { scroll-padding-top: 96px; scroll-padding-bottom: 72px; }
+    html { scroll-padding-top: 148px; scroll-padding-bottom: 72px; }
   }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }

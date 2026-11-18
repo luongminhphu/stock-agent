@@ -1,6 +1,7 @@
 // node --test — "Chi tiết mã" views and the decision form validation.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { plain } from './_plain.js';
 
 import { answerView, journalView, planLevels, planView, stateView, tickerView } from '../js/screens/ticker/view.js';
 import { buildDecision } from '../js/screens/ticker/decision-dialog.js';
@@ -20,7 +21,7 @@ const DATA = { ticker: 'FPT', name: 'Công ty Cổ phần FPT', exchange: 'HOSE'
   journal: [{ id: 1, type: 'BUY', at: '2026-10-01T03:00:00Z', price: 118000, quantity: 1000, rationale: '<b>vào</b> theo kế hoạch', verdict: 'CORRECT', pnl: 0.055 }] };
 
 test('answer: natural frequency sentence first, probability with its base and range', () => {
-  const out = String(answerView('FPT', EV));
+  const out = plain(answerView('FPT', EV));
   assert.match(out, /Trong <b>11<\/b> lần FPT ở trạng thái tương tự, <b>7<\/b> lần có lãi sau 60 phiên \(~3 tháng\)/);
   assert.match(out, /aria-label="7 trên 11 đợt có lãi"/);
   assert.match(out, /63%[\s\S]*khoảng 45%–74%/);
@@ -38,7 +39,7 @@ test('answer: too few episodes says so and shows no probability', () => {
 
 test('state, plan, journal; API text is escaped', () => {
   assert.match(String(stateView(EV)), /Xu hướng[\s\S]*Giá dưới MA50[\s\S]*Định giá[\s\S]*không dùng để so khớp/);
-  const plan = String(planView('FPT', DATA));
+  const plan = plain(planView('FPT', DATA));
   assert.match(plan, /Cần xem lại/);
   assert.match(plan, /Stop-loss<\/dt><dd>108\.000/);
   assert.match(String(planView('FPT', { ...DATA, plan: null })), /Chưa có Plan cho FPT/);

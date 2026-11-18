@@ -60,3 +60,4 @@ export async function request(path, { method = 'GET', body, signal, fetchImpl = 
 
 export const get = (path, opts) => request(path, { ...opts, method: 'GET' });
 export const post = (path, body, opts) => request(path, { ...opts, method: 'POST', body });
+export const put = (path, body, opts) => request(path, { ...opts, method: 'PUT', body });

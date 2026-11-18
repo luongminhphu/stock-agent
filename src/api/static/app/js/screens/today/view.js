@@ -5,6 +5,8 @@ import { html } from '../../core/escape.js';
 import { fmtDate, fmtPrice, fmtTime } from '../../core/format.js';
 import { planChip } from '../../components/evidence.js';
 import { DECISION_LABELS } from '../ticker/view.js';
+import { term } from '../../components/term.js';
+import { explainSlot } from '../../components/explain.js';
 
 export const PHASES = [
   { key: 'morning', label: 'Sáng', hint: 'Trước phiên' },
@@ -63,11 +65,28 @@ export function extremeItem(x) {
     ${few ? html`<p class="footnote warn-few">Chỉ có ${x.n} phiên lịch sử — dưới ${MIN_HISTORY}, chưa đủ để kết luận.</p>` : ''}</li>`;
 }
 
+/** "−8,5%" → −0.085, "2,10 lần" → 2.1 (display strings from the stored brief line). */
+export function parseShown(value) {
+  if (typeof value !== 'string') return null;
+  const m = value.replace(/\u2212/g, '-').match(/-?[\d.]+(?:,\d+)?/);
+  if (!m) return null;
+  const n = Number(m[0].replace(/\./g, '').replace(',', '.'));
+  if (!Number.isFinite(n)) return null;
+  return value.includes('%') ? n / 100 : n;
+}
+
+/** Numbers behind the extremes list: value, side (1 = ≥P95, 0 = ≤P5) and history length. */
+export function extremesNumbers(items) {
+  const xs = items.filter((x) => x.metric && x.side).map((x) => ({ value: parseShown(x.value), high: x.side === 'high' ? 1 : 0, n: x.n }));
+  return xs.length ? { count: xs.length, items: xs } : null;
+}
+
 export function extremesView(items = []) {
   return html`<section class="extremes" aria-labelledby="h-ext"><h3 id="h-ext">Chỉ số ở mức cực đoan so với lịch sử</h3>
     ${items.length ? html`<ul class="extreme-list">${items.map(extremeItem)}</ul>`
       : html`<p class="muted">Không có chỉ số nào ở mức cực đoan so với lịch sử.</p>`}
-    <p class="footnote">So mỗi chỉ số với lịch sử của chính nó (≤P5 hoặc ≥P95) — mô tả, không phải dự báo hay khuyến nghị.</p></section>`;
+    <p class="footnote">So mỗi chỉ số với lịch sử của chính nó (${term('percentile', '≤P5 hoặc ≥P95')}) — mô tả, không phải dự báo hay khuyến nghị.</p>
+    ${explainSlot('extremes', extremesNumbers(items))}</section>`;
 }
 
 export function briefView(brief, phase, { sent = null } = {}) {
@@ -101,7 +120,7 @@ export function plansView(plans, { all = false } = {}) {
   const watch = plans.filter((p) => p.light === 'do' || p.light === 'vang' || p.light == null);
   const rows = all ? plans : watch;
   const ok = plans.length - watch.length;
-  return html`<div class="card"><header><h2 id="h-plans">${all ? 'Plan status' : 'Plan cần xem'}</h2>
+  return html`<div class="card"><header><h2 id="h-plans">${all ? term('plan_status', 'Plan status') : html`${term('plan', 'Plan')} cần xem`}</h2>
       <span class="meta">${plans.length} Plan đang mở</span></header><div class="in">
     ${rows.length ? html`<ul class="todo">${rows.map((p) => html`<li>
         <div><a class="tk" href="#/ma/${p.ticker}">${p.ticker}</a> ${planChip(p.light ?? 'unchecked')}</div>

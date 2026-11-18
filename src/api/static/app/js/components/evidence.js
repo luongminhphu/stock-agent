@@ -1,6 +1,7 @@
 // evidence.js — tally (unit chart), chips, range bar, KPI. Return SafeHtml.
 import { html } from '../core/escape.js';
 import { confidenceLabel, fmtPct } from '../core/format.js';
+import { term } from './term.js';
 
 /** Below this many episodes there is no conclusion (MASTER §1.2, mirrors confidenceLabel). */
 export const MIN_EPISODES = 5;
@@ -84,7 +85,10 @@ export function rangeBar({ p10, p90, median }, { lo = -0.25, hi = 0.3 } = {}) {
       <i class="zero"></i><i class="band"></i><i class="med"></i></div>`;
 }
 
-/** KPI tile. A probability value must come with its natural frequency in `sub` (MASTER §1.1). */
-export function kpi({ label, value, sub = '' }) {
-  return html`<div class="card kpi"><div class="eyebrow">${label}</div><div class="big num">${value}</div>${sub ? html`<div class="sub">${sub}</div>` : ''}</div>`;
+/**
+ * KPI tile. A probability value must come with its natural frequency in `sub` (MASTER §1.1).
+ * `term` (glossary key) turns the whole label into a term button; `label` may also be SafeHtml.
+ */
+export function kpi({ label, value, sub = '', term: key = null }) {
+  return html`<div class="card kpi"><div class="eyebrow">${key ? term(key, label) : label}</div><div class="big num">${value}</div>${sub ? html`<div class="sub">${sub}</div>` : ''}</div>`;
 }
