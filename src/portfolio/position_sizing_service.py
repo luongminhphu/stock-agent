@@ -103,9 +103,9 @@ class SizingResult:
         if self.cap_reason == "concentration":
             lines.append("Bị giới hạn bởi ngưỡng tập trung, không phải Stop-loss")
         elif self.cap_reason == "cash":
-            lines.append("Bị giới hạn bởi Cash khả dụng")
+            lines.append("Bị giới hạn bởi tiền mặt khả dụng")
         if not self.cash_known:
-            lines.append("_(Cash ước tính — set PORTFOLIO_CASH_VND trong .env để chính xác)_")
+            lines.append("_(Tiền mặt ước tính — set PORTFOLIO_CASH_VND trong .env để chính xác)_")
         if self.pyramiding_note:
             lines.append(f"⚠️ {self.pyramiding_note}")
         if self.sector_note:
@@ -450,7 +450,7 @@ class PositionSizingService:
                 return ""
 
             return (
-                f"Mua {ticker} ({target_sector}) sẽ đẩy Weight của Sector này lên "
+                f"Mua {ticker} ({target_sector}) sẽ đẩy tỷ trọng của Sector này lên "
                 f"~{projected_pct:.1f}% NAV (ngưỡng Alert {threshold_pct:.0f}%) — "
                 "kiểm tra lại đây có phải tập trung chủ đích (investor_preferred_sectors) "
                 "hay đang gom quá tay vào 1 nhóm ngành tương quan cao."
