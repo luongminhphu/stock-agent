@@ -3,7 +3,7 @@
 // uncertainty as a 10–90% range, leans shown neutrally, plan lights as shape + text.
 import { html } from '../../core/escape.js';
 import { fmtDate, fmtPct, fmtPrice, fmtTime } from '../../core/format.js';
-import { freq, kpi, leanChip, planChip, rangeBar, rangeDomain, tally } from '../../components/evidence.js';
+import { MAIN_HORIZON, freq, kpi, leanChip, planChip, rangeBar, rangeDomain, tally } from '../../components/evidence.js';
 import { numTable } from '../../components/num-table.js';
 
 export const FILTERS = [
@@ -66,7 +66,7 @@ export function boardTable(id, caption, rows, domain) {
     columns: [
       { key: 'tk', label: 'Ticker', rowHeader: true, cell: tickerCell },
       { key: 'px', label: 'Giá', align: 'r', cell: priceCell },
-      { key: 'ev', label: 'Bằng chứng (120 phiên)', cell: evidenceCell },
+      { key: 'ev', label: `Bằng chứng (${MAIN_HORIZON} phiên)`, cell: evidenceCell },
       { key: 'rg', label: 'Khoảng kết quả 10%–90%', cell: (r) => rangeCell(r, domain) },
       { key: 'act', label: 'Gợi ý · Plan', cell: actCell },
     ],

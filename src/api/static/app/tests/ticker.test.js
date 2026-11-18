@@ -5,10 +5,10 @@ import { test } from 'node:test';
 import { answerView, journalView, planLevels, planView, stateView, tickerView } from '../js/screens/ticker/view.js';
 import { buildDecision } from '../js/screens/ticker/decision-dialog.js';
 
-const H120 = { horizon: 120, episodes: 11, wins: 7, win_prob: 0.625, prob_low: 0.45, prob_high: 0.74, base_win: 0.4374,
+const H60 = { horizon: 60, episodes: 11, wins: 7, win_prob: 0.625, prob_low: 0.45, prob_high: 0.74, base_win: 0.4374,
   median: 0.0926, p10: -0.0943, p90: 0.4741, typical_drawdown: -0.0903 };
 const EV = { as_of: '2026-11-14', suggestion: 'TRUNG_TINH', confidence: 'trung_binh', notes: [], path: null,
-  horizons: [{ ...H120, horizon: 60, episodes: 12, wins: 7 }, H120],
+  horizons: [{ ...H60, horizon: 20, episodes: 12, wins: 7 }, H60],
   state: [{ key: 'trend', label: 'Giá dưới MA50 và MA200', matched: true }, { key: 'valuation', label: 'P/E cao', matched: false }],
   episodes: [{ entry_date: '2024-03-01', ret: 0.12 }, { entry_date: '2023-01-05', ret: -0.06 }] };
 const DATA = { ticker: 'FPT', name: 'Công ty Cổ phần FPT', exchange: 'HOSE',
@@ -21,16 +21,16 @@ const DATA = { ticker: 'FPT', name: 'Công ty Cổ phần FPT', exchange: 'HOSE'
 
 test('answer: natural frequency sentence first, probability with its base and range', () => {
   const out = String(answerView('FPT', EV));
-  assert.match(out, /Trong <b>11<\/b> lần FPT ở trạng thái tương tự, <b>7<\/b> lần có lãi sau 120 phiên/);
+  assert.match(out, /Trong <b>11<\/b> lần FPT ở trạng thái tương tự, <b>7<\/b> lần có lãi sau 60 phiên \(~3 tháng\)/);
   assert.match(out, /aria-label="7 trên 11 đợt có lãi"/);
   assert.match(out, /63%[\s\S]*khoảng 45%–74%/);
   assert.match(out, /Mức nền của FPT[\s\S]*44%/);
-  assert.match(out, /Sau 60 phiên<\/dt><dd>7\/12 đợt có lãi/);
+  assert.match(out, /Sau 20 phiên<\/dt><dd>7\/12 đợt có lãi/);
   assert.match(out, /không phải dự báo/);
 });
 
 test('answer: too few episodes says so and shows no probability', () => {
-  const out = String(answerView('MWG', { ...EV, horizons: [{ ...H120, episodes: 3, wins: 1 }] }));
+  const out = String(answerView('MWG', { ...EV, horizons: [{ ...H60, episodes: 3, wins: 1 }] }));
   assert.match(out, /mới có <b>3<\/b> lần[\s\S]*chưa đủ để kết luận/);
   assert.doesNotMatch(out, /Probability lãi/);
   assert.match(String(answerView('X', null)), /Chưa tính được Base rate/);
@@ -53,6 +53,7 @@ test('ticker view: price tone + partial notices', () => {
   assert.match(out, /124\.600[\s\S]*class="chg up num">\+0,89%/);
   assert.match(out, /Đang nắm <b class="num">1\.000<\/b> cp/);
   assert.match(out, /Chưa tải được nhật ký/);
+  assert.match(out, /Kết quả từng đợt \(60 phiên\)[\s\S]*Sau 60 phiên/);
   const ceil = String(tickerView('MWG', { data: { ...DATA, quote: { ...DATA.quote, price: 132100, change_ratio: 0.0696 } }, meta: {} }));
   assert.match(ceil, /class="chg ceil num">\+6,96% Ceiling/);
 });

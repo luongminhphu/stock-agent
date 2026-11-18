@@ -45,7 +45,7 @@ export function mount(el) {
         { key: 't', label: 'Ticker', rowHeader: true },
         { key: 'px', label: 'Giá', align: 'r', cell: (r) => html`${fmtPrice(r.px)}<br><small class="chg ${r.tone}">${r.chg}</small>` },
         { key: 'ev', label: 'Bằng chứng', cell: (r) => html`${tally(r.w, r.n)} ${freq(r.w, r.n)}` },
-        { key: 'rg', label: 'Khoảng 120 phiên', cell: (r) => rangeBar({ p10: r.p10, p90: r.p90, median: r.med }) },
+        { key: 'rg', label: 'Khoảng 60 phiên', cell: (r) => rangeBar({ p10: r.p10, p90: r.p90, median: r.med }) },
         { key: 'lean', label: 'Gợi ý', cell: (r) => leanChip(r.lean) },
         { key: 'light', label: 'Plan', cell: (r) => planChip(r.light) },
       ],

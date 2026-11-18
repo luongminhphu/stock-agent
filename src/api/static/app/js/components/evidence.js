@@ -4,6 +4,8 @@ import { confidenceLabel, fmtPct } from '../core/format.js';
 
 /** Below this many episodes there is no conclusion (MASTER §1.2, mirrors confidenceLabel). */
 export const MIN_EPISODES = 5;
+/** Main base-rate horizon in sessions (~3 months), mirrors readmodel.position_board.MAIN_HORIZON. */
+export const MAIN_HORIZON = 60;
 const MAX_CELLS = 30;
 
 /**

@@ -32,6 +32,7 @@ test('board rows: note / unwatch buttons only on watched rows, labelled with the
     { ticker: 'VNM', held: false, watched: true, evidence: ev, plan: null },
   ];
   const out = String(boardTable('t', 'cap', rows, { min: -0.2, max: 0.2 }));
+  assert.match(out, /Bằng chứng \(60 phiên\)/);
   assert.match(out, /data-watch-note="VNM" aria-label="Ghi chú Watchlist VNM"/);
   assert.match(out, /data-watch-remove="VNM" aria-label="Bỏ VNM khỏi Watchlist"/);
   assert.doesNotMatch(out, /data-watch-remove="FPT"/);
