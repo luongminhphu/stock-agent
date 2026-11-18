@@ -157,7 +157,7 @@ class Thesis(Base):
     # Used by: Wave 4 dedup guard in ThesisJudgeAgent.run_batch().
     last_judged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # ── Kế hoạch nắm giữ (thesis.plan) ─────────────────────────────────────
-    # review_by: hạn xem lại kế hoạch (mặc định 6 tháng sau khi tạo).
+    # review_by: hạn xem lại kế hoạch (mặc định 3 tháng sau khi tạo).
     # plan_*: kết quả lần kiểm tra kế hoạch gần nhất (PlanCheckService, sau đóng cửa).
     review_by: Mapped[date | None] = mapped_column(Date, nullable=True)
     plan_light: Mapped[str | None] = mapped_column(String(8), nullable=True, index=True)

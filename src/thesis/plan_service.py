@@ -320,7 +320,7 @@ async def create_plan(
 ) -> Thesis:
     """Tạo kế hoạch (thesis) kèm điều tôi tin (assumption) và sự kiện tôi chờ (catalyst).
 
-    check_key không hợp lệ bị bỏ (điều đó thành "tự kiểm"); hạn xem lại mặc định 6 tháng.
+    check_key không hợp lệ bị bỏ (điều đó thành "tự kiểm"); hạn xem lại mặc định 3 tháng.
     Raises InvalidPlanLevelsError unless Stop-loss < Entry < Target (when given).
     """
     from src.thesis.models import Assumption, Catalyst  # noqa: PLC0415

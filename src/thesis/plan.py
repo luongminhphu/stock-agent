@@ -8,7 +8,7 @@ Một "kế hoạch" (bảng `theses`) trả lời 4 câu hỏi:
                                   chiếu với số liệu hằng ngày; điều tự ghi thì người dùng tự kiểm.
     2. Khi nào tôi sai?         → Stop-loss (`stop_loss`).
     3. Chốt lời ở đâu?          → Target (`target_price`).
-    4. Khi nào xem lại?         → hạn xem lại (`review_by`, mặc định 6 tháng).
+    4. Khi nào xem lại?         → hạn xem lại (`review_by`, mặc định 3 tháng).
 
 Thay cho điểm 0–100 là MỘT đèn trạng thái + một dòng tóm tắt:
     xanh  — đúng kế hoạch
@@ -29,7 +29,7 @@ LIGHT_YELLOW = "vang"
 LIGHT_RED = "do"
 LIGHT_GREY = "xam"
 
-DEFAULT_REVIEW_DAYS = 182  # ~6 tháng
+DEFAULT_REVIEW_DAYS = 91  # ~3 tháng (owner 18/11/2026: khớp khung Base rate chính 60 phiên)
 NEAR_STOP_PCT = 3.0  # cách mức chấp nhận sai < 3% → nhắc
 REVIEW_SOON_DAYS = 7
 

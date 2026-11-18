@@ -89,7 +89,7 @@ def test_closed_is_grey() -> None:
 def test_suggest_levels() -> None:
     s = suggest_levels(30_000, TODAY, typical_drawdown=-0.10, median_return=0.08)
     assert s.stop_price == 26_400 and s.target_price == 32_400
-    assert s.review_by == TODAY + timedelta(days=182)
+    assert s.review_by == TODAY + timedelta(days=91)
     weak = suggest_levels(30_000, TODAY, median_return=-0.02, p90_return=0.15)
     assert weak.stop_price == 27_000 and weak.target_price == 34_500
     assert "10% trường hợp tốt nhất" in weak.target_note
