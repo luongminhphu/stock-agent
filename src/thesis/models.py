@@ -12,6 +12,7 @@ from datetime import date, datetime
 from typing import Any
 
 from sqlalchemy import (
+    JSON,
     Boolean,
     Date,
     DateTime,
@@ -95,6 +96,11 @@ class DecisionType(enum.StrEnum):
     PRETRADE_ADVICE = "PRETRADE_ADVICE"
 
 
+# DecisionLog.active_signal of a /pretrade Base rate card (PR 2E). A card states precedent
+# statistics, not a direction, so it makes no prediction and never gets an outcome verdict.
+CARD_ADVICE_SIGNAL = "BASE_RATE_CARD"
+
+
 class OutcomeVerdict(enum.StrEnum):
     CORRECT = "CORRECT"
     INCORRECT = "INCORRECT"
@@ -164,6 +170,10 @@ class Thesis(Base):
     plan_summary: Mapped[str | None] = mapped_column(Text, nullable=True)
     plan_reasons: Mapped[str | None] = mapped_column(Text, nullable=True)  # JSON list[str]
     plan_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Quantitative invalidation rules (migration 0016): JSON list of
+    # stats.invalidation.InvalidationRule dumps, written only through
+    # ThesisService.set_invalidation_rules (validated, no free text). NULL = none set.
+    invalidation_rules: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON, nullable=True)
 
     assumptions: Mapped[list[Assumption]] = relationship(
         back_populates="thesis", cascade="all, delete-orphan"

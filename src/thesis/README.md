@@ -37,7 +37,13 @@ contract `domain-no-ai-client`), Discord delivery, scheduler registration.
 - `invalidation_rules.InvalidationRuleService`: quantitative invalidation
   (`stats.invalidation.InvalidationRule`) evaluated via `StatsService.invalidation`; belief
   templates with a `Condition` counterpart (`BELIEF_RULES`) are mapped, everything else is
-  reported "chưa định lượng". No column stores user-defined rules yet (needs a migration).
+  reported "chưa định lượng". User rules are stored in `theses.invalidation_rules` (JSON,
+  migration `0016`) through `ThesisService.set_invalidation_rules` / `clear_invalidation_rules`
+  (`validate_rules`: free text raises `InvalidRuleError`); stored rules replace the template
+  mapping when present.
+- Outcome scoring: Base rate card rows (`PRETRADE_ADVICE`, `active_signal = BASE_RATE_CARD`)
+  make no prediction. The outcome filler skips them (outcome fields stay NULL),
+  `evaluate_outcome` refuses them and replay never claims them.
 
 ## Side effects
 

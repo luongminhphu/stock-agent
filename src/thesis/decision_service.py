@@ -29,7 +29,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.ai.prompts.replay import ReplayContext
 from src.platform.logging import get_logger
-from src.thesis.models import DecisionLog, DecisionType, OutcomeVerdict, Thesis
+from src.thesis.models import (
+    CARD_ADVICE_SIGNAL,
+    DecisionLog,
+    DecisionType,
+    OutcomeVerdict,
+    Thesis,
+)
 from src.thesis.repository import ThesisRepository
 
 logger = get_logger(__name__)
@@ -246,7 +252,9 @@ class DecisionService:
         Closes the last gap in the learning loop: until now /pretrade output
         was fire-and-forget, so when AI said AVOID and the user bought anyway
         (and lost), nothing recorded it. With this row, OutcomeFiller and
-        DecisionReplay evaluate the advice exactly like a real decision.
+        DecisionReplay evaluate the advice exactly like a real decision — except
+        Base rate cards (``verdict == CARD_ADVICE_SIGNAL``), which make no prediction
+        and are never scored or replayed.
 
         Links the active thesis for (user_id, ticker) when one exists;
         thesis_id stays NULL otherwise (the most common /pretrade usage).
@@ -572,6 +580,13 @@ class DecisionService:
                     ),
                 )
             )
+            # Base rate cards make no prediction: no outcome, so no lesson to replay.
+            .where(
+                or_(
+                    DecisionLog.active_signal.is_(None),
+                    DecisionLog.active_signal != CARD_ADVICE_SIGNAL,
+                )
+            )
             .order_by(DecisionLog.decision_at.asc(), DecisionLog.id.asc())
             .with_for_update(skip_locked=True)
         )
@@ -635,8 +650,14 @@ class DecisionService:
           - price_at_decision is None (quote_service was None at log time
             and execution_price was not provided by the user).
           - price_at_decision is zero (corrupt row).
+          - The row is a Base rate card (``CARD_ADVICE_SIGNAL``): it made no prediction,
+            so there is nothing to score (keeps it out of the advice hit rate).
         """
         row = await self._get_decision_or_raise(decision_id)
+        if row.active_signal == CARD_ADVICE_SIGNAL:
+            raise ValueError(
+                f"Decision #{decision_id} is a Base rate card: no prediction to score."
+            )
         outcome_price = await self._safe_get_current_price(row.ticker)
 
         if outcome_price is None:
