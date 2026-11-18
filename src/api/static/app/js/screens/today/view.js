@@ -1,5 +1,6 @@
 // screens/today/view.js — pure views for "Hôm nay" (unit-tested, no DOM).
-// AI text is always labelled "AI diễn giải" with a link to the numbers (MASTER §1.4).
+// AI text is always labelled ("AI diễn giải số liệu" vs "Tóm tắt tự động") with a link to the
+// numbers (MASTER §1.4). The brief never carries a market lean: `sentiment` is not rendered.
 import { html } from '../../core/escape.js';
 import { fmtDate, fmtPrice, fmtTime } from '../../core/format.js';
 import { planChip } from '../../components/evidence.js';
@@ -41,6 +42,34 @@ export function feedbackView(id, sent = null) {
     ${FEEDBACK.map((f) => html`<button type="button" class="btn btn--quiet" data-feedback="${f.key}" data-brief="${id}">${f.label}</button>`)}</div>`;
 }
 
+/** Below this many sessions of history a percentile says little (owner rule: warn when n < 30). */
+export const MIN_HISTORY = 30;
+
+const BAND = {
+  low: 'Thấp bất thường',
+  high: 'Cao bất thường',
+};
+
+/** One metric at an extreme of its own history; falls back to the stored sentence. */
+export function extremeItem(x) {
+  if (!x.metric || x.value == null || !x.side) return html`<li class="extreme"><p>${x.line}</p></li>`;
+  const who = x.ticker && x.ticker !== 'VNINDEX' ? html`<a class="tk" href="#/ma/${x.ticker}">${x.ticker}</a> ` : '';
+  const few = x.n != null && x.n < MIN_HISTORY;
+  const basis = x.frequency ?? (x.n != null ? `${x.n} phiên lịch sử${x.period ? ` ${x.period}` : ''}` : null);
+  return html`<li class="extreme">
+    <div class="extreme-head">${who}<span>${x.metric}</span> <b class="num">${x.value}</b>
+      <span class="chip chip--none">${BAND[x.side] ?? x.side}${x.band ? ` (${x.band})` : ''}</span></div>
+    ${basis ? html`<p class="muted">${basis}.</p>` : ''}
+    ${few ? html`<p class="footnote warn-few">Chỉ có ${x.n} phiên lịch sử — dưới ${MIN_HISTORY}, chưa đủ để kết luận.</p>` : ''}</li>`;
+}
+
+export function extremesView(items = []) {
+  return html`<section class="extremes" aria-labelledby="h-ext"><h3 id="h-ext">Chỉ số ở mức cực đoan so với lịch sử</h3>
+    ${items.length ? html`<ul class="extreme-list">${items.map(extremeItem)}</ul>`
+      : html`<p class="muted">Không có chỉ số nào ở mức cực đoan so với lịch sử.</p>`}
+    <p class="footnote">So mỗi chỉ số với lịch sử của chính nó (≤P5 hoặc ≥P95) — mô tả, không phải dự báo hay khuyến nghị.</p></section>`;
+}
+
 export function briefView(brief, phase, { sent = null } = {}) {
   const which = phase === 'eod' ? 'cuối phiên' : 'sáng nay';
   if (!brief || !(brief.headline || brief.summary)) {
@@ -49,15 +78,13 @@ export function briefView(brief, phase, { sent = null } = {}) {
       <span>Brief do AI viết từ số liệu đã tính; tạo sẽ tốn một lượt gọi AI.</span>
       <button class="btn" type="button" data-generate="${phase === 'eod' ? 'eod' : 'morning'}">Tạo brief (AI)</button></div></div>`;
   }
-  const list = (title, items) => (items.length ? html`<h3>${title}</h3><ul>${items.map((i) => html`<li>${i}</li>`)}</ul>` : '');
+  const ai = brief.summary_source === 'ai';
   return html`<div class="card brief"><header><h2 id="h-brief">${brief.headline || `Brief ${which}`}</h2>
       ${brief.created_at ? html`<span class="meta">lúc ${fmtTime(brief.created_at)} · ${fmtDate(brief.created_at)}</span>` : ''}</header>
     <div class="in">
-      ${brief.summary ? html`<p class="story">${brief.summary}</p>` : ''}
-      ${list('Mã đáng chú ý', brief.key_movers)}
-      ${list('Alert trong Watchlist', brief.watchlist_alerts)}
-      ${list('Việc nên làm', brief.action_items)}
-      <p class="ai-note"><a href="#/danh-muc">xem số liệu</a></p>
+      ${brief.summary ? html`<p class="src-label">${ai ? 'AI diễn giải số liệu' : 'Tóm tắt tự động'}</p><p class="story">${brief.summary}</p>` : ''}
+      ${brief.format === 'extremes' ? extremesView(brief.extremes ?? []) : ''}
+      <p class="footnote"><a href="#/danh-muc">xem số liệu</a></p>
       ${feedbackView(brief.id, sent)}
     </div></div>`;
 }

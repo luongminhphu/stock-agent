@@ -7,6 +7,7 @@ import { renderState } from '../../components/state-view.js';
 import { episodesChart } from '../../charts/episodes.js';
 import { priceChart } from '../../charts/price.js';
 import { openDecisionDialog } from './decision-dialog.js';
+import { openRulesDialog } from './rules-dialog.js';
 import { openTradeDialog } from './trade-dialog.js';
 import { openAdjustDialog, openHistory, openLockDialog, openPositionEditDialog } from './position-manage.js';
 import { openPlanClose, openPlanCreate, openPlanEdit } from '../plans/plan-dialog.js';
@@ -97,6 +98,13 @@ export function mount(el, { ticker }) {
       openPlanDetail({ plan: { id: d.plan.id, ticker: t }, onChanged: async () => {
         await store.load();
         (body.querySelector('[data-plan-detail]') ?? body.querySelector('[data-plan-new]') ?? el.querySelector('.page-title'))?.focus();
+      } });
+      return;
+    }
+    if (e.target.closest('[data-plan-rules]') && d?.plan) {
+      openRulesDialog({ ticker: t, plan: d.plan, onSaved: async () => {
+        await store.load();
+        (body.querySelector('[data-plan-rules]') ?? el.querySelector('.page-title'))?.focus();
       } });
       return;
     }

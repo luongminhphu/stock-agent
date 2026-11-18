@@ -118,6 +118,36 @@ export function episodesFigure(ev) {
   })}</div></div>`;
 }
 
+// Invalidation status rows ("khi nào Plan sai?"): text carries the meaning, colour only adds to it.
+// Full class names are written out so PurgeCSS keeps them.
+export const INVALIDATION_STATUS = {
+  triggered: ['inval-status inval-status--hit', 'Đã chạm điều kiện'],
+  not_triggered: ['inval-status inval-status--ok', 'Chưa chạm'],
+  unknown: ['inval-status inval-status--none', 'Chưa đủ số liệu'],
+  unquantified: ['inval-status inval-status--none', 'Chưa định lượng'],
+};
+
+export function invalidationView(p) {
+  const rules = p.invalidation_rules ?? [];
+  const checks = p.invalidation;
+  let body;
+  if (checks?.length) {
+    body = html`<ul class="inval">${checks.map((c) => {
+      const [cls, word] = INVALIDATION_STATUS[c.status] ?? INVALIDATION_STATUS.unknown;
+      return html`<li><span class="${cls}">${word}</span>
+        <div><b>${c.label}</b>${c.source === 'assumption' ? html` <small class="muted">(từ giả định của Plan)</small>` : ''}
+          ${c.summary ? html`<p class="muted">${c.summary}</p>` : ''}
+          ${c.detail?.length ? html`<ul class="notes">${c.detail.map((x) => html`<li>${x}</li>`)}</ul>` : ''}</div></li>`;
+    })}</ul>`;
+  } else if (rules.length) {
+    body = html`<ul class="inval">${rules.map((r) => html`<li><span class="inval-status inval-status--none">Chưa kiểm hôm nay</span><div><b>${r.label}</b></div></li>`)}</ul>`;
+  } else {
+    body = html`<p class="muted">Chưa có luật định lượng. Thêm luật để hệ thống tự kiểm mỗi ngày bằng số liệu.</p>`;
+  }
+  return html`<section class="inval-wrap" aria-labelledby="h-inval"><h3 id="h-inval">Khi nào Plan sai?</h3>${body}
+    <p><button class="btn btn--quiet" type="button" data-plan-rules>Luật định lượng${rules.length ? ` (${rules.length})` : ''}</button></p></section>`;
+}
+
 export function planView(t, d) {
   const p = d.plan;
   if (!p) {
@@ -142,6 +172,7 @@ export function planView(t, d) {
     ${path && path.episodes >= MIN_EPISODES && path.target_first != null ? html`<p class="footnote">Trong ${path.episodes} đợt Base rate, giá chạm Target trước
       ${fmtPct(path.target_first, { sign: false, digits: 0 })}, chạm Stop-loss trước ${fmtPct(path.stop_first, { sign: false, digits: 0 })}${
       path.neither != null ? `, chưa chạm mức nào ${fmtPct(path.neither, { sign: false, digits: 0 })}` : ''}.</p>` : ''}
+    ${invalidationView(p)}
   </div></div>`;
 }
 
@@ -161,7 +192,7 @@ export function journalView(t, d) {
 
 const PARTIAL = {
   quote: 'Chưa lấy được giá mới.', evidence: 'Chưa tính được Base rate.', candles: 'Chưa tải được biểu đồ giá.',
-  plan: 'Chưa tải được Plan.', position: 'Chưa tải được Position.', journal: 'Chưa tải được nhật ký.',
+  plan: 'Chưa tải được Plan.', invalidation: 'Chưa kiểm được luật định lượng hôm nay.', position: 'Chưa tải được Position.', journal: 'Chưa tải được nhật ký.',
 };
 
 export function tickerView(t, { data, meta }) {
