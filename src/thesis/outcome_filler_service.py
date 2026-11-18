@@ -11,6 +11,9 @@ Flow:
     - Compute outcome_pnl_pct = (close_price - price_at_decision) / price_at_decision * 100
     - Set outcome_price, outcome_evaluated_at, outcome_verdict
     - Persist, return count of records filled
+    - Base rate card rows (PRETRADE_ADVICE with active_signal = CARD_ADVICE_SIGNAL) are
+      skipped: a card makes no prediction, so all outcome fields stay NULL. Hit-rate readers
+      count only rows with a verdict, so cards never enter the advice hit rate.
 
 Verdict thresholds (Wave 3):
     _VERDICT_THRESHOLD_PCT = 2.5  (was 5.0)
@@ -27,11 +30,11 @@ from __future__ import annotations
 import datetime
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.platform.logging import get_logger
-from src.thesis.models import DecisionLog, DecisionType, OutcomeVerdict
+from src.thesis.models import CARD_ADVICE_SIGNAL, DecisionLog, DecisionType, OutcomeVerdict
 
 logger = get_logger(__name__)
 
@@ -64,6 +67,11 @@ class OutcomeFillerService:
             DecisionLog.user_id == user_id,
             DecisionLog.outcome_pnl_pct.is_(None),
             DecisionLog.price_at_decision.is_not(None),
+            # Base rate cards make no prediction: never scored (NULL-safe "!=").
+            or_(
+                DecisionLog.active_signal.is_(None),
+                DecisionLog.active_signal != CARD_ADVICE_SIGNAL,
+            ),
         )
         result = await self._session.execute(stmt)
         logs = result.scalars().all()

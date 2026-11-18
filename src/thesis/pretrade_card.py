@@ -23,8 +23,9 @@ from src.ai.schemas import AlignmentStatus, PreTradeCheckOutput, TradeDecision, 
 from src.stats.common import Unavailable
 from src.stats.report import ConditionalReturns, HorizonStats
 from src.thesis.invalidation_rules import RuleCheck
+from src.thesis.models import CARD_ADVICE_SIGNAL
 
-CARD_MARKER = "BASE_RATE_CARD"  # DecisionLog.active_signal of a card advice (not a verdict)
+CARD_MARKER = CARD_ADVICE_SIGNAL  # DecisionLog.active_signal of a card advice (not a verdict)
 
 StatKind = Literal["baserate", "drawdown", "liquidity", "vol_regime"]
 RiskLevel = Literal["block", "warn", "info"]

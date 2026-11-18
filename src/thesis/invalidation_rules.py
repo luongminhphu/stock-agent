@@ -9,11 +9,14 @@ A thesis's beliefs (``assumptions``) are free text, optionally tied to a numeric
 "chưa định lượng" instead of being guessed.
 
 Sources of rules:
+    - Rules stored on the thesis (``Thesis.invalidation_rules``, migration 0016), written only
+      through ``ThesisService.set_invalidation_rules`` after ``validate_rules``: free text is
+      rejected on write. When a thesis has stored rules they replace the template mapping.
     - ``BELIEF_RULES``: the belief templates that have an exact (or close, documented)
       ``Condition`` counterpart; the rule is the condition under which the belief is wrong.
-    - Explicit rules passed by the caller (``InvalidationRule``, its JSON dict or JSON text).
-      There is no column for user-defined rules yet (a migration needs the owner's approval),
-      so free text passed here is flagged "chưa định lượng".
+      Used only when the thesis has no stored rule.
+    - Explicit rules passed by the caller (``InvalidationRule``, its JSON dict or JSON text);
+      free text passed here is flagged "chưa định lượng".
 
 No DB writes, no AI. Plan lights (``thesis.plan``) are unchanged.
 """
@@ -54,6 +57,59 @@ BELIEF_RULES: dict[str, InvalidationRule] = {
         condition=ValuationPercentile(field="pe", lookback=40, op="gte", threshold=2 / 3),
     ),
 }
+
+
+MAX_RULES = 10  # per thesis: a short list the investor can actually watch
+
+
+class InvalidRuleError(ValueError):
+    """A rule submitted for storage is not a valid quantitative ``InvalidationRule``.
+
+    ``message`` is Vietnamese and safe to show (it names the rule's position, never echoes input).
+    """
+
+    def __init__(self, message: str, *, index: int | None = None) -> None:
+        super().__init__(message)
+        self.message = message
+        self.index = index
+
+
+def validate_rules(
+    rules: Sequence[InvalidationRule | dict[str, Any] | str],
+) -> list[InvalidationRule]:
+    """Strictly validate rules for storage: every item must be a valid ``InvalidationRule``.
+
+    Free text, invalid JSON, unknown condition types, forecast wording in labels, duplicates
+    and more than ``MAX_RULES`` items raise ``InvalidRuleError`` (nothing is dropped silently).
+    """
+    if len(rules) > MAX_RULES:
+        raise InvalidRuleError(f"Tối đa {MAX_RULES} điều kiện cho một thesis.")
+    out: list[InvalidationRule] = []
+    for i, raw in enumerate(rules):
+        rule = parse_rule(raw)
+        if rule is None:
+            raise InvalidRuleError(
+                f"Điều kiện thứ {i + 1} không phải điều kiện định lượng hợp lệ "
+                "(cần một Condition của stats.conditions, không nhận văn bản tự do).",
+                index=i,
+            )
+        if rule in out:
+            raise InvalidRuleError(f"Điều kiện thứ {i + 1} bị trùng.", index=i)
+        out.append(rule)
+    return out
+
+
+def dump_rules(rules: Sequence[InvalidationRule]) -> list[dict[str, Any]] | None:
+    """JSON value for ``Thesis.invalidation_rules``; an empty list is stored as NULL."""
+    return [r.model_dump(mode="json") for r in rules] or None
+
+
+def stored_rules(thesis: Any) -> list[dict[str, Any]]:
+    """Raw stored rule dicts of ``thesis`` (empty when none or the value is malformed)."""
+    raw = getattr(thesis, "invalidation_rules", None)
+    if not isinstance(raw, list):
+        return []
+    return [r for r in raw if isinstance(r, dict)]
 
 
 class RuleCheck(BaseModel):
@@ -209,8 +265,19 @@ class InvalidationRuleService:
         *,
         as_of: date | None = None,
     ) -> list[RuleCheck]:
-        """Beliefs of ``thesis`` (assumptions loaded) plus caller-supplied rules."""
+        """Rules of ``thesis`` plus caller-supplied rules.
+
+        Stored rules (``Thesis.invalidation_rules``) take precedence: when present they are the
+        thesis's invalidation and the belief-template mapping is not used. A stored rule that no
+        longer validates (schema drift) comes back "chưa định lượng", never raises. Without
+        stored rules, beliefs (assumptions loaded) are mapped through ``BELIEF_RULES``.
+        """
         ticker = str(thesis.ticker).upper()
+        stored = stored_rules(thesis)
+        if stored:
+            checks = await self.evaluate(ticker, stored, as_of=as_of)
+            checks.extend(await self.evaluate(ticker, extra_rules, as_of=as_of))
+            return checks
         beliefs = [
             (str(a.description), getattr(a, "check_key", None))
             for a in (getattr(thesis, "assumptions", None) or [])

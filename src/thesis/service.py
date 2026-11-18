@@ -13,6 +13,7 @@ Timeline string parser                   → timeline_parser.py
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -21,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.platform.config import settings
 from src.platform.logging import get_logger
+from src.stats.invalidation import InvalidationRule
 from src.thesis.component_service import ComponentService
 from src.thesis.dtos import (
     AddAssumptionInput,
@@ -35,6 +37,7 @@ from src.thesis.dtos import (
     UpdateCatalystInput,
     UpdateThesisInput,
 )
+from src.thesis.invalidation_rules import dump_rules, validate_rules
 from src.thesis.models import (
     Assumption,
     Catalyst,
@@ -212,6 +215,31 @@ class ThesisService:
         await self._repo.save(thesis)
         logger.info("thesis.updated", thesis_id=thesis_id)
         return thesis
+
+    async def set_invalidation_rules(
+        self,
+        thesis_id: int,
+        user_id: str,
+        rules: Sequence[InvalidationRule | dict[str, Any] | str],
+    ) -> Thesis:
+        """Replace the thesis's quantitative invalidation rules ("khi nào tôi sai?").
+
+        Every item must validate as ``stats.invalidation.InvalidationRule`` (a
+        ``stats.conditions`` Condition + plain label); free text raises ``InvalidRuleError``
+        (a ValueError, Vietnamese ``message``) and nothing is stored. An empty list clears.
+        Flushes only; the caller commits.
+        """
+        thesis = await self._get_owned(thesis_id, user_id)
+        self._assert_mutable(thesis)
+        validated = validate_rules(rules)
+        thesis.invalidation_rules = dump_rules(validated)
+        await self._repo.save(thesis)
+        logger.info("thesis.invalidation_rules_set", thesis_id=thesis_id, count=len(validated))
+        return thesis
+
+    async def clear_invalidation_rules(self, thesis_id: int, user_id: str) -> Thesis:
+        """Remove stored rules: invalidation falls back to the belief templates."""
+        return await self.set_invalidation_rules(thesis_id, user_id, [])
 
     async def close(self, thesis_id: int, user_id: str) -> Thesis:
         thesis = await self._get_owned(thesis_id, user_id)
