@@ -5,7 +5,8 @@ chuẩn quốc tế**; câu chữ, nút, thông báo, trạng thái rỗng/lỗi
 Áp dụng cho giao diện `/app`, nhãn do backend trả về cho `/app`, Discord (embed, slash command) và
 văn bản AI sinh ra (brief, giải thích).
 
-Bảng này là nguồn sự thật duy nhất. Thêm thuật ngữ mới thì thêm vào đây trong cùng PR.
+Bảng này là nguồn sự thật duy nhất. Thêm thuật ngữ mới thì thêm vào đây trong cùng PR, kèm định
+nghĩa cho người mới trong `src/glossary/terms_vi.py` (test `tests/glossary/test_terms_coverage.py`).
 
 ## Quy tắc
 
