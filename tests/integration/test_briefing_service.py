@@ -1,176 +1,85 @@
-"""Integration tests for briefing.BriefingService.
+"""Integration tests for briefing.BriefingService (PR 2F: extremes-only brief).
 
 Uses:
  - in-memory SQLite (from conftest.py)
- - MockPerplexityClient + stub QuoteService
- - Real BriefingAgent, BriefingService, WatchlistService
+ - a real market.StatsService over synthetic candles (no network)
+ - real BriefingAgent over MockPerplexityClient, real WatchlistService
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from datetime import datetime
+from dataclasses import replace
 
 from src.ai.agents.briefing import BriefingAgent
-from src.ai.schemas import MarketSentiment
+from src.briefing.formatter import build_brief_pages
 from src.briefing.service import BriefingService
+from src.market.stats_service import MARKET_SYMBOL, StatsService
+from src.stats.language import find_forbidden
 from src.watchlist.service import AddToWatchlistInput, WatchlistService
 from tests.ai.conftest import MockPerplexityClient
+from tests.thesis.stats_fakes import TODAY, FakeCandles, _frame
 
 USER = "brief_user"
 
 
-@dataclass
-class _FakeQuote:
-    ticker: str
-    price: float
-    change: float = 500.0
-    change_pct: float = 1.2
-    volume: int = 5_000_000
-    timestamp: datetime = datetime.utcnow()
+def _stats() -> StatsService:
+    """HPG's last session trades 50x its usual volume: a guaranteed >= P95 metric."""
+    candles = FakeCandles(
+        {
+            "HPG": _frame("HPG", "2018-01-02", 21),
+            MARKET_SYMBOL: _frame(MARKET_SYMBOL, "2010-01-04", 22),
+        }
+    )
+    last = candles.bars["HPG"][-1]
+    candles.bars["HPG"][-1] = replace(last, volume=last.volume * 50)
+    return StatsService(candles, today=lambda: TODAY, session_closed=lambda _t: True)
 
 
-class _StubQuoteService:
-    def __init__(self, tickers: list[str]) -> None:
-        self._tickers = tickers
-
-    async def get_bulk_quotes(self, tickers: list[str]) -> list[_FakeQuote]:
-        return [_FakeQuote(ticker=t, price=50_000) for t in tickers if t in self._tickers]
-
-
-def _make_brief_payload(sentiment: str = "MIXED") -> dict:
-    return {
-        "headline": "VN-Index dao động nhẹ trong phiên sáng",
-        "sentiment": sentiment,
-        "summary": "Thị trường thận trọng. Thanh khoản ở mức trung bình.",
-        "key_movers": ["VCB", "HPG"],
-        "watchlist_alerts": ["HPG vượt MA20"],
-        "action_items": ["Review HPG stop-loss"],
-    }
-
-
-async def test_morning_brief_with_watchlist(session):
+async def _service(session, payload: dict) -> tuple[BriefingService, MockPerplexityClient]:
     wl_svc = WatchlistService(session)
     await wl_svc.add(AddToWatchlistInput(user_id=USER, ticker="HPG"))
-    await wl_svc.add(AddToWatchlistInput(user_id=USER, ticker="VCB"))
     await session.flush()
-
-    mock = MockPerplexityClient(_make_brief_payload())
-    agent = BriefingAgent(mock)
+    mock = MockPerplexityClient(payload)
     svc = BriefingService(
         session=session,
         watchlist_service=wl_svc,
-        quote_service=_StubQuoteService(["HPG", "VCB"]),
-        briefing_agent=agent,
+        briefing_agent=BriefingAgent(mock),  # type: ignore[arg-type]
+        stats_service=_stats(),
     )
+    return svc, mock
+
+
+async def test_morning_brief_reads_extremes_of_watchlist_and_vnindex(session):
+    payload = {
+        "headline": "Khối lượng HPG cao bất thường so với lịch sử",
+        "summary": "Khối lượng phiên gần nhất của HPG cao hơn mọi phiên trong dữ liệu.",
+    }
+    svc, mock = await _service(session, payload)
 
     result = await svc.generate_morning_brief(user_id=USER)
 
-    assert result.output is not None
-    assert result.output.sentiment == MarketSentiment.MIXED
-    assert result.output.headline != ""
-    assert len(result.output.key_movers) == 2
-    # watchlist order: most recently added first (VCB was added after HPG)
-    assert result.tickers == ["VCB", "HPG"]
-    assert result.text != ""
-
-
-async def test_morning_brief_tickers_in_agent_message(session):
-    wl_svc = WatchlistService(session)
-    await wl_svc.add(AddToWatchlistInput(user_id=USER, ticker="FPT"))
-    await session.flush()
-
-    mock = MockPerplexityClient(_make_brief_payload())
-    agent = BriefingAgent(mock)
-    svc = BriefingService(
-        session=session,
-        watchlist_service=wl_svc,
-        quote_service=_StubQuoteService(["FPT"]),
-        briefing_agent=agent,
-    )
-    await svc.generate_morning_brief(user_id=USER)
-
+    out = result.output
+    assert result.tickers == ["HPG"]
+    assert out.summary_source == "ai" and out.headline == payload["headline"]
+    hpg = [line for line in out.extremes if line.startswith("HPG khối lượng")]
+    assert len(hpg) == 1 and "(≥P95)" in hpg[0] and "phiên từ " in hpg[0]
+    assert all("(≤P5)" in line or "(≥P95)" in line for line in out.extremes)
     user_msg = mock.calls[0]["messages"][1]["content"]
-    assert "FPT" in user_msg
+    assert '<data source="extremes">' in user_msg and "HPG" in user_msg
+    assert result.snapshot_id is not None
 
 
-async def test_morning_brief_empty_watchlist(session):
-    mock = MockPerplexityClient(_make_brief_payload("UNCERTAIN"))
-    agent = BriefingAgent(mock)
-    svc = BriefingService(
-        session=session,
-        watchlist_service=WatchlistService(session),
-        quote_service=_StubQuoteService([]),
-        briefing_agent=agent,
-    )
-    result = await svc.generate_morning_brief(user_id=USER)
-    # Agent vẫn được gọi với "(không có watchlist)" — output theo payload mock.
-    assert result.tickers == []
-    assert result.output.sentiment == MarketSentiment.UNCERTAIN
-    user_msg = mock.calls[0]["messages"][1]["content"]
-    assert "(không có watchlist)" in user_msg
+async def test_forecasting_ai_is_retried_once_then_dropped(session):
+    payload = {"headline": "HPG sẽ tăng mạnh", "summary": "Nhà đầu tư nên mua HPG."}
+    svc, mock = await _service(session, payload)
 
-
-async def test_eod_brief_with_watchlist(session):
-    wl_svc = WatchlistService(session)
-    await wl_svc.add(AddToWatchlistInput(user_id=USER, ticker="VNM"))
-    await session.flush()
-
-    mock = MockPerplexityClient(_make_brief_payload("RISK_OFF"))
-    agent = BriefingAgent(mock)
-    svc = BriefingService(
-        session=session,
-        watchlist_service=wl_svc,
-        quote_service=_StubQuoteService(["VNM"]),
-        briefing_agent=agent,
-    )
     result = await svc.generate_eod_brief(user_id=USER)
-    assert result.output.sentiment == MarketSentiment.RISK_OFF
 
-
-async def test_brief_quote_failure_degrades_gracefully(session):
-    """If QuoteService raises, brief should still be generated (degraded context)."""
-
-    class _FailingQuoteService:
-        async def get_bulk_quotes(self, _):
-            raise RuntimeError("Network error")
-
-    wl_svc = WatchlistService(session)
-    await wl_svc.add(AddToWatchlistInput(user_id=USER, ticker="TCB"))
-    await session.flush()
-
-    mock = MockPerplexityClient(_make_brief_payload())
-    agent = BriefingAgent(mock)
-    svc = BriefingService(
-        session=session,
-        watchlist_service=wl_svc,
-        quote_service=_FailingQuoteService(),
-        briefing_agent=agent,
-    )
-    # Should NOT raise — degraded context is passed to agent
-    result = await svc.generate_morning_brief(user_id=USER)
-    assert result is not None
-
-    user_msg = mock.calls[0]["messages"][1]["content"]
-    assert "Chưa có dữ liệu pre-market" in user_msg
-
-
-async def test_eod_brief_market_context_contains_snapshot(session):
-    """Market context passed to agent should include ticker snapshot data."""
-    wl_svc = WatchlistService(session)
-    await wl_svc.add(AddToWatchlistInput(user_id=USER, ticker="MSN"))
-    await session.flush()
-
-    mock = MockPerplexityClient(_make_brief_payload())
-    agent = BriefingAgent(mock)
-    svc = BriefingService(
-        session=session,
-        watchlist_service=wl_svc,
-        quote_service=_StubQuoteService(["MSN"]),
-        briefing_agent=agent,
-    )
-    await svc.generate_eod_brief(user_id=USER)
-
-    user_msg = mock.calls[0]["messages"][1]["content"]
-    assert "MSN" in user_msg
-    assert "MSN: 50,000" in user_msg
+    assert len(mock.calls) == 2  # first answer + one stricter retry
+    assert "Lần trả lời trước bị từ chối" in mock.calls[1]["messages"][0]["content"]
+    out = result.output
+    assert out.summary_source == "rules" and out.summary == ""
+    assert out.extremes  # the deterministic lines remain
+    pages = "\n".join(build_brief_pages(out, "EOD Brief"))
+    assert find_forbidden(pages) == []
+    assert "sẽ tăng" not in pages and "nên mua" not in pages

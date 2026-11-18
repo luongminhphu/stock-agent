@@ -2,68 +2,43 @@
 
 Owner: briefing segment.
 
-This file has TWO responsibilities that must stay separate:
+PR 2F (owner direction 18/11/2026): no forecasts, no signals, no market lean. A brief
+mentions ONLY metrics at an extreme percentile of their own history (<= P5 or >= P95, point
+in time), each with its value, a frequency ("x/n phiên"), n and the data period:
 
-1. BriefingService — the high-level orchestration layer:
-   - generate_morning_brief(user_id) → BriefResult
-   - generate_eod_brief(user_id) → BriefResult
-   - record_feedback(brief_snapshot_id, user_id, outcome) → None
-   It coordinates watchlist, quote, AI, thesis, and portfolio services.
-   It does NOT contain AI prompting logic — that lives in BriefingAgent.
+1. tickers = the user's watchlist; ``StatsService.extremes(tickers)`` adds VN-Index.
+2. Deterministic lines (``briefing.extremes``). Nothing extreme -> the single sentence
+   ``NO_EXTREMES`` and no AI call.
+3. ``BriefingAgent.explain_extremes`` reads the lines in plain Vietnamese. The agent rejects a
+   forecast / recommendation, retries once with a stricter rule, then gives up (``None``);
+   this service checks the text again. Rejected or failed AI text -> deterministic headline,
+   no summary.
+4. The ``BriefOutput`` is persisted as JSON (``BriefSnapshot.content``) and returned.
 
-2. BriefResult — the return value of both generate_* methods.
-   It is a simple dataclass, not a domain model.
+The verdict-era context (P&L, thesis health, risk narrative, lessons, investor profile,
+prioritized actions, ticker signals) is no longer collected or rendered. The constructor still
+accepts those collaborators so existing wiring keeps working.
 
-Design notes
-------------
-- BriefingService is stateless across calls — it holds no mutable state
-  other than the injected collaborators.
-- The session is injected from outside (bot command, scheduler) so that
-  the caller owns the transaction boundary.
-- Each generate_* method is a single logical unit: collect context →
-  call agent → persist snapshot → return BriefResult.
-- The _collect_contexts() helper is shared between morning and eod flows.
-  All context-builders run in parallel via asyncio.gather.
-- Context-builders are fail-safe: each catches its own errors and returns
-  a degraded value (empty string / empty list) rather than aborting the
-  brief.
-- _build_market_context() renders quotes + risk
-  into a single market_context string that BriefingAgent expects.
-  BriefingAgent only accepts pre-rendered strings — never raw lists or
-  unknown kwargs.
-- _persist_snapshot() stores output.model_dump_json() as BriefSnapshot.content
-  so that readmodel.dashboard_service.get_brief_latest() can json.loads() it
-  and populate BriefResponse fields (headline, sentiment, key_movers, etc.).
-  brief_text (Discord markdown) is kept separately for bot formatting only.
+The session is injected by the caller, who owns the transaction boundary.
 
-Dependency graph (inbound)
---------------------------
-  bot/commands/briefing.py    → BriefingService (generate_* + record_feedback)
-  bot/commands/briefing.py    → BriefResult (snapshot_id, output)
-  readmodel/dashboard_service.py → BriefSnapshot (direct ORM read, no repo)
-
-Context sources injected into BriefingAgent
--------------------------------------------
-  watchlist         — WatchlistService.get_tickers(user_id) → tickers
-  quotes            — QuoteService.get_bulk_quotes(tickers) → rendered into market_context
-  pnl               — PnLService.get_portfolio_pnl(user_id) → unrealised P&L
-  thesis            — ThesisService.get_thesis_health(user_id) → thesis status
-  risk              — PortfolioRiskNarrator.narrate(user_id) → rendered into market_context
-  feedback          — ai.memory.FeedbackLedgerReader.brief_calibration() → calibration (F5)
-  lessons           — LessonService.get_pattern_summary(session, user_id) → patterns
-  investor_profile  — InvestorProfileService.get_investor_context() → profile block
+``stats_service`` (``market.StatsService``) is injected; when omitted it is resolved lazily
+from ``platform.bootstrap.get_stats_service`` (same pattern as ``thesis.PreTradeService``).
 """
 
 from __future__ import annotations
 
-import asyncio
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.ai.schemas import BriefOutput
+from src.briefing import extremes as extremes_text
+from src.briefing.formatter import format_brief
 from src.briefing.repository import BriefSnapshotRepository
 from src.platform.logging import get_logger
+from src.stats.extremes import ExtremesReport
+from src.stats.language import find_forbidden
 
 if TYPE_CHECKING:
     from src.ai.agents.briefing import BriefingAgent
@@ -71,62 +46,29 @@ if TYPE_CHECKING:
 
 logger = get_logger(__name__)
 
+_PHASE_LABEL = {"morning": "Morning Brief", "eod": "EOD Brief"}
+
 
 @dataclass
 class BriefResult:
     snapshot_id: int | None
     text: str
     tickers: list[str] = field(default_factory=list)
-    output: Any | None = field(default=None)  # BriefOutput from BriefingAgent
-
-
-def _format_thesis_health_line(t: dict[str, Any]) -> str:
-    """Một dòng thesis cho prompt brief: urgency → health → verdict → stop → review."""
-    parts = [f"{t.get('ticker', '?')} [{t.get('status', 'OK')}]"]
-    score = t.get("health_score")
-    if isinstance(score, int | float):
-        parts.append(f"health={score:.2f}")
-    verdict = t.get("last_verdict")
-    if verdict and verdict != "UNREVIEWED":
-        parts.append(f"verdict={verdict}")
-    proximity = t.get("stop_proximity")
-    dist = t.get("distance_to_stop_pct")
-    if proximity == "BREACHED":
-        parts.append("stop ĐÃ XUYÊN")
-    elif isinstance(dist, int | float):
-        stop_str = f"cách stop {dist:.1f}%"
-        atr = t.get("stop_distance_atr")
-        if isinstance(atr, int | float):
-            stop_str += f" ({atr:.1f} ATR)"
-        if t.get("near_stop"):
-            stop_str += " SÁT STOP"
-        parts.append(stop_str)
-    invalid = t.get("assumptions_invalidated") or 0
-    total = t.get("assumption_count") or 0
-    if total:
-        parts.append(f"giả định {total - invalid}/{total} valid")
-    days = t.get("days_since_review")
-    parts.append(f"review {days}d trước" if days is not None else "chưa review")
-    if t.get("price_quality") in ("stale", "fallback"):
-        parts.append("dữ liệu giá cũ")
-    return " | ".join(parts)
+    output: Any | None = field(default=None)  # BriefOutput
 
 
 class BriefingService:
-    """Orchestrates context collection and delegates generation to BriefingAgent.
+    """Builds the extremes-only brief and delegates its plain reading to BriefingAgent.
 
     Constructor arguments
     ---------------------
-    session                      — AsyncSession (transaction owner is the caller).
-    briefing_agent               — BriefingAgent (AI prompting).
-    watchlist_service            — WatchlistService (get tickers).
-    pnl_service                  — PnLService (unrealised P&L context). Optional.
-    thesis_service               — ThesisService (thesis health context). Optional.
-    quote_service                — Any object with get_bulk_quotes(tickers) → list[Quote]. Optional.
-    risk_narrator                — PortfolioRiskNarrator. Optional.
-    dashboard_service            — DashboardService (feedback calibration). Optional.
-    lesson_service               — LessonService (behavioral pattern summary). Optional.
-    investor_profile_service     — InvestorProfileService (risk appetite + profile). Optional.
+    session            — AsyncSession (transaction owner is the caller).
+    briefing_agent     — BriefingAgent (AI reading of the numbers).
+    watchlist_service  — WatchlistService (get tickers).
+    stats_service      — market.StatsService (``extremes``). Optional: resolved from
+                         bootstrap when omitted; unavailable -> the brief says so.
+    Other keyword arguments (pnl_service, thesis_service, quote_service, risk_narrator,
+    lesson_service, investor_profile_service, ...) are accepted and ignored since PR 2F.
     """
 
     def __init__(
@@ -134,26 +76,13 @@ class BriefingService:
         session: AsyncSession,
         briefing_agent: BriefingAgent,
         watchlist_service: WatchlistService,
-        pnl_service: Any = None,
-        thesis_service: Any = None,
-        quote_service: Any = None,
-        risk_narrator: Any = None,
-        dashboard_service: Any = None,  # F5: deprecated, không dùng — giữ để không TypeError
-        lesson_service: Any = None,
-        investor_profile_service: Any = None,
-        # Nhận kwargs cũ (sector_agent, thesis_judge_agent, trend_store…) đã bị gỡ
-        # mà caller cũ có thể còn truyền — bỏ qua thay vì TypeError.
-        **_extra: Any,
+        stats_service: Any = None,
+        **_legacy: Any,
     ) -> None:
         self._session = session
         self._agent = briefing_agent
         self._watchlist_service = watchlist_service
-        self._pnl_service = pnl_service
-        self._thesis_service = thesis_service
-        self._quote_service = quote_service
-        self._risk_narrator = risk_narrator
-        self._lesson_service = lesson_service
-        self._investor_profile_service = investor_profile_service
+        self._stats_service = stats_service
         self._repo = BriefSnapshotRepository(session)
 
     # ------------------------------------------------------------------
@@ -162,63 +91,11 @@ class BriefingService:
 
     async def generate_morning_brief(self, user_id: str) -> BriefResult:
         """Generate the morning brief for a user."""
-        tickers = await self._get_tickers(user_id)
-        contexts = await self._collect_contexts(user_id, tickers)
-        market_context = self._build_market_context(
-            quotes=contexts.get("quotes", []),
-            risk_context=contexts.get("risk_context", ""),
-        )
-        output = await self._agent.morning_brief(
-            market_context=market_context,
-            watchlist_tickers=tickers,
-            portfolio_context=contexts.get("pnl_context", ""),
-            thesis_context=contexts.get("thesis_context", ""),
-            past_lessons=contexts.get("lessons_context", ""),
-            investor_profile=contexts.get("investor_profile_context", ""),
-            feedback_summary=contexts.get("feedback_summary", ""),
-            portfolio_note=contexts.get("portfolio_note"),
-            session=self._session,
-            user_id=user_id,
-        )
-        text = output.text if hasattr(output, "text") else str(output)
-        snapshot_id = await self._persist_snapshot(
-            user_id=user_id,
-            brief_type="morning",
-            brief_text=text,
-            tickers=tickers,
-            output=output,
-        )
-        return BriefResult(snapshot_id=snapshot_id, text=text, tickers=tickers, output=output)
+        return await self._generate(user_id, "morning")
 
     async def generate_eod_brief(self, user_id: str) -> BriefResult:
         """Generate the end-of-day brief for a user."""
-        tickers = await self._get_tickers(user_id)
-        contexts = await self._collect_contexts(user_id, tickers)
-        market_context = self._build_market_context(
-            quotes=contexts.get("quotes", []),
-            risk_context=contexts.get("risk_context", ""),
-        )
-        output = await self._agent.eod_brief(
-            market_context=market_context,
-            watchlist_tickers=tickers,
-            portfolio_context=contexts.get("pnl_context", ""),
-            thesis_context=contexts.get("thesis_context", ""),
-            past_lessons=contexts.get("lessons_context", ""),
-            investor_profile=contexts.get("investor_profile_context", ""),
-            feedback_summary=contexts.get("feedback_summary", ""),
-            portfolio_note=contexts.get("portfolio_note"),
-            session=self._session,
-            user_id=user_id,
-        )
-        text = output.text if hasattr(output, "text") else str(output)
-        snapshot_id = await self._persist_snapshot(
-            user_id=user_id,
-            brief_type="eod",
-            brief_text=text,
-            tickers=tickers,
-            output=output,
-        )
-        return BriefResult(snapshot_id=snapshot_id, text=text, tickers=tickers, output=output)
+        return await self._generate(user_id, "eod")
 
     async def record_feedback(
         self,
@@ -261,361 +138,95 @@ class BriefingService:
             )
 
     # ------------------------------------------------------------------
-    # Market context renderer
+    # Brief building
     # ------------------------------------------------------------------
 
-    def _build_market_context(
-        self,
-        quotes: list[Any],
-        risk_context: str = "",
-    ) -> str:
-        """Render quotes + enrichment blocks into a single market_context string."""
-        parts: list[str] = []
+    async def _generate(self, user_id: str, phase: str) -> BriefResult:
+        tickers = await self._get_tickers(user_id)
+        report = await self._extremes(tickers)
+        output = await self._build_output(report, phase, user_id)
+        text = format_brief(output, brief_type=_PHASE_LABEL[phase])
+        snapshot_id = await self._persist_snapshot(
+            user_id=user_id, brief_type=phase, brief_text=text, tickers=tickers, output=output
+        )
+        logger.info(
+            "briefing.generated",
+            phase=phase,
+            ticker_count=len(tickers),
+            extremes=len(report.items) if report is not None else None,
+            summary_source=output.summary_source,
+        )
+        return BriefResult(snapshot_id=snapshot_id, text=text, tickers=tickers, output=output)
 
-        if quotes:
-            lines = []
-            for q in quotes:
-                ticker = getattr(q, "ticker", None) or getattr(q, "symbol", "?")
-                price = getattr(q, "price", None) or getattr(q, "close", None) or 0
-                change_pct = getattr(q, "change_pct", None) or getattr(q, "pct_change", None) or 0
-                volume = getattr(q, "volume", None)
-                vol_str = f" vol={volume:,}" if volume else ""
-                lines.append(f"{ticker}: {price:,.0f} ({change_pct:+.2f}%){vol_str}")
-            parts.append("Giá hiện tại:\n" + "\n".join(lines))
+    async def _build_output(
+        self, report: ExtremesReport | None, phase: str, user_id: str
+    ) -> BriefOutput:
+        if report is None:
+            return BriefOutput(headline=extremes_text.UNAVAILABLE)
+        if not report.items:
+            return BriefOutput(headline=extremes_text.NO_EXTREMES)
+        lines = extremes_text.extreme_lines(report)
+        reading = await self._explain(report, phase, user_id)
+        if reading is None:
+            return BriefOutput(headline=extremes_text.headline(report), extremes=lines)
+        headline, summary = reading
+        return BriefOutput(headline=headline, summary=summary, extremes=lines, summary_source="ai")
 
-        if risk_context:
-            parts.append(f"Risk summary:\n{risk_context}")
-
-        return "\n\n".join(parts) if parts else ""
-
-    # ------------------------------------------------------------------
-    # Context collection
-    # ------------------------------------------------------------------
+    async def _explain(
+        self, report: ExtremesReport, phase: str, user_id: str
+    ) -> tuple[str, str] | None:
+        """AI reading of the lines; None keeps the deterministic text."""
+        try:
+            result = await self._agent.explain_extremes(
+                extremes_text.facts_for_ai(report, phase),
+                session=self._session,
+                user_id=user_id,
+            )
+        except Exception as exc:  # noqa: BLE001 — AI down/over budget: keep the numbers
+            logger.warning("briefing.explain_failed", phase=phase, error_type=type(exc).__name__)
+            return None
+        if result is None:
+            return None
+        found = sorted({n for t in (result.headline, result.summary) for n in find_forbidden(t)})
+        if found:  # defence in depth: the agent already validates and retries once
+            logger.warning("ai.briefing.language_rejected", phase=phase, found=found)
+            return None
+        return result.headline, result.summary
 
     async def _get_tickers(self, user_id: str) -> list[str]:
         try:
-            return await self._watchlist_service.get_tickers(user_id)
-        except Exception as exc:
-            logger.warning("briefing.get_tickers.failed", error=str(exc))
+            return list(await self._watchlist_service.get_tickers(user_id))
+        except Exception as exc:  # noqa: BLE001 — empty watchlist still gets VN-Index
+            logger.warning("briefing.get_tickers.failed", error_type=type(exc).__name__)
             return []
 
-    async def _collect_contexts(
-        self,
-        user_id: str,
-        tickers: list[str],
-    ) -> dict[str, Any]:
-        """Collect all context blocks. All builders run in parallel via asyncio.gather."""
-        # Phase 1: build investor context first.
-        # ContextBuilder.build() is DB-bound and must not share a session
-        # with the gather below — it creates its own SAVEPOINT chain.
-        investor_profile_context = await self._build_investor_profile_context(user_id)
-
-        # Phase 2: all remaining context builders in parallel.
-        (
-            pnl_context,
-            thesis_context,
-            quotes,
-            risk_context,
-            feedback_summary,
-            lessons_context,
-            portfolio_note,
-        ) = await asyncio.gather(
-            self._build_pnl_context(user_id),
-            self._build_thesis_context(user_id),
-            self._build_quote_context(tickers),
-            self._build_risk_context(user_id),
-            self._build_feedback_summary(user_id),
-            self._build_lessons_context(user_id),
-            self._build_portfolio_note(user_id),
-        )
-
-        debug_flags = {
-            "ticker_count": len(tickers),
-            "has_quotes": bool(quotes),
-            "has_portfolio": bool(pnl_context),
-            "has_thesis": bool(thesis_context),
-            "has_lessons": bool(lessons_context),
-            "has_investor_profile": bool(investor_profile_context),
-            "has_feedback_summary": bool(feedback_summary),
-            "has_portfolio_note": bool(portfolio_note),
-            "has_risk_context": bool(risk_context),
-        }
-        logger.debug("briefing_service.collect_contexts.done", **debug_flags)
-
-        return {
-            "pnl_context": pnl_context,
-            "thesis_context": thesis_context,
-            "quotes": quotes,
-            "risk_context": risk_context,
-            "feedback_summary": feedback_summary,
-            "lessons_context": lessons_context,
-            "investor_profile_context": investor_profile_context,
-            "portfolio_note": portfolio_note,
-        }
-
-    # ------------------------------------------------------------------
-    # Individual context builders (all fail-safe)
-    # ------------------------------------------------------------------
-
-    async def _build_pnl_context(self, user_id: str) -> str:
-        """Build portfolio P&L context string.
-
-        Calls PnLService.get_portfolio_pnl → formats positions, then appends
-        sector allocation block from _build_sector_allocation_context().
-        The two blocks are joined so BriefingAgent receives a single
-        portfolio_context string with both P&L detail and sector breakdown.
-        """
-        parts: list[str] = []
-
-        # --- P&L detail (existing path) ---
-        if self._pnl_service:
+    def _stats(self) -> Any | None:
+        if self._stats_service is None:
             try:
-                pnl = await self._pnl_service.get_portfolio_pnl(user_id)
-                if pnl:
-                    rendered = self._render_pnl(pnl)
-                    if rendered:
-                        parts.append(rendered)
-            except Exception as exc:
-                logger.warning("briefing.pnl_context.failed", error=str(exc))
+                from src.platform.bootstrap import get_stats_service  # noqa: PLC0415
 
-        # --- Sector allocation block (Wave 2) ---
-        try:
-            sector_block = await self._build_sector_allocation_context(user_id)
-            if sector_block:
-                parts.append(sector_block)
-        except Exception as exc:
-            logger.warning("briefing.sector_allocation.failed", error=str(exc))
+                self._stats_service = get_stats_service()
+            except Exception as exc:  # noqa: BLE001 — not bootstrapped: stats unavailable
+                logger.warning("briefing.stats_unwired", error_type=type(exc).__name__)
+                return None
+        return self._stats_service
 
-        return "\n\n".join(parts) if parts else ""
-
-    def _render_pnl(self, pnl: Any) -> str:
-        """Render PortfolioPnl object to a human-readable string.
-
-        PortfolioPnl.positions is list[PositionPnl] each with:
-          ticker, qty, avg_cost, current_price, unrealized_pnl, unrealized_pnl_pct
-        Falls back to str(pnl) for unknown structures.
-        """
-        try:
-            positions = getattr(pnl, "positions", None)
-            if not positions:
-                return ""
-            lines = ["P&L vị thế mở:"]
-            for p in positions:
-                ticker = getattr(p, "ticker", "?")
-                qty = getattr(p, "qty", 0)
-                cost = getattr(p, "avg_cost", 0) or getattr(p, "cost_price", 0)
-                price = getattr(p, "current_price", None)
-                upnl = getattr(p, "unrealized_pnl", None)
-                upct = getattr(p, "unrealized_pnl_pct", None)
-                line = f"  {ticker}: {qty:,.0f} cp @ {cost:,.0f}"
-                if price:
-                    line += f" | giá hiện tại: {price:,.0f}"
-                if upnl is not None:
-                    sign = "+" if upnl >= 0 else ""
-                    line += f" | lãi/lỗ TT: {sign}{upnl:,.0f}"
-                    if upct is not None:
-                        line += f" ({sign}{upct:.1f}%)"
-                lines.append(line)
-            return "\n".join(lines)
-        except Exception:
-            return str(pnl) if pnl else ""
-
-    async def _build_sector_allocation_context(self, user_id: str) -> str:
-        """Build a sector allocation + concentration-risk block for morning brief.
-
-        Reads PortfolioContext directly (no quote enrichment — cost-basis fallback
-        is sufficient for weight calculation in briefing context).
-
-        Output block example::
-
-            Phân bổ ngành danh mục:
-              Bất động sản: 48.2% (VHM)
-              Ngân hàng:    31.5% (HCM)
-              Không phân loại: 20.3% (DGC, TCX)
-            ⚠ Rủi ro tập trung: Bất động sản chiếm 48.2% danh mục
-              → Cross-ref: VHM trong risk signals — cần ưu tiên xem lại
-
-        Soft-fail: always returns "" on error — never blocks brief generation.
-        Owner: briefing segment (reads from portfolio segment public API only).
-        """
-        try:
-            from src.portfolio import get_portfolio_context
-
-            port_ctx = await get_portfolio_context(self._session, user_id)
-            if not port_ctx.has_positions:
-                return ""
-
-            sector_weights = port_ctx.sector_weights
-            if not sector_weights:
-                return ""
-
-            # Build per-sector ticker index
-            sector_tickers: dict[str, list[str]] = {}
-            for pos in port_ctx.open_positions:
-                key = pos.sector or "không phân loại"
-                sector_tickers.setdefault(key, []).append(pos.ticker)
-
-            lines = ["Phân bổ ngành danh mục:"]
-            for sector, weight in sector_weights.items():
-                tickers_in_sector = sector_tickers.get(sector, [])
-                ticker_str = f" ({', '.join(tickers_in_sector)})" if tickers_in_sector else ""
-                lines.append(f"  {sector}: {weight:.1f}%{ticker_str}")
-
-            # --- Concentration flags ---
-            _CONCENTRATION_THRESHOLD = 50.0  # single sector > 50% = concentrated
-            _UNLABELLED_THRESHOLD = 30.0  # >30% unlabelled = data quality warning
-
-            concentration_flags: list[str] = []
-            for sector, weight in sector_weights.items():
-                if weight >= _CONCENTRATION_THRESHOLD:
-                    concentration_flags.append(
-                        f"⚠ Rủi ro tập trung: {sector} chiếm {weight:.1f}% danh mục"
-                    )
-            if sector_weights.get("không phân loại", 0) >= _UNLABELLED_THRESHOLD:
-                pct = sector_weights["không phân loại"]
-                concentration_flags.append(
-                    f"⚠ {pct:.1f}% danh mục chưa được phân loại ngành — "
-                    "nên cập nhật sector cho các vị thế này"
-                )
-
-            if concentration_flags:
-                lines.extend(concentration_flags)
-
-            # --- Cross-reference: which positions are in risk signals ---
-            # Extract tickers mentioned in risk_context (built earlier in gather).
-            # We don't have risk_context here, so cross-ref against position tickers
-            # appearing in watchlist alerts — use sector_tickers for all positions
-            # and flag concentrated sectors that contain risk-flagged tickers.
-            # The actual cross-ref with live risk_signals happens at prompt level
-            # via the market_context already injected. Here we only flag by weight.
-            top_sector = max(sector_weights, key=lambda k: sector_weights[k])
-            top_weight = sector_weights[top_sector]
-            top_tickers = sector_tickers.get(top_sector, [])
-            if top_tickers and top_weight >= 35.0:  # soft flag at 35%+
-                lines.append(
-                    f"→ Ngành dẫn đầu: {top_sector} ({top_weight:.1f}%) — "
-                    f"vị thế liên quan: {', '.join(top_tickers)}"
-                    f" — Ưu tiên cross-check với tín hiệu rủi ro phiên hôm nay."
-                )
-
-            block = "\n".join(lines)
-            logger.info(
-                "briefing.sector_allocation.built",
-                user_id=user_id,
-                sector_count=len(sector_weights),
-                top_sector=top_sector,
-                top_weight=top_weight,
-                has_concentration=bool(concentration_flags),
-            )
-            return block
-
-        except Exception as exc:
-            logger.warning("briefing.sector_allocation.failed", error=str(exc))
-            return ""
-
-    async def _build_thesis_context(self, user_id: str) -> str:
-        if not self._thesis_service:
-            return ""
-        try:
-            # Wave D4b: truyền quote_service để có giá + khoảng cách stop; keys
-            # status/health_score/last_verdict/stop_* do thesis.health_snapshot cung cấp
-            # (trước đây briefing đọc keys không tồn tại → "status=? score=?").
-            health = await self._thesis_service.get_thesis_health(
-                user_id, quote_service=self._quote_service
-            )
-            if not health:
-                return ""
-            return "\n".join(_format_thesis_health_line(t) for t in health)
-        except Exception as exc:
-            logger.warning("briefing.thesis_context.failed", error=str(exc))
-            return ""
-
-    async def _build_quote_context(self, tickers: list[str]) -> list[Any]:
-        if not self._quote_service or not tickers:
-            return []
-        try:
-            return await self._quote_service.get_bulk_quotes(tickers) or []
-        except Exception as exc:
-            logger.warning("briefing.quote_context.failed", error=str(exc))
-            return []
-
-    async def _build_risk_context(self, user_id: str) -> str:
-        if not self._risk_narrator:
-            return ""
-        try:
-            return await self._risk_narrator.narrate(user_id) or ""
-        except Exception as exc:
-            logger.warning("briefing.risk_context.failed", error=str(exc))
-            return ""
-
-    async def _build_feedback_summary(self, user_id: str) -> str:
-        """Calibration từ feedback ledger (F5) — chuỗi ngắn, rỗng khi chưa có phản hồi.
-
-        Trước F5 đọc DashboardService.get_brief_feedback_summary → trả dict, prompt
-        nhận repr dict thô; nay dùng FeedbackLedgerReader.to_prompt_text().
-        """
-        if not self._session:
-            return ""
-        try:
-            from src.ai.memory.feedback_ledger import FeedbackLedgerReader
-
-            cal = await FeedbackLedgerReader(self._session).brief_calibration(user_id)
-            return cal.to_prompt_text()
-        except Exception as exc:
-            logger.warning("briefing.feedback_summary.failed", error=str(exc))
-            return ""
-
-    async def _build_lessons_context(self, user_id: str) -> str:
-        if not self._lesson_service:
-            return ""
-        try:
-            summary = await self._lesson_service.get_pattern_summary(self._session, user_id)
-            return summary or ""
-        except Exception as exc:
-            logger.warning("briefing.lessons_context.failed", error=str(exc))
-            return ""
-
-    async def _build_investor_profile_context(self, user_id: str) -> str:
-        """Build investor profile + full memory context via ContextBuilder.
-
-        Replaces the old InvestorProfileService-only call so that briefing
-        receives episodic memory, pattern synthesis, replay pattern, and
-        thesis health — not just the static profile block.
-
-        Falls back to InvestorProfileService when ContextBuilder is unavailable
-        (defensive: old path kept for environments without DB).
-        """
-        try:
-            from src.ai.context_builder import ContextBuilder, render_for_agent  # noqa: PLC0415
-
-            ctx = await ContextBuilder(self._session).build(user_id=user_id)
-            rendered = render_for_agent(ctx)
-            if rendered:
-                return rendered
-        except Exception as exc:
-            logger.warning("briefing.investor_context_builder.failed", error=str(exc))
-
-        # Fallback: legacy InvestorProfileService (static profile only)
-        if not self._investor_profile_service:
-            return ""
-        try:
-            ctx = await self._investor_profile_service.get_investor_context()
-            if ctx is None:
-                return ""
-            block = getattr(ctx, "to_prompt_block", None)
-            return block() if callable(block) else str(ctx)
-        except Exception as exc:
-            logger.warning("briefing.investor_profile_context.fallback_failed", error=str(exc))
-            return ""
-
-    async def _build_portfolio_note(self, user_id: str) -> Any:  # noqa: ARG002
-        if not self._pnl_service:
+    async def _extremes(self, tickers: list[str]) -> ExtremesReport | None:
+        """Extremes of ``tickers`` + VN-Index; None when they cannot be computed."""
+        stats_service = self._stats()
+        if stats_service is None:
             return None
         try:
-            note = await self._pnl_service.get_portfolio_risk_note()
-            return note or None
-        except Exception:
+            result = await stats_service.extremes(tickers)
+        except Exception as exc:  # noqa: BLE001 — the brief says the check did not run
+            logger.warning("briefing.extremes_failed", error_type=type(exc).__name__)
             return None
+        if not isinstance(result, ExtremesReport):
+            logger.info("briefing.extremes_unavailable", reason=getattr(result, "reason", None))
+            return None
+        if result.skipped:
+            logger.info("briefing.extremes_skipped", metrics=len(result.skipped))
+        return result
 
     # ------------------------------------------------------------------
     # Persistence
