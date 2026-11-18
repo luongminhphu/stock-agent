@@ -122,6 +122,17 @@ class PortfolioRepository:
         result = await self._session.execute(stmt)
         return list(result.scalars().all())
 
+    async def list_trades_chronological(self, user_id: str, *, limit: int) -> list[Trade]:
+        """All stock trades of a user, oldest first (traded_at, id) — FIFO round trips."""
+        stmt = (
+            select(Trade)
+            .where(Trade.user_id == user_id)
+            .order_by(Trade.traded_at.asc(), Trade.id.asc())
+            .limit(limit)
+        )
+        result = await self._session.execute(stmt)
+        return list(result.scalars().all())
+
     async def list_sell_trades(
         self,
         user_id: str,

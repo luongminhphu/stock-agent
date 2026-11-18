@@ -42,6 +42,8 @@ bot / briefing / ai
 
 Not re-exported, imported from their module: `trade_usecase.TradeUseCase`,
 `derivative_service.DerivativePositionService` (incl. `book_view` for the futures book),
+`round_trips` (`pair_round_trips`, `RoundTripService.closed_trades`: FIFO closed round trips as
+`stats.decisions.ClosedTrade`, fees and ADJUST included, for the decision log),
 `deriv_sim_service`, `eod_snapshot_service` (`EodSnapshotService`,
 `refresh_snapshot_after_commit`), `position_sizing_service.PositionSizingService`.
 
@@ -85,6 +87,7 @@ portfolio/
   service.py                 ← write-side: buy, sell, correct_trade, edit_position, link_thesis
   trade_usecase.py           ← buy/sell orchestration for api + bot (events after commit)
   pnl_service.py             ← read-side: PnL calculations (prices via Quote.settled_price)
+  round_trips.py             ← read-side: FIFO closed round trips (decision-log input)
   eod_snapshot_service.py    ← EOD and after-trade position snapshots
   position_sizing_service.py ← fixed-fractional sizing
   derivative_service.py      ← VN30F positions, book_view
