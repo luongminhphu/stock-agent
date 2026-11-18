@@ -130,8 +130,39 @@ _VCI_HEADERS = {
 }
 
 
+# VCI getAll ``icbCode2`` (ICB supersector) → Sector. Without it every listed ticker outside the
+# static seed fell into "Other" (e.g. TCX, a securities firm, shown under "Khác").
+_ICB_SECTOR_MAP: dict[str, Sector] = {
+    "0500": Sector.ENERGY,  # Oil & Gas
+    "1300": Sector.MATERIALS,  # Chemicals
+    "1700": Sector.MATERIALS,  # Basic Resources (steel, mining, rubber)
+    "2300": Sector.INDUSTRIALS,  # Construction & Materials
+    "2700": Sector.INDUSTRIALS,  # Industrial Goods & Services
+    "3300": Sector.CONSUMER_GOODS,  # Automobiles & Parts
+    "3500": Sector.CONSUMER_GOODS,  # Food & Beverage
+    "3700": Sector.CONSUMER_GOODS,  # Personal & Household Goods
+    "4500": Sector.HEALTHCARE,  # Health Care
+    "5300": Sector.CONSUMER_GOODS,  # Retail
+    "5500": Sector.CONSUMER_GOODS,  # Media
+    "5700": Sector.CONSUMER_GOODS,  # Travel & Leisure
+    "6500": Sector.TELECOMS,  # Telecommunications
+    "7500": Sector.ENERGY,  # Utilities → ENERGY (mostly power/gas in VN, as the vnstock map)
+    "8300": Sector.BANKING,  # Banks
+    "8500": Sector.FINANCIALS,  # Insurance
+    "8600": Sector.REAL_ESTATE,  # Real Estate
+    "8700": Sector.FINANCIALS,  # Financial Services (securities firms, finance companies)
+    "9500": Sector.TECHNOLOGY,  # Technology
+}
+
+
+def _icb_sector(code: object) -> Sector:
+    """ICB supersector code ("8700", 8700, "8700.0") → Sector; unknown/missing → OTHER."""
+    raw = str(code or "").strip().split(".")[0]
+    return _ICB_SECTOR_MAP.get(raw.zfill(4), Sector.OTHER) if raw.isdigit() else Sector.OTHER
+
+
 def parse_vci_listing(rows: object) -> dict[str, SymbolInfo]:
-    """Thuần: [{symbol, type, board, organName, ...}] → chỉ cổ phiếu (type=STOCK)."""
+    """Thuần: [{symbol, type, board, organName, icbCode2, ...}] → chỉ cổ phiếu (type=STOCK)."""
     if not isinstance(rows, list):
         return {}
     out: dict[str, SymbolInfo] = {}
@@ -146,7 +177,7 @@ def parse_vci_listing(rows: object) -> dict[str, SymbolInfo]:
             ticker=ticker,
             name=str(r.get("organName") or r.get("organ_name") or ticker).strip() or ticker,
             exchange=_parse_exchange(board),
-            sector=Sector.OTHER,
+            sector=_icb_sector(r.get("icbCode2")),
             key_metrics="",
         )
     return out

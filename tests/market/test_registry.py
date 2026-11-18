@@ -59,9 +59,16 @@ def test_parse_vci_listing_keeps_only_stocks() -> None:
             "type": "STOCK",
             "board": "HSX",
             "organName": "CTCP Chứng khoán Kỹ Thương",
+            "icbCode2": "8700",
         },
         {"symbol": "SHS", "type": "STOCK", "board": "HNX", "organName": "SHS"},
-        {"symbol": "BSR", "type": "STOCK", "board": "UPCOM", "organName": "BSR"},
+        {
+            "symbol": "BSR",
+            "type": "STOCK",
+            "board": "UPCOM",
+            "organName": "BSR",
+            "icbCode2": "0500",
+        },
         {"symbol": "CFPT2501", "type": "CW", "board": "HSX"},
         {"symbol": "E1VFVN30", "type": "FUND", "board": "HSX"},
         "rác",
@@ -72,6 +79,63 @@ def test_parse_vci_listing_keeps_only_stocks() -> None:
     assert out["SHS"].exchange == Exchange.HNX
     assert out["BSR"].exchange == Exchange.UPCOM
     assert parse_vci_listing({"not": "a list"}) == {}
+    # Sector from VCI's ICB supersector code (TCX was shown under "Khác" before)
+    assert out["TCX"].sector == Sector.FINANCIALS
+    assert out["BSR"].sector == Sector.ENERGY
+    assert out["SHS"].sector == Sector.OTHER  # no icbCode2
+
+
+@pytest.mark.parametrize(
+    ("code", "sector"),
+    [
+        ("8300", Sector.BANKING),
+        ("8500", Sector.FINANCIALS),
+        (8700, Sector.FINANCIALS),
+        ("8600", Sector.REAL_ESTATE),
+        ("9500", Sector.TECHNOLOGY),
+        ("1700", Sector.MATERIALS),
+        ("500", Sector.ENERGY),
+        ("8700.0", Sector.FINANCIALS),
+        ("9999", Sector.OTHER),
+        (None, Sector.OTHER),
+        ("abc", Sector.OTHER),
+    ],
+)
+def test_icb_sector(code: object, sector: Sector) -> None:
+    from src.market.registry_loader import _icb_sector
+
+    assert _icb_sector(code) == sector
+
+
+async def test_loader_keeps_seed_sector_and_fills_other(monkeypatch: pytest.MonkeyPatch) -> None:
+    from src.market import registry_loader as rl
+    from src.market.registry_types import SymbolInfo
+
+    async def fake_vci() -> dict[str, SymbolInfo]:
+        return rl.parse_vci_listing(
+            [
+                {
+                    "symbol": "TCX",
+                    "type": "STOCK",
+                    "board": "HSX",
+                    "organName": "TCX",
+                    "icbCode2": "8700",
+                },
+                {
+                    "symbol": "HPG",
+                    "type": "STOCK",
+                    "board": "HSX",
+                    "organName": "HPG",
+                    "icbCode2": "1700",
+                },
+            ]
+        )
+
+    monkeypatch.setattr(rl, "_load_vci_listing", fake_vci)
+    seed = {"HPG": SymbolInfo("HPG", "Hòa Phát", Exchange.HOSE, Sector.MATERIALS, "x")}
+    out = await rl.RegistryLoader().load(seed)
+    assert out["TCX"].sector == Sector.FINANCIALS
+    assert out["HPG"].sector == Sector.MATERIALS and out["HPG"].key_metrics == "x"
 
 
 def test_list_by_exchange_hose(reg: SymbolRegistry) -> None:
