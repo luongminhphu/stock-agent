@@ -120,6 +120,7 @@ def create_bot() -> commands.Bot:
             _start_plan_check_scheduler(bot)  # kế hoạch nắm giữ 15:30 ICT
             _start_deriv_sim_scheduler(bot)  # giả lập HĐTL VN30, 5 phút trong giờ GD
             _start_eod_portfolio_snapshot_scheduler(bot)  # EOD P&L snapshot 15:20 ICT
+            _start_corporate_action_sync_scheduler(bot)  # sự kiện DN 17:30 ICT
             _start_outbox_worker(bot)  # outbox → Discord/AI, every 20 s (after handlers)
             _wire_feedback_loop_monitor(
                 bot
@@ -185,6 +186,7 @@ async def _register_cogs(bot: commands.Bot) -> None:
     from src.bot.commands.pretrade import PretradeCog
     from src.bot.commands.reviews import ReviewsCog
     from src.bot.commands.scheduler_trigger import SchedulerTriggerCog
+    from src.bot.commands.stats import StatsCog
     from src.bot.commands.thesis_crud import ThesisCrudCog
     from src.bot.commands.thesis_review import ThesisReviewCog
     from src.bot.commands.watchlist import WatchlistCog
@@ -203,6 +205,7 @@ async def _register_cogs(bot: commands.Bot) -> None:
     await bot.add_cog(HealthCog(bot))
     await bot.add_cog(MemoryCog(bot))
     await bot.add_cog(ReviewsCog(bot))
+    await bot.add_cog(StatsCog(bot))
     logger.info(
         "bot.cogs_loaded",
         cogs=[
@@ -220,6 +223,7 @@ async def _register_cogs(bot: commands.Bot) -> None:
             "HealthCog",
             "MemoryCog",
             "ReviewsCog",
+            "StatsCog",
         ],
     )
 
@@ -485,6 +489,14 @@ def _start_deriv_sim_scheduler(bot: commands.Bot) -> None:
 
     _keep(bot, DerivSimScheduler(bot))
     logger.info("bot.deriv_sim_scheduler.started")
+
+
+def _start_corporate_action_sync_scheduler(bot: commands.Bot) -> None:
+    """Start CorporateActionSyncScheduler — corporate actions from VCI, 17:30 ICT trading days."""
+    from src.bot.scheduler import CorporateActionSyncScheduler
+
+    _keep(bot, CorporateActionSyncScheduler(bot))
+    logger.info("bot.corporate_action_sync_scheduler.started")
 
 
 def _start_outbox_worker(bot: commands.Bot) -> None:

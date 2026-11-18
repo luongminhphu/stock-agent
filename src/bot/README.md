@@ -18,6 +18,7 @@ service or readmodel query. No business logic lives here. `bot` imports no `*.mo
 | `app.py` | Builds the bot (`OwnerOnlyTree`, `allowed_mentions` none), registers cogs (`_register_cogs`), starts subscribers and schedulers, registers outbox handlers. `close()` stops the scheduler, drains the event bus and closes the AI client (S-05). |
 | `access.py` | `is_owner`, `OwnerOnlyTree`, `OwnerOnlyView`. **Deny by default**: with `OWNER_USER_ID` empty nobody passes and startup logs `bot.access.owner_not_configured`. |
 | `commands/` | Cogs and embed builders |
+| `commands/stats.py`, `commands/stats_embeds.py` | `/baserate /drawdown /valuation /volregime /liquidity /event /seasonality /breadth` over `market.stats_service.StatsService` (`bootstrap.get_stats_service`). Embed: plain summary first (re-checked by `stats.language`), detail lines, caveats, `Unavailable` as “Chưa có dữ liệu: …”; Discord limits enforced in the pure builder |
 | `scheduler.py` | `JobSpec`s, `tasks.loop` times, `@guarded` wrappers, Discord delivery. Job bodies live in `<segment>/jobs.py`. The module docstring lists every JobSpec as `[name]` (checked by `tests/bot/test_scheduler_ordering.py`). |
 | `scheduler.OutboxWorker` | Every 20 s, every day: `platform.outbox.run_outbox_once` with the handlers registered in this process |
 | `invalidation_subscriber.py` | Outbox handler for `discord.thesis_invalidated` (needs `DISCORD_ALERT_CHANNEL_ID`) |
@@ -27,7 +28,9 @@ service or readmodel query. No business logic lives here. `bot` imports no `*.mo
 
 Scheduled jobs (ICT): see the docstring of `scheduler.py`. The thesis snapshot job
 (`thesis.snapshot`, 15:10) has its JobSpec in `market/snapshot_scheduler.py`; the scheduler is
-built in `platform.bootstrap` and started by `app._start_snapshot_scheduler`.
+built in `platform.bootstrap` and started by `app._start_snapshot_scheduler`. The corporate-action
+sync (`market.corporate_actions_sync`, 17:30) keeps its JobSpec and `@guarded` in `market/jobs.py`;
+`scheduler.CorporateActionSyncScheduler` only owns the clock and the catch-up call.
 
 ## Known gaps
 

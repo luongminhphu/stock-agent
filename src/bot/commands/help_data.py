@@ -7,6 +7,7 @@ Không chứa Discord UI logic.
 
 Categories:
     📈 market    — Market & Analysis
+    📊 stats     — Base rate & thống kê
     📋 thesis    — Thesis & Research
     🧠 decision  — Decision & Learning
     💼 portfolio — Portfolio & Watchlist
@@ -69,6 +70,58 @@ HELP_DATA: dict[str, GroupEntry] = {
             {
                 "usage": "/eod_brief",
                 "description": "Bản tin cuối Session: diễn biến ngày, phân tích Watchlist, điểm cần theo dõi ngày mai.",
+                "example": None,
+            },
+        ],
+    },
+    # -----------------------------------------------------------------------
+    # 📊 Base rate & thống kê (StatsService, không dự báo)
+    # /baserate, /drawdown, /valuation, /volregime, /liquidity, /event, /seasonality, /breadth
+    # -----------------------------------------------------------------------
+    "stats": {
+        "label": "Base rate & thống kê",
+        "emoji": "📊",
+        "colour": 0x3498DB,
+        "intro": "Thống kê lịch sử: tóm tắt trước, số liệu sau. Không phải dự báo hay khuyến nghị.",
+        "commands": [
+            {
+                "usage": "/baserate <ticker> [dieu_kien] [khung]",
+                "description": "Base rate sau một điều kiện (giảm ≥20% từ đỉnh, MA200, MA50, khối lượng, RSI).",
+                "example": "/baserate HPG dieu_kien:Giảm ≥20% từ đỉnh 250 phiên",
+            },
+            {
+                "usage": "/drawdown <ticker>",
+                "description": "Drawdown hiện tại so với lịch sử và số phiên về lại đỉnh.",
+                "example": "/drawdown FPT",
+            },
+            {
+                "usage": "/valuation <ticker>",
+                "description": "P/E so với lịch sử của chính Ticker và các mã cùng Sector.",
+                "example": "/valuation VCB",
+            },
+            {
+                "usage": "/volregime <ticker>",
+                "description": "Mức Volatility hiện tại và những gì đã xảy ra ở cùng mức.",
+                "example": "/volregime SSI",
+            },
+            {
+                "usage": "/liquidity <ticker> [gia_tri_vi_the]",
+                "description": "Liquidity: ADTV, số phiên ước tính để thoát một Position.",
+                "example": "/liquidity HPG gia_tri_vi_the:5000000000",
+            },
+            {
+                "usage": "/event <ticker> <loai>",
+                "description": "Diễn biến giá sau Quarterly earnings hoặc ngày GDKHQ.",
+                "example": "/event MWG loai:Quarterly earnings",
+            },
+            {
+                "usage": "/seasonality <ticker>",
+                "description": "Tháng và thứ trong tuần, có hiệu chỉnh kiểm định nhiều lần.",
+                "example": "/seasonality VNM",
+            },
+            {
+                "usage": "/breadth",
+                "description": "Độ rộng Market của rổ VN30: số mã trên MA50/MA200, tăng/giảm.",
                 "example": None,
             },
         ],
