@@ -7,7 +7,12 @@ session (attention + plans to watch), end of day (EOD brief → plan lights → 
 decisions). The phase defaults from ICT time; the user can switch.
 
 Panels (concurrent, one session each; a failing panel → ``partial``):
-  brief      — latest stored brief for the phase (morning for morning/session, eod for eod)
+  brief      — latest stored brief for the phase (morning for morning/session, eod for eod).
+               Since PR 2F a brief names only metrics at an extreme percentile of their own
+               history (``BriefOutput.extremes``: deterministic lines). The snapshot stores the
+               lines as text, so ``extreme_out`` reads them back into fields (metric, value,
+               side, n, period); a line it cannot read keeps only ``line``. The legacy market
+               ``sentiment`` label is returned only for pre-2F snapshots (``format="legacy"``).
   attention  — AttentionService items (alerts, overdue reviews, catalysts)
   plans      — stored plan lights of open plans, worst first
   decisions  — decisions recorded today (pre-trade advice excluded)
@@ -16,6 +21,7 @@ Panels (concurrent, one session each; a failing panel → ``partial``):
 from __future__ import annotations
 
 import asyncio
+import re
 from collections.abc import Callable
 from datetime import UTC, datetime, time, timedelta
 from typing import Any
@@ -54,10 +60,68 @@ def _strs(v: Any) -> list[str]:
     return [str(x) for x in v if x not in (None, "")]
 
 
+# ``briefing.extremes.extreme_line``: "<metric> <value>: <frequency> (≤P5|≥P95)."
+_EXTREME_LINE = re.compile(
+    r"^(?P<metric>.+?) (?P<value>[+−-]?\d+(?:,\d+)?(?:%| lần)): (?P<freq>.+) "
+    r"\((?P<band>≤P5|≥P95)\)\.$"
+)
+_EXTREME_SPAN = re.compile(
+    r"(?:trong |/)(?P<n>\d[\d.]*) phiên (?P<period>từ \d{2}/\d{4} đến \d{2}/\d{4})"
+)
+_TICKER = re.compile(r"^[A-Z0-9]{1,10}$")
+_MARKET_LABEL = "VN-Index"
+
+
+def extreme_out(line: str) -> dict[str, Any]:
+    """One stored extremes line → fields for the UI. Unreadable parts come back None."""
+    out: dict[str, Any] = {
+        "line": line,
+        "ticker": None,
+        "metric": None,
+        "value": None,
+        "side": None,
+        "band": None,
+        "frequency": None,
+        "n": None,
+        "period": None,
+    }
+    m = _EXTREME_LINE.match(line.strip())
+    if m is None:
+        return out
+    metric = m["metric"]
+    first = metric.split(" ", 1)[0]
+    ticker = "VNINDEX" if first == _MARKET_LABEL else first if _TICKER.match(first) else None
+    out.update(
+        ticker=ticker,
+        metric=metric,
+        value=m["value"],
+        side="low" if m["band"] == "≤P5" else "high",
+        band=m["band"],
+        frequency=m["freq"],
+    )
+    span = _EXTREME_SPAN.search(m["freq"])
+    if span is not None:
+        out.update(n=int(span["n"].replace(".", "")), period=span["period"])
+    return out
+
+
+def is_extremes_brief(raw: dict[str, Any]) -> bool:
+    """True for briefs built since PR 2F (extremes only, no market lean)."""
+    return "extremes" in raw or "summary_source" in raw
+
+
 def brief_out(raw: dict[str, Any] | None) -> dict[str, Any] | None:
-    """Stored AI brief → display fields. Text stays text; the frontend labels it as AI."""
+    """Stored brief → display fields. Text stays text; the frontend labels AI text as AI.
+
+    ``format`` is ``"extremes"`` for briefs built since PR 2F (the snapshot has ``extremes``
+    / ``summary_source``) and ``"legacy"`` before. ``sentiment`` is None for new briefs: the
+    brief no longer has a market lean, and the UI must not render one.
+    """
     if not raw:
         return None
+    is_new = is_extremes_brief(raw)
+    lines = _strs(raw.get("extremes"))
+    source = raw.get("summary_source")
     created = raw.get("created_at")
     if isinstance(created, str):
         try:
@@ -70,7 +134,10 @@ def brief_out(raw: dict[str, Any] | None) -> dict[str, Any] | None:
         "created_at": created,
         "headline": str(raw.get("headline") or ""),
         "summary": str(raw.get("summary") or ""),
-        "sentiment": str(raw.get("sentiment") or ""),
+        "format": "extremes" if is_new else "legacy",
+        "summary_source": source if source in ("ai", "rules") else None,
+        "extremes": [extreme_out(x) for x in lines],
+        "sentiment": None if is_new else (str(raw.get("sentiment") or "") or None),
         "key_movers": _strs(raw.get("key_movers")),
         "watchlist_alerts": _strs(raw.get("watchlist_alerts")),
         "action_items": _strs(raw.get("action_items")),

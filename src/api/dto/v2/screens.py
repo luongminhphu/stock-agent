@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict
 
@@ -138,6 +139,24 @@ class CandleOut(_Out):
     close: float
 
 
+class StoredRuleOut(_Out):
+    """A stored quantitative invalidation rule ("khi nào tôi sai?") as written."""
+
+    label: str
+    condition: dict[str, Any] | None  # stats.conditions JSON, discriminated by "type"
+
+
+class RuleCheckOut(_Out):
+    """Today's status of one invalidation rule (thesis.invalidation_rules.RuleCheck)."""
+
+    label: str
+    source: Literal["rule", "assumption"]
+    quantified: bool
+    status: Literal["triggered", "not_triggered", "unknown", "unquantified"]
+    summary: str
+    detail: list[str]
+
+
 class TickerPlanOut(_Out):
     id: int
     title: str | None
@@ -149,6 +168,9 @@ class TickerPlanOut(_Out):
     target_price: float | None
     review_by: date | None
     checked_at: datetime | None
+    invalidation_rules: list[StoredRuleOut] = []
+    # Ticker screen only, when rules are stored and the stats service is wired; else null.
+    invalidation: list[RuleCheckOut] | None = None
 
 
 class PositionOut(_Out):
@@ -184,13 +206,34 @@ class TickerScreenOut(_Out):
 # ── today screen ─────────────────────────────────────────────────────────────
 
 
+class BriefExtremeOut(_Out):
+    """One metric at an extreme percentile of its own history (read from the stored line).
+
+    ``line`` is always the full deterministic sentence; the other fields are None when the
+    line could not be read back (render ``line`` then).
+    """
+
+    line: str
+    ticker: str | None  # VNINDEX for VN-Index
+    metric: str | None  # "VN-Index lợi nhuận 20 phiên"
+    value: str | None  # display string, already formatted ("−8,5%", "2,10 lần")
+    side: Literal["low", "high"] | None  # low = <= P5, high = >= P95
+    band: Literal["≤P5", "≥P95"] | None
+    frequency: str | None  # "chỉ 12/2.450 phiên từ 01/2016 đến 11/2026 ở mức này hoặc thấp hơn"
+    n: int | None  # sessions of history
+    period: str | None  # "từ 01/2016 đến 11/2026"
+
+
 class BriefOut(_Out):
     id: int | None
     phase: str | None
     created_at: datetime | None
     headline: str
     summary: str
-    sentiment: str
+    format: Literal["extremes", "legacy"]  # extremes = built since PR 2F
+    summary_source: Literal["ai", "rules"] | None  # ai = headline/summary are the AI reading
+    extremes: list[BriefExtremeOut]
+    sentiment: str | None  # legacy snapshots only; None for new briefs (no market lean)
     key_movers: list[str]
     watchlist_alerts: list[str]
     action_items: list[str]
@@ -372,8 +415,54 @@ class AccuracyOut(_Out):
     pretrade_ignored: int | None
 
 
+class DecisionPeriodOut(_Out):
+    start: date
+    end: date
+
+
+class DecisionBenchmarkOut(_Out):
+    """The same cash flows (buy date → sell date) put into a benchmark instead."""
+
+    name: str  # VN-Index | E1VFVN30
+    available: bool
+    reason: str | None  # Vietnamese, when not available
+    n_trades: int
+    n_excluded: int
+    invested: float | None  # VND
+    trades_pnl: float | None  # VND
+    benchmark_pnl: float | None  # VND
+    trades_return: float | None  # fraction
+    benchmark_return: float | None  # fraction
+
+
+class DecisionStatsOut(_Out):
+    """Decision log of real closed trades (FIFO), ``readmodel.decision_stats``."""
+
+    available: bool
+    summary: str  # <= 2 plain sentences
+    detail: list[str]
+    warnings: list[str]
+    n: int  # closed trades
+    wins: int
+    frequency: str | None  # "x/n lệnh có lãi"
+    win_rate: float | None  # fraction
+    expectancy: float | None  # VND per trade
+    expectancy_return: float | None  # fraction per trade
+    avg_win: float | None  # VND
+    avg_loss: float | None  # VND
+    avg_hold_winners_days: float | None  # calendar days
+    avg_hold_losers_days: float | None
+    losers_held_longer: bool | None
+    period: DecisionPeriodOut | None
+    benchmarks: list[DecisionBenchmarkOut]  # [VN-Index, E1VFVN30] when available
+    unmatched_sell_qty: float
+
+
 class PlansScreenOut(_Out):
     plans: list[PlanRowOut]
     journal: list[JournalRowOut]
     tally: DecisionTallyOut
     accuracy: AccuracyOut | None
+    # Absent from the readmodel without a stats service; null when the panel failed
+    # (then "decision_stats" is in meta.partial).
+    decision_stats: DecisionStatsOut | None = None
