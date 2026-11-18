@@ -2,6 +2,7 @@
 
 - ``load_price_frames``: ``market_daily_candles`` (VCI, already adjusted by the source) ->
   ``PriceFrame`` per ticker, one query for the whole basket.
+- ``frame_from_candles``: candles from ``OHLCVService.get_candles`` -> ``PriceFrame``.
 - ``check_price_adjustment``: cross-check a stored series against ``market_corporate_actions``.
 - ``pit_from_points``: base-rate fundamentals -> point-in-time fundamentals.
 
@@ -68,6 +69,29 @@ async def load_price_frames(
         t: PriceFrame.from_records(t, recs, source=CANDLE_SOURCE, adjusted=True)
         for t, recs in rows.items()
     }
+
+
+def frame_from_candles(ticker: str, candles: Iterable[Any]) -> PriceFrame | None:
+    """Daily candles (``date, open, high, low, close, volume``) as an adjusted PriceFrame.
+
+    Bars with a missing or non-positive close are dropped (PriceFrame rejects them);
+    no usable bar -> None.
+    """
+    recs = [
+        {
+            "date": c.date,
+            "open": c.open,
+            "high": c.high,
+            "low": c.low,
+            "close": c.close,
+            "volume": c.volume,
+        }
+        for c in candles
+        if c.close and c.close > 0
+    ]
+    if not recs:
+        return None
+    return PriceFrame.from_records(ticker.upper(), recs, source=CANDLE_SOURCE, adjusted=True)
 
 
 async def load_price_frame(
