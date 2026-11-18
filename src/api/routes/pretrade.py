@@ -1,7 +1,9 @@
-"""Pre-trade check — POST /api/v1/pretrade/check (P1b).
+"""Pre-trade check — POST /api/v1/pretrade/check.
 
-Owner: api segment. Adapter mỏng: nhận lệnh dự kiến từ dashboard (form Giao dịch),
-gọi thesis.PreTradeService, trả PreTradeCheckOutput nguyên vẹn. Không có domain logic.
+Owner: api segment. Thin adapter: takes the intended order from the web UI, calls
+``thesis.PreTradeService.check_card`` and returns the Base rate card
+(``PreTradeCardResponse``). No verdict, confidence or buy/sell recommendation: the card is
+historical statistics plus deterministic risk checks. No domain logic here.
 """
 
 from __future__ import annotations
@@ -12,7 +14,6 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.ai.schemas import PreTradeCheckOutput
 from src.api.deps import (
     get_current_user_id,
     get_db,
@@ -22,6 +23,7 @@ from src.api.deps import (
     get_ticker_context_service,
 )
 from src.api.dto.common import Ticker, V1RequestModel
+from src.api.dto.v2.pretrade import PreTradeCardResponse
 from src.api.errors import hide_exc
 from src.platform.logging import get_logger
 
@@ -30,14 +32,8 @@ logger = get_logger(__name__)
 router = APIRouter(prefix="/pretrade", tags=["pretrade"])
 
 
-class PreTradeCheckResponse(PreTradeCheckOutput):
-    """PreTradeCheckOutput + advice_id (P2b) để lệnh/quyết định sau đó trỏ đúng lời khuyên."""
-
-    advice_id: int | None = None
-
-
 class PreTradeCheckRequest(V1RequestModel):
-    """Lệnh nhà đầu tư sắp đặt — AI đánh giá có nên thực hiện đúng lệnh này không."""
+    """The order the investor is about to place; the card describes it with statistics."""
 
     ticker: Ticker
     intended_action: Literal["BUY", "SELL", "REDUCE", "HOLD"] = Field(
@@ -48,8 +44,8 @@ class PreTradeCheckRequest(V1RequestModel):
 
 @router.post(
     "/check",
-    response_model=PreTradeCheckResponse,
-    summary="Kiểm tra AI trước lệnh (Mua / Bán / Giảm / Giữ)",
+    response_model=PreTradeCardResponse,
+    summary="Thẻ Base rate trước lệnh (Mua / Bán / Giảm / Giữ)",
 )
 async def pretrade_check(
     body: PreTradeCheckRequest,
@@ -59,9 +55,9 @@ async def pretrade_check(
     agent: Annotated[Any, Depends(get_pretrade_agent)],
     regime_svc: Annotated[Any, Depends(get_market_regime_service)],
     tcs: Annotated[Any, Depends(get_ticker_context_service)],
-) -> PreTradeCheckResponse:
-    """Cùng luồng với Discord /pretrade; lời khuyên được lưu DecisionLog PRETRADE_ADVICE
-    để đối chiếu adherence khi lệnh thật được ghi."""
+) -> PreTradeCardResponse:
+    """Same flow as Discord /pretrade; the card is stored as DecisionLog PRETRADE_ADVICE
+    so the order recorded afterwards can link it (``advice_id``)."""
     from src.thesis.pretrade_service import PreTradeService
 
     svc = PreTradeService(
@@ -72,7 +68,7 @@ async def pretrade_check(
         ticker_context_service=tcs,
     )
     try:
-        result = await svc.check(
+        card = await svc.check_card(
             ticker=body.ticker,
             user_id=user_id,
             intended_action=body.intended_action,
@@ -86,4 +82,11 @@ async def pretrade_check(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=hide_exc(exc, f"Không kiểm tra được {body.ticker.upper()}"),
         ) from exc
-    return PreTradeCheckResponse(**result.model_dump(), advice_id=svc.last_advice_id)
+    try:
+        return PreTradeCardResponse.from_card(card, svc.last_advice_id)
+    except Exception as exc:  # wording guard or shape mismatch: a server bug, never shown
+        logger.error("pretrade.api.card_invalid", ticker=body.ticker, error=type(exc).__name__)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=hide_exc(exc, f"Không kiểm tra được {body.ticker.upper()}"),
+        ) from exc

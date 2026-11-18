@@ -292,10 +292,10 @@ HELP_DATA: dict[str, GroupEntry] = {
             {
                 "usage": "/pretrade <ticker> [action] [quantity]",
                 "description": (
-                    "Pre-trade check cho lệnh sắp đặt (Mua / Bán / Giảm / Giữ): đối chiếu Thesis "
-                    "đang active, Signal scan, brief gần nhất, Market chung và Position "
-                    "hiện tại. Output: GO / KHÔNG NÊN cho đúng lệnh đó + vấn đề cần xử lý "
-                    "+ lộ trình điều kiện + Position sizing (khi mua)."
+                    "Thẻ Base rate cho lệnh sắp đặt (Mua / Bán / Giảm / Giữ): tóm tắt, "
+                    "thống kê lịch sử (Base rate, Drawdown, Liquidity, Volatility), các kiểm "
+                    "tra rủi ro cố định, điều kiện sai của Thesis, Position sizing (khi mua) "
+                    "và phần diễn giải. Thống kê lịch sử, không phải dự báo hay khuyến nghị."
                 ),
                 "example": "/pretrade HPG action:Bán toàn bộ quantity:1000",
             },

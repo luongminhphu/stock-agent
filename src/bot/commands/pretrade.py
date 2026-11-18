@@ -1,18 +1,21 @@
 """Pretrade command — /pretrade <ticker> [action] [quantity]
 Owner: bot segment. Adapter only — no domain logic.
 
-P1: nhà đầu tư khai báo lệnh sắp làm (Mua / Bán / Giảm / Giữ); nhãn GO / KHÔNG
-lấy từ proceed_recommendation của AI, không suy từ intended_action nữa.
+Renders the Base rate card of ``thesis.PreTradeService.check_card``: summary first, then the
+statistics, the deterministic risk checks, Thesis invalidation, sizing, the explanation and
+data warnings. No verdict, no confidence score and no buy/sell label: the card is historical
+statistics, not a forecast or a recommendation.
 """
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 import discord
 from discord import app_commands
 
-from src.ai.schemas import AlignmentStatus, ResolutionCategory, TradeDecision
+from src.ai.schemas import TradeDecision
 from src.bot.commands.base import BaseCog
 from src.platform.bootstrap import (
     get_market_regime_service,
@@ -24,56 +27,48 @@ from src.platform.logging import get_logger
 
 logger = get_logger(__name__)
 
-_ACTION_LABEL: dict[TradeDecision, str] = {
-    TradeDecision.BUY: "BUY",
-    TradeDecision.SELL: "SELL",
-    TradeDecision.REDUCE: "GI\u1ea2M",
-    TradeDecision.HOLD: "GI\u1eee",
+FOOTER = "Thống kê lịch sử · không phải dự báo hay khuyến nghị"
+BLOCK_TITLE = "⛔ Cần xem lại trước khi đặt lệnh"
+
+# Discord embed limits (https://discord.com/developers/docs/resources/message#embed-limits).
+TITLE_LIMIT = 256
+DESCRIPTION_LIMIT = 4096
+FIELD_VALUE_LIMIT = 1024
+MAX_FIELDS = 25
+TOTAL_LIMIT = 6000
+_TOTAL_BUDGET = TOTAL_LIMIT - 100  # headroom for rounding of the clamp marker
+
+_ACTION_LABEL: dict[str, str] = {
+    TradeDecision.BUY: "Mua",
+    TradeDecision.SELL: "Bán",
+    TradeDecision.REDUCE: "Giảm",
+    TradeDecision.HOLD: "Giữ",
 }
 
-_PROCEED_META: dict[bool, dict[str, Any]] = {
-    True: {"emoji": "\u2705", "label": "GO", "color": discord.Color.green()},
-    False: {"emoji": "\u274c", "label": "KH\u00d4NG N\u00caN", "color": discord.Color.red()},
+_STAT_TITLE: dict[str, str] = {
+    "baserate": "📊 Base rate",
+    "drawdown": "📉 Drawdown",
+    "liquidity": "💧 Liquidity",
+    "vol_regime": "🌡️ Volatility",
 }
 
 _ACTION_CHOICES = [
-    app_commands.Choice(name="Mua (m\u1edf / Mua th\u00eam)", value="BUY"),
-    app_commands.Choice(name="B\u00e1n to\u00e0n b\u1ed9", value="SELL"),
-    app_commands.Choice(name="Gi\u1ea3m t\u1ef7 tr\u1ecdng", value="REDUCE"),
-    app_commands.Choice(name="Gi\u1eef (x\u00e1c nh\u1eadn \u0111ang n\u1eafm)", value="HOLD"),
+    app_commands.Choice(name="Mua (mở / Mua thêm)", value="BUY"),
+    app_commands.Choice(name="Bán toàn bộ", value="SELL"),
+    app_commands.Choice(name="Giảm tỷ trọng", value="REDUCE"),
+    app_commands.Choice(name="Giữ (xác nhận đang nắm)", value="HOLD"),
 ]
-
-_ALIGNMENT_ICON: dict[AlignmentStatus, str] = {
-    AlignmentStatus.ALIGNED: "\u2705",
-    AlignmentStatus.NEUTRAL: "\u27a1\ufe0f",
-    AlignmentStatus.MISALIGNED: "\u26a0\ufe0f",
-}
-
-_CATEGORY_ICON: dict[ResolutionCategory, str] = {
-    ResolutionCategory.THESIS_CONFLICT: "\U0001f4cb",
-    ResolutionCategory.RISK_LIMIT: "\U0001f6a8",
-    ResolutionCategory.TIMING: "\U0001f4b0",
-    ResolutionCategory.MARKET_CONDITION: "\U0001f4ca",
-    ResolutionCategory.PORTFOLIO_BALANCE: "\U0001f30d",
-}
-
-_PRIORITY_BADGE = {
-    "BLOCKING": "[P1]",
-    "HIGH": "[P2]",
-    "MEDIUM": "[P3]",
-    "LOW": "[P4]",
-}
 
 
 class PretradeCog(BaseCog):
     @app_commands.command(
         name="pretrade",
-        description="Cross-check Thesis, Signal, brief tr\u01b0\u1edbc khi v\u00e0o l\u1ec7nh",
+        description="Thẻ Base rate trước khi đặt lệnh (thống kê lịch sử, không khuyến nghị)",
     )
     @app_commands.describe(
         ticker="Ticker, VD: VCB",
-        action="L\u1ec7nh s\u1eafp \u0111\u1eb7t (m\u1eb7c \u0111\u1ecbnh: Mua)",
-        quantity="S\u1ed1 l\u01b0\u1ee3ng d\u1ef1 ki\u1ebfn (c\u1ed5 phi\u1ebfu), tu\u1ef3 ch\u1ecdn",
+        action="Lệnh sắp đặt (mặc định: Mua)",
+        quantity="Số lượng dự kiến (cổ phiếu), tuỳ chọn",
     )
     @app_commands.choices(action=_ACTION_CHOICES)
     async def pretrade(
@@ -99,115 +94,113 @@ class PretradeCog(BaseCog):
                     market_regime_service=get_market_regime_service(),
                     ticker_context_service=get_ticker_context_service(),
                 )
-                result = await svc.check(
+                card = await svc.check_card(
                     ticker=ticker,
                     user_id=user_id,
                     intended_action=intended_action,
                     quantity=quantity,
                 )
         except Exception as exc:
-            logger.error("pretrade.command.error", ticker=ticker, error=str(exc))
+            logger.error("pretrade.command.error", ticker=ticker, error=type(exc).__name__)
             await self.send_error(
                 interaction,
-                title="Pre-trade check th\u1ea5t b\u1ea1i",
-                description=f"Kh\u00f4ng th\u1ec3 ph\u00e2n t\u00edch `{ticker.upper()}`.\n`{exc}`",
+                title="Pre-trade check thất bại",
+                description=f"Không lấy được thẻ Base rate cho `{ticker.upper()[:20]}`.",
             )
             return
 
-        embed = _build_pretrade_embed(result)
+        embed = build_card_embed(card)
         await interaction.followup.send(embed=embed, ephemeral=False)
 
 
-def _clamp(text: str, limit: int = 1000) -> str:
-    """Clamp embed field value dưới Discord 1024-char limit, cắt theo dòng cuối."""
+def _clamp(text: str, limit: int = FIELD_VALUE_LIMIT - 24) -> str:
+    """Clamp to ``limit`` characters, cutting at the last line break when one is close."""
     if len(text) <= limit:
         return text
-    cut = text[:limit]
+    cut = text[: max(limit - 1, 0)]
     last_nl = cut.rfind("\n")
     if last_nl > limit - 200:
         cut = cut[:last_nl]
     return cut.rstrip() + "…"
 
 
-def _build_pretrade_embed(result: Any) -> discord.Embed:
-    """Build Discord embed from PreTradeCheckOutput (current schema)."""
-    # P1: nhãn theo proceed_recommendation; intended_action chỉ để hiển thị lệnh.
-    meta = _PROCEED_META[bool(result.proceed_recommendation)]
-    action_label = _ACTION_LABEL.get(result.intended_action, str(result.intended_action))
-    conf_bar = "\u2588" * round(result.confidence * 10) + "\u2591" * (
-        10 - round(result.confidence * 10)
-    )
+def _first_sentences(text: str, n: int = 2) -> str:
+    """At most ``n`` sentences (decimal commas in numbers, so a period ends a sentence)."""
+    parts = [p for p in re.split(r"(?<=[.!?])\s+", text.strip()) if p]
+    return " ".join(parts[:n])
 
-    # verdict (BULLISH/BEARISH/…) shown in title alongside intended_action label
-    verdict_str = result.verdict.value if hasattr(result.verdict, "value") else str(result.verdict)
+
+def _bullets(lines: list[str]) -> str:
+    return "\n".join(f"• {line}" for line in lines if line)
+
+
+def _stat_value(section: Any) -> str:
+    if not section.available:
+        return f"Chưa có dữ liệu: {section.reason or 'chưa tính được.'}"
+    lines = list(section.detail) or [section.summary]
+    return _bullets(lines)
+
+
+def _card_fields(card: Any) -> list[tuple[str, str]]:
+    """(name, value) pairs in display order; empty sections are skipped."""
+    fields: list[tuple[str, str]] = []
+
+    for kind, title in _STAT_TITLE.items():
+        section = card.stats.get(kind)
+        if section is not None:
+            fields.append((title, _stat_value(section)))
+
+    blocks = [r.message for r in card.risk_checks if r.level == "block"]
+    if blocks:
+        fields.append((BLOCK_TITLE, _bullets(blocks)))
+
+    notes = [r.message for r in card.risk_checks if r.level != "block"]
+    if notes:
+        fields.append(("⚠️ Kiểm tra rủi ro", _bullets(notes)))
+
+    if card.invalidation:
+        fields.append(
+            ("📋 Thesis · điều kiện sai", _bullets([c.summary for c in card.invalidation]))
+        )
+
+    if card.sizing_note:
+        fields.append(("💰 Position sizing", card.sizing_note))
+
+    expl = card.explanation
+    source = "AI diễn giải các con số" if expl.source == "ai" else "Tóm tắt từ số liệu"
+    expl_lines = [expl.summary, *(f"• {p}" for p in expl.points if p)]
+    fields.append((f"🧠 Diễn giải · {source}", "\n".join(x for x in expl_lines if x)))
+
+    warnings = [w for s in card.stats.values() if s.available for w in s.warnings]
+    if warnings:
+        fields.append(("❕ Lưu ý về dữ liệu", _bullets(list(dict.fromkeys(warnings)))))
+    return [(name, value) for name, value in fields if value.strip()]
+
+
+def build_card_embed(card: Any) -> discord.Embed:
+    """Discord embed of a ``BaseRateCard``; always within Discord's embed limits."""
+    action = _ACTION_LABEL.get(card.intended_action, str(card.intended_action))
+    qty = f" {card.quantity:,} cp".replace(",", ".") if card.quantity else ""
+    title = f"Pre-trade · {action}{qty} {card.ticker}"
+    color = discord.Color.gold() if card.blocking else discord.Color.blurple()
 
     embed = discord.Embed(
-        title=(
-            f"{meta['emoji']} {action_label} {result.ticker}: {meta['label']}"
-            f" \u00b7 c\u1ed5 phi\u1ebfu {verdict_str}"
-        ),
-        description=_clamp(result.risk_summary, 4000),
-        color=meta["color"],
+        title=_clamp(title, TITLE_LIMIT),
+        description=_clamp(_first_sentences(card.summary), DESCRIPTION_LIMIT),
+        color=color,
     )
+    embed.set_footer(text=FOOTER)
 
-    # Overall alignment
-    align_icon = _ALIGNMENT_ICON.get(result.alignment, "\u2753")
-    embed.add_field(
-        name="\ud83d\udcca \u0110\u1ed3ng thu\u1eadn",
-        value=f"{align_icon} **Thesis alignment**: {result.alignment.value}",
-        inline=False,
-    )
-
-    # Blocking issues
-    if result.blocking_issues:
-        embed.add_field(
-            name="\u26a0\ufe0f V\u1ea5n \u0111\u1ec1 c\u1ea7n x\u1eed l\u00fd",
-            value=_clamp("\n".join(f"\u2022 {c}" for c in result.blocking_issues)),
-            inline=False,
-        )
-
-    # Resolution steps — khi AI không khuyến nghị thực hiện lệnh
-    resolution_steps = result.resolution_steps or []
-    if resolution_steps and not result.proceed_recommendation:
-        steps = sorted(
-            resolution_steps,
-            key=lambda s: (
-                list(_PRIORITY_BADGE.keys()).index(s.priority)
-                if s.priority in _PRIORITY_BADGE
-                else 99
-            ),
-        )
-        lines: list[str] = []
-        for step in steps:
-            cat_icon = _CATEGORY_ICON.get(step.category, "\u2022")
-            badge = _PRIORITY_BADGE.get(step.priority, "[P?]")
-            lines.append(
-                f"`{badge}` {cat_icon} **{step.issue}**"
-                f"\n\u00a0\u00a0\u00a0\u00a0\u21b3 {step.resolution}"
-            )
-        embed.add_field(
-            name="\U0001f5fa\ufe0f L\u1ed9 tr\u00ecnh \u2192 GO",
-            value=_clamp("\n".join(lines)),
-            inline=False,
-        )
-
-    # Thesis alignment note
-    if result.thesis_alignment_note:
-        embed.add_field(
-            name="\U0001f4cb Thesis",
-            value=_clamp(result.thesis_alignment_note),
-            inline=False,
-        )
-
-    # Sizing note
-    if result.sizing_note:
-        embed.add_field(
-            name="\U0001f4b0 Sizing",
-            value=_clamp(result.sizing_note, 500),
-            inline=False,
-        )
-
-    embed.set_footer(
-        text=f"Confidence: {conf_bar} {result.confidence:.0%}  \u00b7  stock-agent pre-trade"
-    )
+    fields = _card_fields(card)[:MAX_FIELDS]
+    # Shrink every value until the whole embed fits, then drop trailing fields if needed.
+    for cap in (FIELD_VALUE_LIMIT - 24, 700, 450, 300):
+        size = len(embed) + sum(len(n) + len(_clamp(v, cap)) for n, v in fields)
+        if size <= _TOTAL_BUDGET:
+            break
+    while fields and len(embed) + sum(len(n) + len(_clamp(v, cap)) for n, v in fields) > (
+        _TOTAL_BUDGET
+    ):
+        fields.pop()
+    for name, value in fields:
+        embed.add_field(name=_clamp(name, TITLE_LIMIT), value=_clamp(value, cap), inline=False)
     return embed
