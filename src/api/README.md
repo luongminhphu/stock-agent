@@ -58,6 +58,27 @@ Envelope `{data, meta}` and error contract live in `dto/v2/__init__.py`; DTOs in
 | `GET /screens/ticker/{ticker}` | `routes/v2_screens.py` | `ticker_screen.TickerScreenQuery` (6 panels; unknown ticker → 404 `TICKER_NOT_FOUND`) |
 | `GET /screens/board` | `routes/v2_screens.py` | `board_screen.BoardScreenQuery` (panels `board` + `plans`, one session each; `partial`: plans, quotes) |
 
+### /api/v2/stats (precedent statistics, `routes/v2_stats.py`)
+
+Read-only; every route calls one `market.stats_service.StatsService` method
+(`deps.get_stats_service`) and maps the `src.stats` result with `dto/v2/stats.py`. Body inside
+the envelope: `{summary (≤ 2 sentences, checked by stats.language), detail[], data{typed
+numbers, fractions}, warnings[], unavailable[{field, reason}]}`; a fully unavailable analysis
+is 200 with `data: null`. Tickers are upper-cased and checked against the registry (market
+indexes allowed; unknown → 404 `TICKER_NOT_FOUND`), ≤ 50 tickers, ≤ 200 trades; 5xx via
+`hide_exc` (`STATS_FAILED`).
+
+| Route | Service method |
+|---|---|
+| `GET /stats/{ticker}/baserate?condition=<json>&horizons=5,20,60,250` | `baserate` (no condition → preset `price_vs_ma` 200 above, `data.default_condition=true`; bad JSON/condition → 422 `INVALID_CONDITION`) |
+| `GET /stats/{ticker}/drawdown`, `/valuation`, `/volregime`, `/seasonality` | `drawdown`, `valuation`, `vol_regime`, `seasonality` |
+| `GET /stats/{ticker}/liquidity?position_value=` | `liquidity` |
+| `GET /stats/{ticker}/event?kind=earnings\|ex_date` | `event_study` |
+| `GET /stats/breadth?tickers=` | `breadth` (default VN30 list) |
+| `GET /stats/extremes?tickers=` | `extremes` (VN-Index always included) |
+| `POST /stats/portfolio` `{holdings: {ticker: value}}` | `portfolio` |
+| `POST /stats/decisions` `{trades: [...]}` | `decisions` (from the owner's own trades: PR 2G) |
+
 Writes from `/app` (buy/sell, plans, derivatives positions, simulator, watchlist) use the
 `/api/v1/*` routes.
 
