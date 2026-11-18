@@ -97,8 +97,10 @@ async def test_pretrade_check_returns_card_shape(bootstrapped_client):
     assert body["advice_id"] == 123 and body["intended_action"] == "SELL"
     assert set(body["stats"]) == {"baserate", "drawdown", "liquidity", "vol_regime"}
     for s in body["stats"].values():
-        assert set(s) == {"summary", "detail", "warnings", "available", "reason"}
+        assert set(s) == {"kind", "summary", "detail", "warnings", "available", "reason", "data"}
     assert body["stats"]["drawdown"] == {
+        "kind": "drawdown",
+        "data": {},
         "summary": "",
         "detail": [],
         "warnings": [],

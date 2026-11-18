@@ -11,7 +11,7 @@ from __future__ import annotations
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import Field
+from pydantic import Field, ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.api.deps import (
@@ -74,7 +74,13 @@ async def pretrade_check(
             intended_action=body.intended_action,
             quantity=body.quantity,
         )
-    except ValueError as exc:
+    except ValidationError as exc:  # internal model error: never echo pydantic text
+        logger.error("pretrade.api.invalid_model", ticker=body.ticker, error=type(exc).__name__)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=hide_exc(exc, f"Không kiểm tra được {body.ticker.upper()}"),
+        ) from exc
+    except ValueError as exc:  # domain validation, Vietnamese message written by the service
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     except Exception as exc:
         logger.error("pretrade.api.error", ticker=body.ticker, error=str(exc))

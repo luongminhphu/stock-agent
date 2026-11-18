@@ -29,11 +29,13 @@ class _Out(BaseModel):
 
 
 class StatOut(_Out):
+    kind: str = ""
     summary: str = ""
     detail: list[str] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
     available: bool
     reason: str | None = None  # why the statistic is unavailable (Vietnamese)
+    data: dict[str, Any] = Field(default_factory=dict)  # numbers: n, P10/P50/P90, baseline…
 
     _summary = field_validator("summary")(_plain)
     _lists = field_validator("detail", "warnings")(_plain_all)
@@ -97,8 +99,10 @@ class PreTradeCardResponse(_Out):
         def stat(kind: str) -> dict[str, Any]:
             s = card.stats.get(kind)
             if s is None:
-                return {"available": False, "reason": "Chưa có dữ liệu."}
+                return {"kind": kind, "available": False, "reason": "Chưa có dữ liệu."}
             return {
+                "kind": kind,
+                "data": dict(getattr(s, "data", None) or {}),
                 "summary": s.summary,
                 "detail": list(s.detail),
                 "warnings": list(s.warnings),
