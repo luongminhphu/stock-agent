@@ -17,10 +17,6 @@ class _PnlStub:
 
 @pytest.mark.asyncio
 async def test_api_briefing_service_has_full_context(monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    from src.ai.memory.investor_profile import InvestorProfileService
-    from src.ai.memory.lesson_service import LessonService
-    from src.thesis.service import ThesisService
-
     monkeypatch.setattr(bootstrap, "get_pnl_service_class", lambda: _PnlStub)
     quotes, agent = object(), object()
 
@@ -28,8 +24,6 @@ async def test_api_briefing_service_has_full_context(monkeypatch) -> None:  # ty
         session=AsyncMock(), quote_svc=quotes, briefing_agent=agent
     )
 
-    assert svc._quote_service is quotes and svc._agent is agent
-    assert isinstance(svc._pnl_service, _PnlStub) and svc._pnl_service.quote_service is quotes
-    assert isinstance(svc._thesis_service, ThesisService)
-    assert svc._lesson_service is LessonService
-    assert isinstance(svc._investor_profile_service, InvestorProfileService)
+    # PR 2F: the brief only reads StatsService.extremes; the full-context collaborators are
+    # still wired by bootstrap but ignored by BriefingService.
+    assert svc._agent is agent and svc._session is not None

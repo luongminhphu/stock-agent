@@ -1,86 +1,88 @@
-"""Unit tests for briefing.formatter.
+"""Unit tests for briefing.formatter (PR 2F: title, headline, summary, extremes only).
 
 Pure string tests — no DB, no HTTP.
 """
 
 from __future__ import annotations
 
-from src.ai.schemas import BriefOutput, MarketSentiment
-from src.briefing.formatter import format_brief, format_eod_brief, format_morning_brief
+from src.ai.schemas import (
+    ActionPriority,
+    BriefOutput,
+    MarketSentiment,
+    PrioritizedAction,
+    WatchlistTickerSummary,
+)
+from src.briefing.formatter import (
+    EXTREMES_HEADER,
+    build_brief_pages,
+    format_brief,
+    format_eod_brief,
+    format_morning_brief,
+)
+
+LINE = (
+    "VN-Index lợi nhuận 20 phiên −8,5%: chỉ 12/2.450 phiên từ 01/2016 đến 11/2026 ở mức này "
+    "hoặc thấp hơn (≤P5)."
+)
 
 
-def _brief(sentiment: MarketSentiment = MarketSentiment.MIXED) -> BriefOutput:
-    return BriefOutput(
-        headline="VN-Index +0.5% trong phiên sáng",
-        sentiment=sentiment,
-        summary="Thị trường giao dịch thận trọng. Nhóm ngân hàng dẫn dắt.",
-        key_movers=["VCB", "TCB"],
+def _brief(**kw: object) -> BriefOutput:
+    data: dict[str, object] = {
+        "headline": "VN-Index ở mức thấp hiếm gặp",
+        "summary": "Lợi nhuận 20 phiên của VN-Index thấp hơn gần như mọi giai đoạn trước.",
+        "extremes": [LINE],
+    }
+    data.update(kw)
+    return BriefOutput.model_validate(data)
+
+
+def test_renders_headline_summary_and_extremes_section() -> None:
+    text = format_brief(_brief())
+    assert "**VN-Index ở mức thấp hiếm gặp**" in text
+    assert "thấp hơn gần như mọi giai đoạn" in text
+    assert f"**\U0001f4cf {EXTREMES_HEADER}**" in text
+    assert f"• {LINE}" in text
+
+
+def test_legacy_verdict_fields_are_not_rendered() -> None:
+    brief = _brief(
+        sentiment=MarketSentiment.BULLISH,
+        key_movers=["VCB"],
         watchlist_alerts=["HPG vượt MA20"],
         action_items=["Review HPG thesis"],
+        portfolio_summary=["VCB nên chốt lời"],
+        prioritized_actions=[
+            PrioritizedAction(
+                ticker="HPG",
+                priority=ActionPriority.ACT_TODAY,
+                action="Mua thêm HPG",
+                rationale="Bullish",
+            )
+        ],
+        ticker_summaries=[WatchlistTickerSummary(ticker="FPT", signal="bearish", one_line="x")],
+    )
+    text = "\n".join(build_brief_pages(brief, "Morning Brief"))
+    for stale in ("Bullish", "VCB", "MA20", "Review HPG", "chốt lời", "Mua thêm", "FPT", "🟢"):
+        assert stale not in text
+
+
+def test_nothing_extreme_renders_one_sentence() -> None:
+    brief = BriefOutput(headline="Không có chỉ số nào ở mức cực đoan so với lịch sử.")
+    text = format_brief(brief, brief_type="Morning Brief")
+    assert text == (
+        "**\U0001f4c8 Morning Brief**\n\n**Không có chỉ số nào ở mức cực đoan so với lịch sử.**"
     )
 
 
-def test_format_brief_contains_headline():
-    text = format_brief(_brief())
-    assert "VN-Index" in text
+def test_labels_and_title_case() -> None:
+    assert "Morning Brief" in format_morning_brief(_brief())
+    assert "EOD Brief" in format_eod_brief(_brief())
+    assert format_brief(_brief()).startswith("**\U0001f4c8 Brief**")
 
 
-def test_format_brief_contains_summary():
-    text = format_brief(_brief())
-    assert "Nhóm ngân hàng" in text
-
-
-def test_format_brief_contains_key_movers():
-    text = format_brief(_brief())
-    assert "VCB" in text
-    assert "TCB" in text
-
-
-def test_format_brief_contains_watchlist_section():
-    text = format_brief(_brief())
-    assert "Watchlist" in text
-    assert "HPG" in text
-
-
-def test_format_brief_contains_action_items():
-    text = format_brief(_brief())
-    assert "Action Items" in text or "action" in text.lower()
-    assert "Review HPG" in text
-
-
-def test_format_brief_risk_on_emoji():
-    text = format_brief(_brief(MarketSentiment.RISK_ON))
-    assert "🟢" in text
-
-
-def test_format_brief_risk_off_emoji():
-    text = format_brief(_brief(MarketSentiment.RISK_OFF))
-    assert "🔴" in text
-
-
-def test_format_brief_uncertain_emoji():
-    text = format_brief(_brief(MarketSentiment.UNCERTAIN))
-    assert "❓" in text
-    assert "`Uncertain`" in text
-
-
-def test_format_morning_brief_label():
-    text = format_morning_brief(_brief())
-    assert "Morning Brief" in text
-
-
-def test_format_eod_brief_label():
-    text = format_eod_brief(_brief())
-    assert "EOD Brief" in text
-
-
-def test_format_brief_empty_sections():
-    brief = BriefOutput(
-        headline="Flat day",
-        sentiment=MarketSentiment.MIXED,
-        summary="Không có gì đặc biệt.",
-    )
-    text = format_brief(brief)
-    assert "Flat day" in text
-    # Empty sections should not produce empty bullet blocks
-    assert "\u2022" not in text
+def test_long_extremes_section_is_paged_without_loss() -> None:
+    brief = _brief(extremes=[f"{LINE} #{i}" for i in range(60)])
+    pages = build_brief_pages(brief, "EOD Brief", page_limit=1500)
+    assert len(pages) > 1 and all(len(p) <= 1500 for p in pages)
+    joined = "".join(pages)  # an oversized section is hard-split, never dropped
+    assert all(f"#{i}" in joined for i in range(60))

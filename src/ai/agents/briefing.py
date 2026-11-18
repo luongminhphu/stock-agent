@@ -1,346 +1,131 @@
-"""BriefingAgent — AI agent for morning and EOD brief generation.
+"""BriefingAgent — reads the briefing's extremes section in plain Vietnamese.
 
 Owner: ai segment.
 Callers: briefing.BriefingService.
 
-This agent is a thin wrapper around the AI client. It:
-- builds prompts via ai/prompts/brief.py
-- calls the AI client with the appropriate schema
-- optionally calls PortfolioRiskNarratorAgent and attaches result to
-  BriefOutput.portfolio_narrative (when portfolio_note is provided)
-- logs interaction to ai.memory (Layer 2) after every call
-- returns structured BriefOutput
+PR 2F (owner direction 18/11/2026): the brief mentions only metrics at an extreme percentile
+of their own history (<= P5 or >= P95), with n and the data period. The agent no longer
+returns a market sentiment, ticker signals or prioritized actions; it reads the deterministic
+lines passed as plain data and returns a ``BriefExtremesExplanation``. Every string goes
+through ``stats.language``: a forecast or a recommendation triggers one retry with a stricter
+instruction, then the text is dropped (``None``, logged as ``ai.briefing.language_rejected``)
+so the caller keeps its deterministic lines.
 
 No business logic, no DB access, no Discord formatting.
 """
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
 from src.ai.client import AIClient
-from src.ai.prompts.brief import (
-    SYSTEM_PROMPT,
-    build_eod_prompt,
-    build_morning_prompt,
-)
-from src.ai.schemas import BriefOutput
-from src.ai.schemas._base import PortfolioRiskNote
+from src.ai.prompts.brief import SPEC, STRICT_RETRY_RULE, SYSTEM_PROMPT, build_extremes_prompt
+from src.ai.schemas import BriefExtremesExplanation
 from src.platform.logging import get_logger
+from src.stats.common import MAX_SUMMARY_SENTENCES
+from src.stats.language import count_sentences, find_forbidden
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
-    from src.ai.agents.portfolio_risk_narrator import (
-        PortfolioRiskNarratorAgent,
-    )
-    from src.ai.schemas.portfolio_signals import RankedSignal, RiskAlert
-
 logger = get_logger(__name__)
+
+_MAX_ATTEMPTS = 2  # first answer + one stricter retry
+
+
+def explanation_problems(explanation: BriefExtremesExplanation) -> list[str]:
+    """Why an explanation cannot be shown (empty list = acceptable)."""
+    problems: list[str] = []
+    for text in (explanation.headline, explanation.summary):
+        for name in find_forbidden(text):
+            if name not in problems:
+                problems.append(name)
+    if count_sentences(explanation.headline) > 1:
+        problems.append("tiêu đề dài hơn 1 câu")
+    if count_sentences(explanation.summary) > MAX_SUMMARY_SENTENCES:
+        problems.append(f"tóm tắt dài hơn {MAX_SUMMARY_SENTENCES} câu")
+    return problems
 
 
 class BriefingAgent:
-    """Generates morning and EOD briefs via AI.
+    """Explains the extremes section of a brief.
 
     Args:
-        client:   Injected AIClient with retry/circuit-breaker.
-        narrator: Optional PortfolioRiskNarratorAgent. When provided and
-                  portfolio_note is passed to brief methods, the narrator
-                  runs after AI parse and populates
-                  BriefOutput.portfolio_narrative. Graceful degrade: if
-                  narrator is None or narrate() fails, portfolio_narrative
-                  stays None and the brief pipeline is unaffected.
+        client:   Injected AIClient with retry/circuit-breaker/budget.
+        narrator: Ignored since PR 2F (the brief no longer carries a portfolio narrative);
+                  accepted so existing wiring keeps working.
     """
 
-    def __init__(
-        self,
-        client: AIClient,
-        narrator: PortfolioRiskNarratorAgent | None = None,
-    ) -> None:
+    def __init__(self, client: AIClient, narrator: Any = None) -> None:  # noqa: ARG002
         self._client = client
-        self._narrator = narrator
 
-    async def morning_brief(
+    async def explain_extremes(
         self,
-        market_context: str,
-        watchlist_tickers: list[str],
-        extra_context: str = "",
-        portfolio_context: str = "",
-        thesis_context: str = "",
-        past_lessons: str = "",
-        investor_profile: str = "",
-        feedback_summary: str = "",
-        # Portfolio risk narrator params (optional, backward-compat)
-        portfolio_note: PortfolioRiskNote | None = None,
-        ranked_signals: list[RankedSignal] | None = None,
-        risk_alerts: list[RiskAlert] | None = None,
-        stress_impact_note: str = "",
-        portfolio_date: str = "",
-        # Memory wiring params (optional, backward-compat)
+        facts: Mapping[str, Any],
+        *,
         session: AsyncSession | None = None,
         user_id: str | None = None,
-        trigger: str = "morning_brief",
-    ) -> BriefOutput:
-        """Generate a morning brief for the given watchlist and market context.
+    ) -> BriefExtremesExplanation | None:
+        """Plain-language reading of ``facts``; None when every attempt was rejected.
 
-        Args:
-            market_context:    Market data string (quotes, indices, news summary).
-            watchlist_tickers: List of ticker symbols in the user's watchlist.
-            extra_context:     Optional free-form additional context.
-            portfolio_context: Optional portfolio P&L snapshot string.
-            thesis_context:    Optional active thesis summary string.
-            past_lessons:      Optional formatted lesson history from LessonService.
-            investor_profile:  Optional pre-rendered investor profile block from
-                               ContextBuilder.render_for_agent(). When provided,
-                               the AI personalises prioritized_actions against the
-                               investor's risk appetite, avoid list, and patterns.
-            feedback_summary:  Optional feedback calibration string from
-                               BriefingService._build_feedback_context(). When
-                               provided, the AI adjusts action count and specificity
-                               based on the user's historical acted_rate. Does not
-                               override risk_appetite from investor_profile.
-            portfolio_note:    Optional PortfolioRiskNote (rule-based pre-computed
-                               portfolio context). When provided and narrator is
-                               injected, triggers PortfolioRiskNarratorAgent and
-                               attaches result to BriefOutput.portfolio_narrative.
-            ranked_signals:    Optional top signals to pass to narrator context.
-            risk_alerts:       Optional risk alerts to pass to narrator context.
-            stress_impact_note: Optional stress test portfolio impact note.
-            portfolio_date:    YYYY-MM-DD for narrator snapshot labelling.
-            session:           Optional AsyncSession for memory logging.
-            user_id:           Optional user_id for memory logging.
-            trigger:           Trigger label for episodic log (default: morning_brief).
+        AI transport errors (timeout, budget, circuit open, unparsable JSON) propagate: the
+        caller decides the fallback.
         """
-        prompt = build_morning_prompt(
-            market_context=market_context,
-            watchlist_tickers=watchlist_tickers,
-            extra_context=extra_context,
-            portfolio_context=portfolio_context,
-            thesis_context=thesis_context,
-            past_lessons=past_lessons,
-            investor_profile=investor_profile,
-            feedback_summary=feedback_summary,
-        )
-        logger.debug(
-            "briefing_agent.morning_brief.calling_ai",
-            ticker_count=len(watchlist_tickers),
-            has_portfolio=bool(portfolio_context),
-            has_thesis=bool(thesis_context),
-            has_lessons=bool(past_lessons),
-            has_investor_profile=bool(investor_profile),
-            has_feedback_summary=bool(feedback_summary),
-            has_portfolio_note=bool(portfolio_note),
-        )
-        result: BriefOutput = await self._client.chat(
-            system_prompt=SYSTEM_PROMPT,
-            user_prompt=prompt,
-            response_schema=BriefOutput,
-            max_tokens=AIClient.COMPLEX_MAX_TOKENS,
-        )
-        logger.info(
-            "briefing_agent.morning_brief.done",
-            sentiment=getattr(result, "sentiment", None),
-            action_count=len(getattr(result, "prioritized_actions", []) or []),
-        )
-
-        # --- Portfolio risk narrative (optional enrichment) ---
-        await _attach_portfolio_narrative(
-            result=result,
-            narrator=self._narrator,
-            portfolio_note=portfolio_note,
-            ranked_signals=ranked_signals,
-            risk_alerts=risk_alerts,
-            stress_impact_note=stress_impact_note,
-            portfolio_date=portfolio_date,
-        )
-
-        # --- Memory: log interaction (Layer 2) ---
-        await _log_brief_interaction(
-            session=session,
-            user_id=user_id,
-            result=result,
-            tickers=watchlist_tickers,
-            trigger=trigger,
-            agent_type="briefing",
-        )
-
-        return result
-
-    async def eod_brief(
-        self,
-        market_context: str,
-        watchlist_tickers: list[str],
-        extra_context: str = "",
-        portfolio_context: str = "",
-        thesis_context: str = "",
-        past_lessons: str = "",
-        investor_profile: str = "",
-        feedback_summary: str = "",
-        # Portfolio risk narrator params (optional, backward-compat)
-        portfolio_note: PortfolioRiskNote | None = None,
-        ranked_signals: list[RankedSignal] | None = None,
-        risk_alerts: list[RiskAlert] | None = None,
-        stress_impact_note: str = "",
-        portfolio_date: str = "",
-        # Memory wiring params (optional, backward-compat)
-        session: AsyncSession | None = None,
-        user_id: str | None = None,
-    ) -> BriefOutput:
-        """Generate an end-of-day brief.
-
-        EOD brief injects the same context blocks as morning_brief so the
-        AI can review portfolio alignment, detect thesis stop_loss breaches
-        for the next session, and personalise the recap via investor profile
-        and past lessons.
-
-        Args:
-            market_context:    EOD market data string (closing quotes, session recap).
-            watchlist_tickers: List of ticker symbols in the user's watchlist.
-            extra_context:     Optional free-form additional context.
-            portfolio_context: Optional portfolio P&L snapshot string.
-            thesis_context:    Optional active thesis summary string.
-            past_lessons:      Optional formatted lesson history from LessonService.
-            investor_profile:  Optional pre-rendered investor profile block.
-            feedback_summary:  Optional feedback calibration string. Same semantics
-                               as morning_brief — adjusts action specificity only,
-                               never overrides investor_profile constraints.
-            portfolio_note:    Optional PortfolioRiskNote. Same semantics as
-                               morning_brief — triggers narrator when provided.
-            ranked_signals:    Optional top signals for narrator context.
-            risk_alerts:       Optional risk alerts for narrator context.
-            stress_impact_note: Optional stress test portfolio impact note.
-            portfolio_date:    YYYY-MM-DD for narrator snapshot labelling.
-            session:           Optional AsyncSession for memory logging.
-            user_id:           Optional user_id for memory logging.
-        """
-        prompt = build_eod_prompt(
-            market_context=market_context,
-            watchlist_tickers=watchlist_tickers,
-            extra_context=extra_context,
-            portfolio_context=portfolio_context,
-            thesis_context=thesis_context,
-            past_lessons=past_lessons,
-            investor_profile=investor_profile,
-            feedback_summary=feedback_summary,
-        )
-        logger.debug(
-            "briefing_agent.eod_brief.calling_ai",
-            ticker_count=len(watchlist_tickers),
-            has_portfolio=bool(portfolio_context),
-            has_thesis=bool(thesis_context),
-            has_lessons=bool(past_lessons),
-            has_investor_profile=bool(investor_profile),
-            has_feedback_summary=bool(feedback_summary),
-            has_portfolio_note=bool(portfolio_note),
-        )
-        result: BriefOutput = await self._client.chat(
-            system_prompt=SYSTEM_PROMPT,
-            user_prompt=prompt,
-            response_schema=BriefOutput,
-            max_tokens=AIClient.COMPLEX_MAX_TOKENS,
-        )
-        logger.info(
-            "briefing_agent.eod_brief.done",
-            sentiment=getattr(result, "sentiment", None),
-            action_count=len(getattr(result, "prioritized_actions", []) or []),
-        )
-
-        # --- Portfolio risk narrative (optional enrichment) ---
-        await _attach_portfolio_narrative(
-            result=result,
-            narrator=self._narrator,
-            portfolio_note=portfolio_note,
-            ranked_signals=ranked_signals,
-            risk_alerts=risk_alerts,
-            stress_impact_note=stress_impact_note,
-            portfolio_date=portfolio_date,
-        )
-
-        # --- Memory: log interaction (Layer 2) ---
-        await _log_brief_interaction(
-            session=session,
-            user_id=user_id,
-            result=result,
-            tickers=watchlist_tickers,
-            trigger="eod_brief",
-            agent_type="briefing",
-        )
-
-        return result
-
-
-# ---------------------------------------------------------------------------
-# Internal helpers — keeps agent methods readable
-# ---------------------------------------------------------------------------
-
-
-async def _attach_portfolio_narrative(
-    result: BriefOutput,
-    narrator: PortfolioRiskNarratorAgent | None,
-    portfolio_note: PortfolioRiskNote | None,
-    ranked_signals: list[RankedSignal] | None,
-    risk_alerts: list[RiskAlert] | None,
-    stress_impact_note: str,
-    portfolio_date: str,
-) -> None:
-    """Run PortfolioRiskNarratorAgent and attach output to BriefOutput.
-
-    Graceful degrade: any failure leaves portfolio_narrative as None.
-    """
-    if narrator is None or portfolio_note is None:
-        return
-    try:
-        from src.ai.agents.portfolio_risk_narrator import PortfolioRiskNarratorContext
-
-        ctx = PortfolioRiskNarratorContext(
-            portfolio_note=portfolio_note,
-            ranked_signals=ranked_signals or [],
-            risk_alerts=risk_alerts or [],
-            stress_impact_note=stress_impact_note,
-            portfolio_date=portfolio_date,
-        )
-        narrative = await narrator.narrate(ctx)
-        if narrative is not None:
-            result.portfolio_narrative = narrative
-            logger.info(
-                "briefing_agent.portfolio_narrative.attached",
-                risk_score=narrative.risk_score,
-                overall_risk_level=narrative.overall_risk_level,
-                chapters=len(narrative.chapters),
+        phase = str(facts.get("phase") or "")
+        user_prompt = build_extremes_prompt(facts)
+        system_prompt = SYSTEM_PROMPT
+        problems: list[str] = []
+        for attempt in range(1, _MAX_ATTEMPTS + 1):
+            result: BriefExtremesExplanation = await self._client.chat(
+                system_prompt=system_prompt,
+                user_prompt=user_prompt,
+                response_schema=BriefExtremesExplanation,
+                max_tokens=SPEC.max_tokens,
+                purpose="briefing_extremes",
             )
-    except Exception as exc:
-        logger.warning("briefing_agent.portfolio_narrative.failed", error=str(exc))
+            problems = explanation_problems(result)
+            if not problems:
+                logger.info("ai.briefing.explained", phase=phase, attempt=attempt)
+                await _log_brief_interaction(session, user_id, result, facts, phase)
+                return result
+            if attempt == _MAX_ATTEMPTS:
+                break
+            logger.info("ai.briefing.language_retry", phase=phase, found=problems)
+            system_prompt = (
+                f"{SYSTEM_PROMPT}\n\n{STRICT_RETRY_RULE.format(found=', '.join(problems))}"
+            )
+        logger.warning("ai.briefing.language_rejected", phase=phase, found=problems)
+        return None
 
 
 async def _log_brief_interaction(
     session: Any,
     user_id: str | None,
-    result: BriefOutput,
-    tickers: list[str],
-    trigger: str,
-    agent_type: str,
+    result: BriefExtremesExplanation,
+    facts: Mapping[str, Any],
+    phase: str,
 ) -> None:
-    """Fire-and-forget memory log. Never raises."""
+    """Fire-and-forget memory log (Layer 2). Never raises."""
     if session is None or not user_id:
         return
     try:
         from src.ai.memory.memory_service import InteractionEntry, MemoryService
 
-        key_points_lines = []
-        for action in (getattr(result, "prioritized_actions", []) or [])[:5]:
-            if isinstance(action, str):
-                key_points_lines.append(action)
-            elif hasattr(action, "action"):
-                key_points_lines.append(str(action.action))
-
+        tickers = sorted(
+            {
+                str(i.get("ticker"))
+                for i in facts.get("items") or []
+                if isinstance(i, Mapping) and i.get("ticker")
+            }
+        )
         entry = InteractionEntry(
             user_id=user_id,
-            agent_type=agent_type,
-            trigger=trigger,
+            agent_type="briefing",
+            trigger=f"{phase}_brief" if phase else "brief",
             tickers=tickers[:10],
-            ai_verdict=str(getattr(result, "sentiment", "") or ""),
-            ai_key_points="\n".join(key_points_lines) if key_points_lines else None,
+            ai_key_points=result.summary,
         )
         await MemoryService.log_interaction(session, entry)
-    except Exception as exc:
-        logger.warning("briefing_agent.memory_log_failed", error=str(exc))
+    except Exception as exc:  # noqa: BLE001 — memory is best effort
+        logger.warning("briefing_agent.memory_log_failed", error_type=type(exc).__name__)

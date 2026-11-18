@@ -83,11 +83,7 @@ class BriefingListener:
         the real outcome; the event path (manual triggers) still works via _handle.
         """
         from src.briefing.service import BriefingService
-        from src.platform.bootstrap import (
-            get_briefing_agent,
-            get_pnl_service,
-            get_quote_service,
-        )
+        from src.platform.bootstrap import get_briefing_agent
         from src.platform.db import AsyncSessionLocal
         from src.watchlist.service import WatchlistService
 
@@ -97,15 +93,10 @@ class BriefingListener:
 
         try:
             async with AsyncSessionLocal() as session:
-                quote_svc = get_quote_service()
-                pnl_cls = get_pnl_service()
-                pnl_svc = pnl_cls(session=session, quote_service=quote_svc)
-
+                # Extremes-only brief (PR 2F): the service resolves StatsService itself.
                 svc = BriefingService(
                     watchlist_service=WatchlistService(session=session),
-                    quote_service=quote_svc,
                     briefing_agent=get_briefing_agent(),
-                    pnl_service=pnl_svc,
                     session=session,
                 )
                 if phase == "morning":

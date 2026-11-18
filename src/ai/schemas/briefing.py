@@ -145,18 +145,58 @@ class PortfolioPositionBrief(BaseModel):
     note: str = Field(default="", description="Short portfolio-level observation")
 
 
-class BriefOutput(BaseModel):
-    """Structured output from BriefingAgent (morning or EOD).
+class BriefExtremesExplanation(BaseModel):
+    """Đọc lại các chỉ số cực đoan đã tính bằng tiếng Việt đời thường, không dự báo."""
 
-    Post-brief enrichment fields (populated by BriefingService after agent call):
-      - portfolio_narrative: PortfolioRiskNarratorAgent output (optional).
-      - trend_predictions:   TrendPredictionStore output (optional).
-    All default to None when their respective agents/stores are not injected.
+    # PR 2F: the model only re-reads numbers computed by the stats engine. The docstring
+    # above is the schema description the model sees. No sentiment / verdict / action field
+    # on purpose; callers run ``stats.language`` on every string.
+
+    headline: str = Field(
+        min_length=1,
+        max_length=200,
+        description="Một câu ngắn (tối đa 15 từ) nêu điều nổi bật nhất trong số liệu đã cho",
+    )
+    summary: str = Field(
+        min_length=1,
+        max_length=600,
+        description="Tối đa 2 câu, diễn giải số liệu đã cho theo tần suất, kèm n và giai đoạn",
+    )
+
+    @field_validator("headline", "summary", mode="before")
+    @classmethod
+    def _strip(cls, v: object) -> object:
+        return v.strip() if isinstance(v, str) else v
+
+
+class BriefOutput(BaseModel):
+    """A stored/rendered brief (morning or EOD).
+
+    PR 2F: ``BriefingService`` builds it from the statistics engine. ``extremes`` holds the
+    deterministic lines (metrics at <= P5 or >= P95 of their own history, with n and the
+    data period); ``headline`` / ``summary`` are the AI reading of those lines when it
+    passed the plain-language check (``summary_source="ai"``), else deterministic text.
+
+    The verdict-era fields (``sentiment``, ``prioritized_actions``, ``ticker_summaries``,
+    ``portfolio_summary``...) stay so old snapshots still parse and the API shape does not
+    change, but new briefs leave them at their defaults and the formatter does not render
+    them.
     """
 
-    headline: str = Field(description="One-sentence market headline")
-    sentiment: MarketSentiment
-    summary: str = Field(description="2-3 sentence narrative summary")
+    headline: str = Field(description="One-sentence headline")
+    sentiment: MarketSentiment = Field(
+        default=MarketSentiment.UNCERTAIN,
+        description="[LEGACY] Not set or rendered since PR 2F (no market lean).",
+    )
+    summary: str = Field(default="", description="At most 2 sentences")
+    extremes: list[str] = Field(
+        default_factory=list,
+        description="Deterministic lines: metrics at <= P5 / >= P95 of their own history",
+    )
+    summary_source: Literal["ai", "rules"] = Field(
+        default="rules",
+        description="'ai' when headline/summary come from the AI reading, else 'rules'",
+    )
     key_movers: list[str] = Field(default_factory=list, description="Notable tickers or sectors")
     watchlist_alerts: list[str] = Field(
         default_factory=list,
