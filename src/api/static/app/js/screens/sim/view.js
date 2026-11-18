@@ -9,7 +9,7 @@ import { numTable } from '../../components/num-table.js';
 import { chartFigure, lossMark, winMark } from '../../components/chart-figure.js';
 import { MODES } from './sim-dialog.js';
 import {
-  BOOK_LABEL, REASON, buildTimeline, byReason, dailyPnl, dayLabel, drawdown, equityNow, fmtDuration, fmtMoneyShort,
+  BOOK_LABEL, INTRADAY_TEXT, REASON, buildTimeline, lastSession, byReason, dailyPnl, dayLabel, drawdown, equityNow, fmtDuration, fmtMoneyShort,
   fmtPoints, fmtSigned, gauge, ictDay, minutesBetween, tone, tradeMarkers, tradePoints, tradeStats,
 } from './metrics.js';
 
@@ -27,11 +27,17 @@ export function rulesText(c) {
 }
 
 /** Everything the screen shows, derived once per payload (charts and text read the same numbers). */
-export function simModel(s, priceBook = null) {
+export function simModel(s, priceBook = null, range = 'day') {
   const primary = s.primary === 'fade' ? 'fade' : 'base';
   const other = primary === 'base' ? 'fade' : 'base';
   const books = s.books ?? { [primary]: { open: s.open ?? null, trades: s.trades ?? [], stats: s.stats ?? {}, ticks: s.ticks ?? [] } };
-  const tl = buildTimeline(books);
+  const full = buildTimeline(books);
+  // Intraday Simulator: charts show the latest session by default (owner, 18/11/2026).
+  const sess = lastSession(full);
+  const sessions = new Set(full.times.map(ictDay)).size;
+  const tl = range === 'all' ? full : sess;
+  const lastOf = (xs) => { for (let i = (xs?.length ?? 0) - 1; i >= 0; i--) if (xs[i] != null) return xs[i]; return null; };
+  const sessPnl = lastOf(sess.books[primary]?.equity);
   const main = tl.books[primary] ?? { equity: [], price: [], side: [] };
   const alt = tl.books[other] ?? null;
   // price is the same contract mark for both books; fill gaps of the primary from the other
@@ -52,7 +58,7 @@ export function simModel(s, priceBook = null) {
   const bands = bandsOf(main.side);
   const open = s.open ?? books[primary]?.open ?? null;
   const trades = s.trades ?? books[primary]?.trades ?? [];
-  // Price chart can show either book's entries/exits (owner: Follow/Fade switch).
+  // Price chart can show either book's entries/exits (owner: Book switch).
   const pxBook = priceBook && books[priceBook] ? priceBook : primary;
   const pxOpen = pxBook === primary ? open : books[pxBook]?.open ?? null;
   const pxTrades = pxBook === primary ? trades : books[pxBook]?.trades ?? [];
@@ -60,11 +66,14 @@ export function simModel(s, priceBook = null) {
   const finite = (xs) => xs.filter((v) => v !== null && Number.isFinite(v));
   return {
     primary, other, books, open, trades,
+    range: range === 'all' ? 'all' : 'day', sessions,
+    session: sess.day ? { day: sess.day, label: dayLabel(sess.day), pnl: sessPnl } : null,
     stats: s.stats ?? books[primary]?.stats ?? {},
     derived: tradeStats(trades),
     times: tl.times, dayStarts, bands, price,
     equity: main.equity, altEquity: alt?.equity ?? null, dd,
-    mtmDrawdown: finite(dd).length ? Math.min(...finite(dd)) : null,
+    // hero KPI: deepest drawdown over every session, whatever the chart window
+    mtmDrawdown: (() => { const all = finite(drawdown(full.books[primary]?.equity ?? [])); return all.length ? Math.min(...all) : null; })(),
     markers: tradeMarkers(tl.times, trades, open),
     px: {
       book: pxBook, open: pxOpen, markers: pxMarkers,
@@ -84,7 +93,9 @@ function heroView(m) {
   const oPts = o ? tradePoints(o, o.mark_price) : null;
   const pf = st.profit_factor;
   return html`<div class="hero sim-hero">
-    ${kpi({ label: 'NAV', value: pnl(eq), sub: html`Realized ${fmtMoneyShort(st.total_pnl ?? 0)} · Unrealized ${fmtMoneyShort(o?.unrealized_pnl ?? 0)}` })}
+    ${kpi({ label: 'NAV', value: pnl(eq), sub: m.session?.pnl != null
+      ? html`Phiên ${m.session.label}: ${fmtMoneyShort(m.session.pnl)} · Unrealized ${fmtMoneyShort(o?.unrealized_pnl ?? 0)}`
+      : html`Realized ${fmtMoneyShort(st.total_pnl ?? 0)} · Unrealized ${fmtMoneyShort(o?.unrealized_pnl ?? 0)}` })}
     ${kpi({ label: 'Unrealized P&L', value: o ? pnl(o.unrealized_pnl) : '0',
       sub: o ? `${o.pnl_on_margin_pct != null ? `${fmtPct(o.pnl_on_margin_pct / 100)} trên Margin · ` : ''}${fmtPoints(oPts)} điểm` : 'Không có Position mở' })}
     ${kpi({ label: 'Lệnh đã đóng', value: n ? `${st.wins ?? d.wins}/${n}` : '0',
@@ -117,20 +128,30 @@ export function equityByDay(m) {
   return rows.reverse();
 }
 
+/** "Phiên 18/11 | Toàn bộ" — both time charts follow it; hidden while there is one session. */
+function rangeSwitch(m) {
+  if (m.sessions < 2) return html`<span class="meta">Phiên ${m.session?.label ?? ''} · mốc 5 phút</span>`;
+  const opt = (v, label) => html`<button type="button" class="btn" data-sim-range="${v}" aria-pressed="${String(m.range === v)}">${label}</button>`;
+  return html`<div class="filters px-book" role="group" aria-label="Khung thời gian của biểu đồ">${opt('day', `Phiên ${m.session.label}`)}${opt('all', `Toàn bộ (${m.sessions} phiên)`)}</div>`;
+}
+
 function equityCard(m) {
   const P = BOOK_LABEL[m.primary], O = BOOK_LABEL[m.other];
-  if (!m.times.length) return html`<div class="card"><header><h2 id="h-eq">NAV theo thời gian</h2></header><div class="in">${noTicks}</div></div>`;
+  const day = m.range === 'day';
+  const title = day ? 'NAV trong phiên' : 'NAV theo thời gian';
+  if (!m.times.length) return html`<div class="card"><header><h2 id="h-eq">${title}</h2></header><div class="in">${noTicks}</div></div>`;
   const last = (xs) => { for (let i = (xs?.length ?? 0) - 1; i >= 0; i--) if (xs[i] != null) return xs[i]; return null; };
   const first = m.equity.find((v) => v != null);
-  return html`<div class="card"><header><h2 id="h-eq">NAV theo thời gian</h2><span class="meta">${m.dayStarts.length} phiên · mốc 5 phút</span></header><div class="in">
+  return html`<div class="card"><header><h2 id="h-eq">${title}</h2>${rangeSwitch(m)}</header><div class="in">
     <p class="chart-legend">${lineMark('ln-main')}${P} (Book chính)${m.altEquity ? html` ${lineMark('ln-alt')}${O} (so sánh)` : ''} ${lineMark('ln-dd')}Drawdown của ${P}</p>
     ${chartFigure({
       id: 'equity',
-      summary: `NAV ${P}: ${fmtSigned(first)} → ${fmtSigned(last(m.equity))} qua ${m.dayStarts.length} phiên`
+      summary: (day ? `P&L trong phiên ${m.session.label} của ${P} (tính từ 0 lúc đầu phiên): ${fmtSigned(first)} → ${fmtSigned(last(m.equity))}`
+        : `NAV ${P}: ${fmtSigned(first)} → ${fmtSigned(last(m.equity))} qua ${m.dayStarts.length} phiên`)
         + `${m.mtmDrawdown != null ? `, Drawdown sâu nhất ${fmtSigned(m.mtmDrawdown)}` : ''}`
         + `${m.altEquity && last(m.altEquity) != null ? `. ${O}: ${fmtSigned(last(m.altEquity))}` : ''}. NAV = Realized + Unrealized P&L, đã trừ phí.`,
       table: {
-        caption: `NAV cuối mỗi phiên, ${P} và ${O}`,
+        caption: day ? `NAV cuối phiên ${m.session.label} (tính từ đầu phiên), ${P} và ${O}` : `NAV cuối mỗi phiên, ${P} và ${O}`,
         columns: [{ key: 'day', label: 'Phiên' }, { key: 'eq', label: P, align: 'r', cell: (r) => fmtSigned(r.eq) },
           ...(m.altEquity ? [{ key: 'alt', label: O, align: 'r', cell: (r) => fmtSigned(r.alt) }] : []),
           { key: 'dd', label: `Drawdown sâu nhất (${P})`, align: 'r', cell: (r) => fmtSigned(r.dd) }],
@@ -149,7 +170,7 @@ export function priceLevels(o) {
 }
 
 function priceCard(m) {
-  const title = `Giá ${m.contract ?? 'VN30F'} và điểm vào/ra`;
+  const title = `Giá ${m.contract ?? 'VN30F'} và điểm vào/ra${m.range === 'day' && m.session ? ` · phiên ${m.session.label}` : ''}`;
   if (!m.times.length) return html`<div class="card"><header><h2 id="h-px">${title}</h2></header><div class="in">${noTicks}</div></div>`;
   const ps = m.price.filter((v) => v != null);
   const px = m.px;
@@ -218,7 +239,7 @@ function openCard(m, now) {
     </dl></div></div>`;
 }
 
-/** Follow vs Fade, metric rows × book columns. */
+/** Thuận Signal vs Ngược Signal, metric rows × book columns (all closed trades). */
 export function compareCard(m) {
   const keys = ['base', 'fade'].filter((k) => m.books[k]);
   const S = (k) => m.books[k]?.stats ?? {};
@@ -234,10 +255,10 @@ export function compareCard(m) {
     { label: 'Position mở', cell: (k) => { const o = m.books[k]?.open; return o ? `${side(o.side)[1]} ${o.qty} HĐ` : '—'; } },
   ];
   return html`<div class="card"><header><h2 id="h-cmp">So sánh Book</h2><span class="meta">Book chính: ${BOOK_LABEL[m.primary]}</span></header><div class="in">
-    <div class="sim-cmp">${numTable({ id: 'sim-cmp', caption: 'So sánh Book Follow và Fade', stack: false, rows,
+    <div class="sim-cmp">${numTable({ id: 'sim-cmp', caption: 'So sánh Book Thuận Signal và Ngược Signal', stack: false, rows,
       columns: [{ key: 'label', label: 'Chỉ số', rowHeader: true },
         ...keys.map((k) => ({ key: k, label: k === m.primary ? `${BOOK_LABEL[k]} (chính)` : BOOK_LABEL[k], align: 'r', cell: (r) => r.cell(k) }))] })}</div>
-    <p class="footnote">Follow vào lệnh theo Signal, Fade vào ngược Signal, cùng giá và cùng tham số.</p></div></div>`;
+    <p class="footnote">Thuận Signal vào lệnh theo Signal, Ngược Signal vào lệnh ngược Signal, cùng giá và cùng tham số. Số liệu cộng dồn mọi phiên.</p></div></div>`;
 }
 
 function dailyCard(m) {
@@ -264,7 +285,7 @@ function dailyCard(m) {
 export function reasonsCard(m) {
   const head = html`<header><h2 id="h-why">Lý do đóng lệnh</h2><span class="meta">Book chính</span></header>`;
   const total = m.reasons.reduce((s, r) => s + r.n, 0);
-  if (!total) return html`<div class="card">${head}<div class="in"><p class="muted sim-empty">Chưa có lệnh đóng. Phân bổ Signal / Stop-loss / Take-profit / Chuyển kỳ hiện sau lệnh đóng đầu tiên.</p></div></div>`;
+  if (!total) return html`<div class="card">${head}<div class="in"><p class="muted sim-empty">Chưa có lệnh đóng. Phân bổ Signal / Stop-loss / Take-profit / Đóng cuối ngày hiện sau lệnh đóng đầu tiên.</p></div></div>`;
   const max = Math.max(...m.reasons.map((r) => r.n));
   return html`<div class="card">${head}<div class="in"><ul class="reasons">${m.reasons.map((r) => html`<li>
       <span class="reason-name">${REASON[r.reason] ?? r.reason}</span>
@@ -294,7 +315,7 @@ export function simView(s, now = Date.now(), model = simModel(s)) {
   const c = s.config ?? {};
   const m = model;
   return html`<p class="sim-status">${c.active ? html`<span class="chip chip--ok">Đang chạy</span>` : html`<span class="chip chip--none">Đang tắt</span>`}
-      ${c.series ?? 'F1M'} · ${c.qty ?? 1} HĐ · ${rulesText(c)} · Book chính: ${MODES[c.mode] ?? MODES.follow}
+      ${c.series ?? 'F1M'} · ${c.qty ?? 1} HĐ · ${rulesText(c)} · Book chính: ${MODES[c.mode] ?? MODES.follow} · ${INTRADAY_TEXT}
       ${c.last_run_at ? html`<span class="muted">· chạy lần cuối ${fmtTime(c.last_run_at)} ${fmtDate(c.last_run_at)}</span>` : ''}</p>
     <div class="sim-controls">
       <button class="btn ${c.active ? '' : 'btn--primary'}" type="button" data-sim-toggle>${c.active ? 'Tắt Simulator' : 'Bật Simulator'}</button>
@@ -311,7 +332,7 @@ export function simView(s, now = Date.now(), model = simModel(s)) {
       <div class="sim-third">${dailyCard(m)}</div>
       <div class="sim-wide">${tradesCard(m.trades)}</div>
     </div>
-    <p class="footnote">Simulator chạy trên giá thật, không đặt lệnh thật. Đây là kết quả đã qua của Simulator, không phải dự báo.
+    <p class="footnote">Simulator chạy trên giá thật, không đặt lệnh thật, không giữ Position qua đêm. Đây là kết quả đã qua của Simulator, không phải dự báo.
       Max drawdown ở thẻ trên tính theo lệnh đã đóng; Drawdown trên biểu đồ tính cả Unrealized P&L theo từng tick.</p>`;
 }
 

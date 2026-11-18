@@ -54,7 +54,7 @@ test('sim: status, natural frequency of trades, trades table', () => {
   const out = String(simView({ config: { active: true, series: 'F1M', qty: 1, mode: 'follow', stop_points: 15, target_points: 30, last_run_at: null },
     stats: { trades: 12, wins: 7, losses: 5, total_pnl: 4200000, max_drawdown: -1800000, profit_factor: 1.6 }, open: null,
     trades: [{ id: 1, contract_code: 'VN30F2611', side: 'SHORT', qty: 1, entry_price: 1360, exit_price: 1345, entry_at: '2026-11-14T02:30:00Z', exit_reason: 'target', realized_pnl: 1460000 }] }));
-  assert.match(out, /Đang chạy[\s\S]*F1M · 1 HĐ · Stop-loss 15 điểm · Take-profit 30 điểm · Book chính: Theo Signal/);
+  assert.match(out, /Đang chạy[\s\S]*F1M · 1 HĐ · Stop-loss 15 điểm · Take-profit 30 điểm · Book chính: Thuận Signal · Chỉ trong ngày/);
   assert.match(out, /data-sim-toggle>Tắt Simulator/);
   assert.match(out, /Take-profit<\/td>/);
   assert.doesNotMatch(out, /dashboard/);

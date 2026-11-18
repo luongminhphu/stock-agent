@@ -7,7 +7,7 @@ import { html } from '../../core/escape.js';
 import { toast } from '../../components/feedback.js';
 import { field, formDialog, parseNumber, pending, showFieldErrors, wireSummary } from '../../components/form-field.js';
 
-export const MODES = { follow: 'Theo Signal (Follow)', fade: 'Đánh ngược Signal (Fade)', auto: 'Tự chọn Book tốt hơn (Auto)' };
+export const MODES = { follow: 'Thuận Signal', fade: 'Ngược Signal', auto: 'Tự chọn Book tốt hơn' };
 const SERIES = { F1M: 'F1M · tháng gần', F2M: 'F2M · tháng sau', F1Q: 'F1Q · quý gần', F2Q: 'F2Q · quý xa' };
 
 // [name, label, max, hint when empty]

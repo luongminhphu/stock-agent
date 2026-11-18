@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { niceTicks } from '../js/charts/core.js';
 import { areaPath, linePath } from '../js/charts/timeline.js';
 import {
-  buildTimeline, byReason, dailyPnl, drawdown, equityNow, fmtDuration, fmtMoneyShort, fmtPoints, fmtSigned, gauge,
+  BOOK_LABEL, REASON, buildTimeline, byReason, dailyPnl, drawdown, equityNow, fmtDuration, fmtMoneyShort, fmtPoints, fmtSigned, gauge,
   indexAt, minutesBetween, parseAt, tradeMarkers, tradePoints, tradeStats,
 } from '../js/screens/sim/metrics.js';
 import { compareCard, equityByDay, reasonsCard, simModel, simView } from '../js/screens/sim/view.js';
@@ -87,7 +87,7 @@ test('P&L per ICT day of exit and exit reasons', () => {
   // 23:30 UTC on the 16th is the 17th in ICT
   assert.equal(dailyPnl([{ exit_at: T('16T23:30:00Z'), realized_pnl: 1 }])[0].day, '2026-11-17');
   const r = byReason(TRADES);
-  assert.deepEqual(r.map((x) => [x.reason, x.n, x.wins]), [['signal', 2, 1], ['stop', 1, 0], ['target', 1, 1], ['roll', 0, 0]]);
+  assert.deepEqual(r.map((x) => [x.reason, x.n, x.wins]), [['signal', 2, 1], ['stop', 1, 0], ['target', 1, 1], ['eod', 0, 0], ['roll', 0, 0]]);
 });
 
 test('gauge: Stop-loss = 0, Target = 1 for both sides; clamps beyond', () => {
@@ -141,7 +141,7 @@ test('sim view with trades: KPIs with n, comparison, reasons, trades table with 
   assert.match(out, /Chưa có tick nào/);
   assert.match(out, /−5,0[\s\S]*−510\.000[\s\S]*40 phút[\s\S]*Stop-loss/);
   const cmp = String(compareCard(m));
-  assert.match(cmp, /Book chính: Fade[\s\S]*>Fade \(chính\)<\/th>/);
+  assert.match(cmp, /Book chính: Ngược Signal[\s\S]*>Ngược Signal \(chính\)<\/th>/);
   assert.doesNotMatch(cmp, /data-label="[^"]*</);
   const why = String(reasonsCard(m));
   assert.match(why, /Take-profit[\s\S]*1\/1 có lãi[\s\S]*\+2,99 tr/);
@@ -151,10 +151,43 @@ test('sim view with trades: KPIs with n, comparison, reasons, trades table with 
 test('equity table fallback: one row per session, newest first', () => {
   const m = simModel({ primary: 'base', books: { base: { ticks: [
     { at: T('16T02:00:00Z'), price: 1, equity: 100 }, { at: T('16T03:00:00Z'), price: 1, equity: 50 }, { at: T('17T02:00:00Z'), price: 1, equity: 300 }] } } });
-  assert.deepEqual(equityByDay(m).map((r) => [r.day, r.eq, r.dd]), [['17/11', 300, 0], ['16/11', 50, -50]]);
+  assert.deepEqual(equityByDay(m).map((r) => [r.day, r.eq, r.dd]), [['17/11', 250, 0]]); // default: latest session, from 0 at its start
+  const all = simModel({ primary: 'base', books: m.books }, null, 'all');
+  assert.deepEqual(equityByDay(all).map((r) => [r.day, r.eq, r.dd]), [['17/11', 300, 0], ['16/11', 50, -50]]);
 });
 
-test('price chart switches between Follow and Fade trades (owner: Follow/Fade switch)', () => {
+test('intraday: charts default to the latest session, equity rebased to 0 at its start', () => {
+  const ticks = [
+    { at: T('16T02:00:00Z'), price: 1850, equity: 0 }, { at: T('16T07:25:00Z'), price: 1855, equity: 400 },
+    { at: T('17T02:00:00Z'), price: 1860, equity: 400 }, { at: T('17T03:00:00Z'), price: 1858, equity: 150 }, { at: T('17T04:00:00Z'), price: 1862, equity: 650 }];
+  const s = { primary: 'base', open: null, trades: [], stats: { total_pnl: 650 }, books: { base: { open: null, trades: [], stats: { total_pnl: 650 }, ticks } } };
+  const m = simModel(s);
+  assert.equal(m.range, 'day');
+  assert.equal(m.sessions, 2);
+  assert.deepEqual(m.equity, [0, -250, 250]);
+  assert.deepEqual(m.dd, [0, -250, 0]);
+  assert.deepEqual(m.price, [1860, 1858, 1862]);
+  assert.deepEqual(m.session, { day: '2026-11-17', label: '17/11', pnl: 250 });
+  assert.equal(m.mtmDrawdown, -250);
+  const out = String(simView(s, 0, m));
+  assert.match(out, /NAV trong phiên/);
+  assert.match(out, /Phiên 17\/11: \+250/);
+  assert.match(out, /data-sim-range="day" aria-pressed="true">Phiên 17\/11/);
+  assert.match(out, /data-sim-range="all" aria-pressed="false">Toàn bộ \(2 phiên\)/);
+  const all = simModel(s, null, 'all');
+  assert.deepEqual(all.equity, [0, 400, 400, 150, 650]);
+  assert.match(String(simView(s, 0, all)), /NAV theo thời gian/);
+  // one session only: no switch
+  const one = simModel({ ...s, books: { base: { ...s.books.base, ticks: ticks.slice(2) } } });
+  assert.doesNotMatch(String(simView(s, 0, one)), /data-sim-range/);
+});
+
+test('Book names and eod reason (owner 18/11/2026)', () => {
+  assert.deepEqual(BOOK_LABEL, { base: 'Thuận Signal', fade: 'Ngược Signal' });
+  assert.equal(REASON.eod, 'Đóng cuối ngày');
+});
+
+test('price chart switches between the two Books\' trades (owner: Book switch)', () => {
   const ticks = [{ at: T('16T02:00:00Z'), price: 1850, equity: 0 }, { at: T('17T02:00:00Z'), price: 1860, equity: 0 }];
   const s = { primary: 'base', open: null, trades: [], stats: {},
     books: { base: { open: null, trades: [], stats: {}, ticks }, fade: { open: null, trades: TRADES, stats: {}, ticks } } };
@@ -166,7 +199,7 @@ test('price chart switches between Follow and Fade trades (owner: Follow/Fade sw
   assert.ok(fade.px.markers.length >= def.px.markers.length);
   assert.equal(simModel(s, 'nope').px.book, 'base');
   const out = String(simView(s, 0, fade));
-  assert.match(out, /data-price-book="base" aria-pressed="false">Follow · chính/);
-  assert.match(out, /data-price-book="fade" aria-pressed="true">Fade/);
-  assert.match(out, /Lệnh đóng trong khung biểu đồ · Fade/);
+  assert.match(out, /data-price-book="base" aria-pressed="false">Thuận Signal · chính/);
+  assert.match(out, /data-price-book="fade" aria-pressed="true">Ngược Signal/);
+  assert.match(out, /Lệnh đóng trong khung biểu đồ · Ngược Signal/);
 });
