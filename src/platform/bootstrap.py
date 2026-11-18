@@ -526,39 +526,25 @@ def build_briefing_service(
 ) -> Any:
     """Build a ``BriefingService`` bound to ``session`` — one wiring for every adapter.
 
-    ``quote_service`` / ``briefing_agent`` default to the bootstrapped singletons (the
-    api passes its FastAPI dependencies so test overrides keep working).
+    PR 2F: the brief reads only the watchlist tickers and ``StatsService.extremes``, then
+    asks ``BriefingAgent`` for a plain reading. The factory wires exactly that: the
+    watchlist service, the agent (``briefing_agent`` or the bootstrapped singleton) and the
+    stats service (the bootstrapped singleton; when bootstrap has not run the service
+    resolves it lazily and reports the check as unavailable).
 
-    ``full_context=True`` adds the P&L, thesis, lessons and investor-profile sources
-    (what bot ``/morning_brief`` wires; the api uses it too since Q6). ``False`` is the
-    reduced wiring (watchlist + quotes + agent only). The bot cog
-    (``bot/commands/briefing.py``) should switch to this factory with the default.
+    ``quote_service`` and ``full_context`` are accepted for caller compatibility and
+    ignored: the P&L / thesis / lessons / investor-profile sources are no longer built.
     """
     from src.briefing.service import BriefingService  # noqa: PLC0415
     from src.watchlist.service import WatchlistService  # noqa: PLC0415
 
-    quotes = quote_service if quote_service is not None else get_quote_service()
+    del quote_service, full_context  # compat only (PR 2F)
     agent = briefing_agent if briefing_agent is not None else get_briefing_agent()
-    extra: dict[str, Any] = {}
-    if full_context:
-        from src.ai.memory.investor_profile import InvestorProfileService  # noqa: PLC0415
-        from src.ai.memory.lesson_service import LessonService  # noqa: PLC0415
-        from src.thesis.service import ThesisService  # noqa: PLC0415
-
-        extra = {
-            "pnl_service": get_pnl_service_class()(session=session, quote_service=quotes),
-            "thesis_service": ThesisService(session=session),
-            # LessonService is stateless (static methods): the class itself is the
-            # truthy sentinel BriefingService._build_lessons_context expects.
-            "lesson_service": LessonService,
-            "investor_profile_service": InvestorProfileService(session=session),
-        }
     return BriefingService(
-        watchlist_service=WatchlistService(session=session),
-        quote_service=quotes,
-        briefing_agent=agent,
         session=session,
-        **extra,
+        briefing_agent=agent,
+        watchlist_service=WatchlistService(session=session),
+        stats_service=container.stats_service,
     )
 
 

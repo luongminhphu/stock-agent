@@ -1,10 +1,12 @@
 """Briefing commands cog.
 
 Owner: bot segment.
-Adapter only: parse Discord interaction → call BriefingService → format via briefing.formatter.
+Adapter only: parse Discord interaction → call BriefingService (built by
+``platform.bootstrap.build_briefing_service``) → render the embeds.
 
-NO business logic here. BriefingService owns the flow.
-formatter.py owns the string rendering.
+NO business logic here. BriefingService owns the flow. The embed shows the headline, the
+optional AI summary and the extremes lines (PR 2F); it has a neutral colour and never
+renders the legacy verdict fields (sentiment, signals, prioritized actions).
 """
 
 from __future__ import annotations
@@ -14,32 +16,28 @@ from typing import Any
 import discord
 from discord import app_commands
 
-from src.ai.schemas import BriefOutput, MarketSentiment
+from src.ai.schemas import BriefOutput
 from src.bot.access import OwnerOnlyView
 from src.bot.commands.base import BaseCog
-from src.briefing.formatter import build_brief_pages
-from src.briefing.service import BriefingService
-from src.platform.bootstrap import (
-    get_briefing_agent,
-    get_pnl_service_class,
-    get_quote_service,
-)
+from src.bot.commands.stats_embeds import FOOTER, TITLE_LIMIT, clip
+from src.bot.discord_helper import COLORS
+from src.briefing.formatter import EXTREMES_HEADER
+from src.platform.bootstrap import build_briefing_service
 from src.platform.db import get_session
 from src.platform.logging import get_logger
-from src.watchlist.service import WatchlistService
 
 logger = get_logger(__name__)
 
-_SENTIMENT_COLOUR = {
-    MarketSentiment.RISK_ON: discord.Color.green(),
-    MarketSentiment.RISK_OFF: discord.Color.red(),
-    MarketSentiment.MIXED: discord.Color.gold(),
-    MarketSentiment.UNCERTAIN: discord.Color.greyple(),
-    # Legacy fallbacks
-    MarketSentiment.BULLISH: discord.Color.green(),
-    MarketSentiment.BEARISH: discord.Color.red(),
-    MarketSentiment.NEUTRAL: discord.Color.greyple(),
-}
+# PR 2F: a brief carries no market lean, so its colour never follows ``sentiment``.
+BRIEF_COLOUR = COLORS.NEUTRAL
+BRIEF_FOOTER = FOOTER
+EMPTY_BRIEF = "Không có nội dung brief."
+
+# Discord: description <= 4096 and the whole embed <= 6000 characters. Pages stay well
+# under both, leaving room for the title and the footer.
+PAGE_LIMIT = 4000
+_HEADLINE_LIMIT = 500
+_SUMMARY_LIMIT = 1500
 
 _OUTCOME_LABEL = {
     "acted": "\u2705 \u0110\u00e3 th\u1ef1c hi\u1ec7n",
@@ -87,12 +85,7 @@ class BriefFeedbackView(OwnerOnlyView):
         """Persist feedback and send ephemeral confirmation."""
         try:
             async with get_session() as session:
-                svc = BriefingService(
-                    watchlist_service=WatchlistService(session=session),
-                    quote_service=get_quote_service(),
-                    briefing_agent=get_briefing_agent(),
-                    session=session,
-                )
+                svc = build_briefing_service(session)
                 await svc.record_feedback(
                     brief_snapshot_id=self._snapshot_id,
                     user_id=self._user_id,
@@ -132,30 +125,7 @@ class BriefingCog(BaseCog):
 
         try:
             async with self.db_session() as session:
-                # Lazy imports — session-scoped services, not singletons
-                from src.ai.memory.investor_profile import InvestorProfileService
-
-                # lesson_service: LessonService is stateless (all methods static);
-                # BriefingService._build_lessons_context guards on truthy check,
-                # so passing a bare sentinel object with _session stored is enough.
-                # We pass the actual LessonService class so the guard is truthy
-                # and the static call inside _build_lessons_context resolves correctly.
-                from src.ai.memory.lesson_service import LessonService
-                from src.thesis.service import ThesisService
-
-                svc = BriefingService(
-                    watchlist_service=WatchlistService(session=session),
-                    quote_service=get_quote_service(),
-                    briefing_agent=get_briefing_agent(),
-                    pnl_service=get_pnl_service_class()(
-                        session=session,
-                        quote_service=get_quote_service(),
-                    ),
-                    thesis_service=ThesisService(session=session),
-                    lesson_service=LessonService,  # stateless — class reference is sentinel
-                    investor_profile_service=InvestorProfileService(session=session),
-                    session=session,
-                )
+                svc = build_briefing_service(session)
                 if phase == "morning":
                     brief_result = await svc.generate_morning_brief(user_id=user_id)
                 else:
@@ -166,7 +136,7 @@ class BriefingCog(BaseCog):
             await self.send_error(
                 interaction,
                 title="Brief generation failed",
-                description=f"Could not generate {phase} brief.\n`{exc}`",
+                description="Không tạo được brief, thử lại sau.",
             )
             return
 
@@ -193,42 +163,68 @@ class BriefingCog(BaseCog):
                 await interaction.followup.send(embed=embed, ephemeral=False)
 
 
+def _inline(text: str) -> str:
+    return " ".join(text.split())
+
+
+def _pieces(brief: BriefOutput) -> list[str]:
+    """Headline, optional summary, then the extremes lines; "" marks a blank line."""
+    headline = _inline(brief.headline or "")
+    pieces = [f"**{clip(headline, _HEADLINE_LIMIT)}**" if headline else EMPTY_BRIEF]
+    summary = _inline(brief.summary or "")
+    if summary:
+        pieces += ["", clip(summary, _SUMMARY_LIMIT)]
+    lines = [_inline(line) for line in brief.extremes if line and line.strip()]
+    if lines:
+        pieces += ["", f"**{EXTREMES_HEADER}**"]
+        pieces += [clip(f"\u2022 {line}", PAGE_LIMIT) for line in lines]
+    return pieces
+
+
+def brief_pages(brief: BriefOutput, limit: int = PAGE_LIMIT) -> list[str]:
+    """Pack the brief into descriptions of at most ``limit`` characters.
+
+    A line is never split across pages; an over-long line is clipped. Only the
+    PR 2F fields are read: the legacy verdict fields (sentiment, signals, actions)
+    of old snapshots are never shown.
+    """
+    pages: list[str] = []
+    current: list[str] = []
+    for piece in _pieces(brief):
+        if not current and not piece:
+            continue  # no blank line at the top of a page
+        candidate = "\n".join([*current, piece])
+        if current and len(candidate) > limit:
+            pages.append("\n".join(current).rstrip())
+            current = [piece] if piece else []
+        else:
+            current.append(piece)
+    if current:
+        pages.append("\n".join(current).rstrip())
+    return pages or [EMPTY_BRIEF]
+
+
 def build_brief_embeds(brief: BriefOutput, phase: str) -> list[discord.Embed]:
     """Convert BriefOutput → list[discord.Embed], one embed per page.
 
-    Page 1 gets the title and accent colour.
-    Continuation pages get a minimal footer-only embed so Discord renders
-    them as a clean continuation rather than identical headers.
+    Page 1 gets the title; continuation pages only the description. Every page uses
+    the neutral colour and the "historical statistics, not a forecast" footer.
+    Each embed fits Discord's limits on its own, so callers send one per message.
 
     Public — importable by scheduler and other bot adapters.
     """
     title = "\U0001f305 Morning Brief" if phase == "morning" else "\U0001f307 End-of-Day Brief"
-    colour = _SENTIMENT_COLOUR.get(brief.sentiment, discord.Color.blurple())
-
-    pages = build_brief_pages(
-        brief,
-        brief_type="Morning Brief" if phase == "morning" else "EOD Brief",
-    )
-
+    pages = brief_pages(brief)
     embeds: list[discord.Embed] = []
     for i, page in enumerate(pages):
-        if i == 0:
-            embed = discord.Embed(
-                title=title,
-                description=page,
-                color=colour,
-            )
-        else:
-            embed = discord.Embed(
-                description=page,
-                color=discord.Color.blurple(),
-            )
-        embed.set_footer(
-            text="stock-agent \u00b7 AI-native"
-            + (f" ({i + 1}/{len(pages)})" if len(pages) > 1 else "")
+        embed = discord.Embed(
+            title=clip(title, TITLE_LIMIT) if i == 0 else None,
+            description=page,
+            color=BRIEF_COLOUR,
         )
+        suffix = f" ({i + 1}/{len(pages)})" if len(pages) > 1 else ""
+        embed.set_footer(text=BRIEF_FOOTER + suffix)
         embeds.append(embed)
-
     return embeds
 
 
