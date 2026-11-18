@@ -57,6 +57,11 @@ sector, pending catalysts.
 book with marks, hedge plan (`hedge_view`, also used by `/api/v1/derivatives/hedge`).
 `plans_screen` — "Kế hoạch": open plans (stored check), decision journal + lessons, natural
 frequency of evaluated decisions, AccuracyProjection summary.
+With an injected `stats_service` (`PlansScreenQuery(session_factory, stats_service)`) it adds
+`decision_stats` (`decision_stats.DecisionStatsQuery`): the owner's real closed trades, FIFO-paired
+by `portfolio.round_trips`, through `StatsService.decisions` — summary ≤ 2 sentences (plain
+language checked), detail lines, warnings, n, period, win rate as "x/n lệnh có lãi", expectancy,
+losers vs winners holding days, same cash flows in VN-Index and E1VFVN30. Absent when not injected.
 
 ## Cache invalidation (D-28)
 

@@ -7,23 +7,30 @@ Sections: open plans (stored after-close check), decision journal (+ lessons), a
 accuracy ledger's own one-line conclusion (AccuracyProjection).
 
 Panels (concurrent, one session each; failure → ``partial``, no exception text):
-  plans · journal · accuracy
+  plans · journal · accuracy · decision_stats
+
+``decision_stats`` (PR 2G) runs only when the caller injects ``stats_service``
+(``market.StatsService``): win rate of the owner's real closed trades as "x/n lệnh có lãi",
+expectancy, losers vs winners holding time, and the same cash flows in VN-Index / E1VFVN30
+(``readmodel.decision_stats``). Without it the key is absent from ``data``.
 """
 
 from __future__ import annotations
 
 import asyncio
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Coroutine
 from typing import Any
 
 from src.platform.logging import get_logger
 from src.readmodel.board_screen import LIGHT_ORDER
+from src.readmodel.decision_stats import DecisionStatsQuery, DecisionStatsSource
 from src.readmodel.ticker_screen import journal_out
 
 logger = get_logger(__name__)
 
 PANELS = ("plans", "journal", "accuracy")
+DECISION_STATS_PANEL = "decision_stats"
 JOURNAL_LIMIT = 50
 ACCURACY_DAYS = 90
 
@@ -90,8 +97,13 @@ def accuracy_out(acc: dict[str, Any] | None) -> dict[str, Any] | None:
 
 
 class PlansScreenQuery:
-    def __init__(self, session_factory: Callable[[], Any]) -> None:
+    def __init__(
+        self,
+        session_factory: Callable[[], Any],
+        stats_service: DecisionStatsSource | None = None,
+    ) -> None:
         self._sessions = session_factory
+        self._stats_service = stats_service
 
     async def _plans(self, user_id: str) -> list[Any]:
         from sqlalchemy import select  # noqa: PLC0415
@@ -126,16 +138,23 @@ class PlansScreenQuery:
         async with self._sessions() as session:
             return await AccuracyProjection(session).get(user_id, days=ACCURACY_DAYS)
 
+    async def _decision_stats(self, user_id: str, stats: DecisionStatsSource) -> dict[str, Any]:
+        return await DecisionStatsQuery(self._sessions, stats).run(user_id)
+
     async def run(self, user_id: str) -> tuple[dict[str, Any], list[str]]:
-        results = await asyncio.gather(
+        names = list(PANELS)
+        tasks: list[Coroutine[Any, Any, Any]] = [
             self._plans(user_id),
             self._journal(user_id),
             self._accuracy(user_id),
-            return_exceptions=True,
-        )
+        ]
+        if self._stats_service is not None:
+            names.append(DECISION_STATS_PANEL)
+            tasks.append(self._decision_stats(user_id, self._stats_service))
+        results = await asyncio.gather(*tasks, return_exceptions=True)
         partial: list[str] = []
         ok: dict[str, Any] = {}
-        for name, res in zip(PANELS, results, strict=True):
+        for name, res in zip(names, results, strict=True):
             if isinstance(res, BaseException):
                 logger.warning(
                     "readmodel.plans_screen.panel_failed", panel=name, error_type=type(res).__name__
@@ -151,4 +170,6 @@ class PlansScreenQuery:
             "tally": decision_tally(journal),
             "accuracy": accuracy_out(ok["accuracy"]),
         }
+        if DECISION_STATS_PANEL in ok:
+            data[DECISION_STATS_PANEL] = ok[DECISION_STATS_PANEL]
         return data, partial
