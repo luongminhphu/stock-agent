@@ -34,7 +34,7 @@ export function mount(el) {
   render(el, html`<section class="kitchen">
     <h1 class="page-title" tabindex="-1">Thành phần giao diện</h1>
     <div class="row">${kpi({ label: 'Portfolio', value: fmtPrice(269840000), sub: html`<span class="up chg">+1.371.000</span>` })}
-      ${kpi({ label: 'Sample có lãi (theo Weight)', value: '62%', sub: '18/29 đợt · nền Portfolio 58%' })}</div>
+      ${kpi({ label: 'Sample có lãi (theo tỷ trọng)', value: '62%', sub: '18/29 đợt · nền Portfolio 58%' })}</div>
     <div class="card"><div class="in row">${tally(9, 14, { large: true })} ${freq(9, 14)}
       ${leanChip('NGHIENG_MUA')} ${leanChip('NGHIENG_TRANH')} ${leanChip('TRUNG_TINH')} ${leanChip('KHONG_DU_TIEN_LE')}</div>
       <div class="in row">${planChip('xanh')} ${planChip('vang')} ${planChip('do')} ${planChip(null)}

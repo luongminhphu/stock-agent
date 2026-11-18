@@ -39,7 +39,7 @@ test('history: labels, signed realized P&L, escaped note', () => {
     { trade_type: 'sell', qty: 500, price: 28000, realized_pnl: -250000, note: '<b>cắt lỗ</b>', traded_at: '2026-10-01T03:00:00' },
     { trade_type: 'adjust', qty: 150, price: 0, realized_pnl: null, note: null, traded_at: '2026-10-20T03:00:00' },
   ]));
-  assert.match(out, /<b>Sell<\/b>/);
+  assert.match(out, /<b>Bán<\/b>/);
   assert.match(out, /chg down num">−250\.000 đ/);
   assert.match(out, /\+150 cp/);
   assert.match(out, /&lt;b&gt;cắt lỗ/);

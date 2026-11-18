@@ -8,15 +8,15 @@ import { toast } from '../../components/feedback.js';
 import { aiErrorMessage, field, parseNumber, pending, showFieldErrors, wireSummary } from '../../components/form-field.js';
 import { sizingView } from './position-manage.js';
 
-const SIDES = { BUY: 'Buy', SELL: 'Sell' };
+const SIDES = { BUY: 'Mua', SELL: 'Bán' };
 
 /** Pure: validate and build the request. `held` = shares currently held (for SELL). */
 export function buildTrade({ ticker, side, qty, price, rationale, planId = null, adviceId = null, held = 0 }) {
   const errors = {};
-  if (!SIDES[side]) errors.side = 'Chọn Buy hoặc Sell.';
+  if (!SIDES[side]) errors.side = 'Chọn Mua hoặc Bán.';
   const q = parseNumber(qty);
-  if (q === null) errors.qty = 'Nhập Qty.';
-  else if (!(Number.isInteger(q) && q > 0)) errors.qty = 'Qty phải là số nguyên dương.';
+  if (q === null) errors.qty = 'Nhập số lượng.';
+  else if (!(Number.isInteger(q) && q > 0)) errors.qty = 'Số lượng phải là số nguyên dương.';
   else if (side === 'SELL' && q > held) errors.qty = `Chỉ đang nắm ${fmtPrice(held)} cp.`;
   const p = parseNumber(price);
   if (p === null) errors.price = 'Nhập Fill price.';
@@ -54,11 +54,11 @@ export function openTradeDialog({ ticker, side = 'BUY', price = null, held = 0, 
       <fieldset class="field" data-field="side"><legend>Lệnh</legend>
         <div class="segmented">
           <label><input type="radio" name="side" value="BUY" ${side === 'BUY' ? 'checked' : ''}> Mua</label>
-          <label><input type="radio" name="side" value="SELL" ${side === 'SELL' ? 'checked' : ''} ${held > 0 ? '' : 'disabled'}> Sell</label>
+          <label><input type="radio" name="side" value="SELL" ${side === 'SELL' ? 'checked' : ''} ${held > 0 ? '' : 'disabled'}> Bán</label>
         </div>${held > 0 ? html`<p class="hint">Đang nắm ${fmtPrice(held)} cp.</p>` : html`<p class="hint">Chưa nắm mã này nên chưa bán được.</p>`}
         <p class="field-error" id="${P}-side-err" hidden></p></fieldset>
       <div class="field-row">
-        ${field(P, 'qty', 'Qty (cp)', html`<input id="${P}-qty" name="qty" inputmode="numeric" autocomplete="off" required aria-describedby="${P}-qty-err">`)}
+        ${field(P, 'qty', 'Số lượng (cp)', html`<input id="${P}-qty" name="qty" inputmode="numeric" autocomplete="off" required aria-describedby="${P}-qty-err">`)}
         ${field(P, 'price', 'Fill price (đ)', html`<input id="${P}-price" name="price" inputmode="decimal" autocomplete="off" required
           value="${price ? String(Math.round(price)) : ''}" aria-describedby="${P}-price-err">`)}
       </div>

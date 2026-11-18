@@ -43,7 +43,7 @@ test('state, plan, journal; API text is escaped', () => {
   assert.match(plan, /Stop-loss<\/dt><dd>108\.000/);
   assert.match(String(planView('FPT', { ...DATA, plan: null })), /Chưa có Plan cho FPT/);
   const log = String(journalView('FPT', DATA));
-  assert.match(log, /<b>Buy<\/b>[\s\S]*Đúng \+5,5%/);
+  assert.match(log, /<b>Mua<\/b>[\s\S]*Đúng \+5,5%/);
   assert.match(log, /&lt;b&gt;vào&lt;\/b&gt;/);
   assert.deepEqual(planLevels(DATA.plan).map((l) => l.label), ['Stop-loss', 'Target', 'Entry']);
 });
@@ -51,7 +51,7 @@ test('state, plan, journal; API text is escaped', () => {
 test('ticker view: price tone + partial notices', () => {
   const out = String(tickerView('FPT', { data: DATA, meta: { partial: ['journal'] } }));
   assert.match(out, /124\.600[\s\S]*class="chg up num">\+0,89%/);
-  assert.match(out, /Holding <b class="num">1\.000<\/b> cp/);
+  assert.match(out, /Đang nắm <b class="num">1\.000<\/b> cp/);
   assert.match(out, /Chưa tải được nhật ký/);
   const ceil = String(tickerView('MWG', { data: { ...DATA, quote: { ...DATA.quote, price: 132100, change_ratio: 0.0696 } }, meta: {} }));
   assert.match(ceil, /class="chg ceil num">\+6,96% Ceiling/);

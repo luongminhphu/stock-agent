@@ -189,5 +189,8 @@
     .num-table--stack tr { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2) var(--s3); padding: var(--s3) 0; border-bottom: 1px solid var(--rule); }
     .num-table--stack td, .num-table--stack tbody th { padding: 0; border: 0; text-align: left; }
     .num-table--stack td[data-label]::before { content: attr(data-label); display: block; font-size: var(--fs-xs); color: var(--text-muted); }
+    /* two-column card: left cells read left, right cells read right (no zigzag of .r cells) */
+    .num-table--stack tr > :nth-child(odd) { text-align: left; }
+    .num-table--stack tr > :nth-child(even) { text-align: right; }
   }
 }
