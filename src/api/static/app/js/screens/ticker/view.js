@@ -5,7 +5,7 @@ import { html } from '../../core/escape.js';
 import { confidenceLabel, fmtDate, fmtPct, fmtPrice, fmtTime, priceTone } from '../../core/format.js';
 import { leanChip, planChip, rangeBar, rangeDomain, tally } from '../../components/evidence.js';
 import { chartFigure, lossMark, winMark } from '../../components/chart-figure.js';
-import { MIN_EPISODES } from '../../components/evidence.js';
+import { MAIN_HORIZON, MIN_EPISODES } from '../../components/evidence.js';
 
 export const FEATURE_TITLES = {
   trend: 'Xu hướng', range_52w: 'Biên 52 tuần', momentum_3m: 'Động lượng 3 tháng', volume: 'Khối lượng',
@@ -14,7 +14,7 @@ export const FEATURE_TITLES = {
 export const DECISION_LABELS = { BUY: 'Mua', SELL: 'Bán', HOLD: 'Giữ', ADD: 'Mua thêm', REDUCE: 'Bán bớt' };
 const VERDICT = { CORRECT: ['chip--ok', 'Đúng'], INCORRECT: ['chip--bad', 'Sai'], MIXED: ['chip--warn', 'Một phần'] };
 
-export const mainHorizon = (ev) => ev?.horizons?.find((h) => h.horizon === 120) ?? null;
+export const mainHorizon = (ev) => ev?.horizons?.find((h) => h.horizon === MAIN_HORIZON) ?? null;
 
 export function headerView(t, d) {
   const q = d.quote;
@@ -46,9 +46,9 @@ export function answerView(t, ev) {
   }
   const enough = h.episodes >= MIN_EPISODES && h.wins != null;
   const sentence = enough
-    ? html`Trong <b>${h.episodes}</b> lần ${t} ở trạng thái tương tự, <b>${h.wins}</b> lần có lãi sau 120 phiên.`
+    ? html`Trong <b>${h.episodes}</b> lần ${t} ở trạng thái tương tự, <b>${h.wins}</b> lần có lãi sau ${MAIN_HORIZON} phiên (~3 tháng).`
     : html`${t} mới có <b>${h.episodes}</b> lần ở trạng thái tương tự — chưa đủ để kết luận.`;
-  const others = ev.horizons.filter((x) => x.horizon !== 120 && x.wins != null && x.episodes >= MIN_EPISODES);
+  const others = ev.horizons.filter((x) => x.horizon !== MAIN_HORIZON && x.wins != null && x.episodes >= MIN_EPISODES);
   return html`<div class="card"><header><h2 id="h-ans">Lịch sử của chính ${t} nói gì</h2>
       <span class="meta">Base rate tới phiên ${fmtDate(ev.as_of)}</span></header>
     <div class="in answer-grid">
@@ -107,12 +107,12 @@ export function episodesFigure(ev) {
   const h = mainHorizon(ev);
   if (!ev?.episodes?.length || !h) return '';
   const wins = ev.episodes.filter((e) => e.ret > 0).length;
-  return html`<div class="card"><header><h2 id="h-ep">Kết quả từng đợt (120 phiên)</h2></header><div class="in">${chartFigure({
+  return html`<div class="card"><header><h2 id="h-ep">Kết quả từng đợt (${MAIN_HORIZON} phiên)</h2></header><div class="in">${chartFigure({
     id: 'episodes',
     summary: html`${winMark}lãi ${lossMark}lỗ · ${wins}/${ev.episodes.length} đợt trên biểu đồ có lãi · trung vị ${fmtPct(h.median)}`,
     table: {
       caption: 'Kết quả từng đợt Base rate',
-      columns: [{ key: 'd', label: 'Ngày vào', cell: (e) => fmtDate(e.entry_date) }, { key: 'r', label: 'Sau 120 phiên', align: 'r', cell: (e) => fmtPct(e.ret) }],
+      columns: [{ key: 'd', label: 'Ngày vào', cell: (e) => fmtDate(e.entry_date) }, { key: 'r', label: `Sau ${MAIN_HORIZON} phiên`, align: 'r', cell: (e) => fmtPct(e.ret) }],
       rows: ev.episodes,
     },
   })}</div></div>`;
