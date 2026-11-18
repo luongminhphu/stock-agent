@@ -96,6 +96,19 @@ async def bootstrap() -> None:
         )
         logger.info("platform.bootstrap.ohlcv_service_ready")
 
+    if container.stats_service is None:
+        from src.market.fundamentals import default_fundamentals
+        from src.market.stats_service import StatsService
+
+        # Statistics over the same persistent candle store; one in-process result cache.
+        container.stats_service = StatsService(
+            container.ohlcv_service,  # type: ignore[arg-type]
+            session_factory=_AsyncSessionLocal,
+            registry=_symbol_registry,
+            fundamentals=default_fundamentals(),
+        )
+        logger.info("platform.bootstrap.stats_service_ready")
+
     if container.ticker_context_service is None:
         from src.market.ticker_context import TickerContextService
 
@@ -435,6 +448,23 @@ def get_quote_service() -> Any:
 
 def get_ohlcv_service() -> Any:
     return container.require("ohlcv_service")
+
+
+def get_stats_service() -> Any:
+    """``market.stats_service.StatsService`` (the only entry point for statistics)."""
+    return container.require("stats_service")
+
+
+def build_corporate_action_sync_job(monitor: Any | None = None) -> Any:
+    """``market.jobs.CorporateActionSyncJob`` over the known tickers (holdings, watchlist,
+    plans). The bot registers it at 17:30 ICT (``JOB_CORPORATE_ACTIONS_SYNC``)."""
+    from src.market.jobs import CorporateActionSyncJob
+    from src.platform.db import AsyncSessionLocal
+    from src.readmodel.universe_query import make_known_tickers_provider
+
+    return CorporateActionSyncJob(
+        make_known_tickers_provider(AsyncSessionLocal), AsyncSessionLocal, monitor=monitor
+    )
 
 
 def get_ticker_context_service() -> Any:

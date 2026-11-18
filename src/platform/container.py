@@ -29,6 +29,7 @@ class AppContainer:
     ohlcv_service: object | None = None
     market_regime_service: object | None = None  # Wave 8.1: pretrade market-regime gate
     ticker_context_service: object | None = None  # Wave B2: market context đã tinh chế
+    stats_service: object | None = None  # market.stats_service.StatsService (step 2B)
     snapshot_scheduler: object | None = None
     # ── ai ──
     ai_client: object | None = None
