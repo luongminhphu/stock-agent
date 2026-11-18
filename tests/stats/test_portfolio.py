@@ -142,9 +142,14 @@ def test_portfolio_daily_returns_weighted():
 def test_crisis_windows_are_documented_constants():
     assert [w.key for w in CRISIS_WINDOWS] == ["2008", "2011", "2018", "2020", "2022"]
     assert all(w.start < w.end for w in CRISIS_WINDOWS)
-    assert CRISIS_WINDOWS[3].start == date(2020, 1, 20) and CRISIS_WINDOWS[3].end == date(
-        2020, 3, 24
-    )
+    # Peak/trough closes of VN-Index (VCI daily history, checked 18/11/2026).
+    assert [(w.start, w.end) for w in CRISIS_WINDOWS] == [
+        (date(2007, 10, 3), date(2009, 2, 24)),
+        (date(2011, 2, 9), date(2012, 1, 6)),
+        (date(2018, 4, 9), date(2018, 7, 11)),
+        (date(2020, 1, 22), date(2020, 3, 24)),
+        (date(2022, 4, 4), date(2022, 11, 15)),
+    ]
 
 
 def test_crisis_replay_by_hand_with_proxy():
