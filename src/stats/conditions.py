@@ -60,6 +60,19 @@ def _cmp_vi(op: Comparison) -> str:
     return "từ" if op == "gte" else "không quá"
 
 
+class Always(_Base):
+    """Every session — the unconditional Base rate (episodes spaced one horizon apart)."""
+
+    type: Literal["always"] = "always"
+
+    def signal(self, frame: PriceFrame, ctx: EvalContext) -> tuple[pd.Series, pd.Series]:
+        ones = pd.Series(True, index=frame.close.index)
+        return ones, ones
+
+    def label_vi(self) -> str:
+        return "xét mọi phiên, không lọc điều kiện"
+
+
 class PriceVsMA(_Base):
     """Close above/below its simple moving average over ``window`` sessions."""
 
@@ -280,7 +293,8 @@ class Not(_Base):
 
 
 Condition = Annotated[
-    PriceVsMA
+    Always
+    | PriceVsMA
     | ReturnOver
     | DrawdownFromHigh
     | VolumeRatio
