@@ -278,6 +278,9 @@
     .num-table--stack tr { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2) var(--s3); padding: var(--s3) 0; border-bottom: 1px solid var(--rule); }
     .num-table--stack td, .num-table--stack tbody th { padding: 0; border: 0; text-align: left; }
     .num-table--stack td[data-label]::before { content: attr(data-label); display: block; font-size: var(--fs-xs); color: var(--text-muted); }
+    
+    .num-table--stack tr > :nth-child(odd) { text-align: left; }
+    .num-table--stack tr > :nth-child(even) { text-align: right; }
   }
 }
 
@@ -344,8 +347,13 @@
   .phases .btn { flex-direction: column; gap: 0; min-height: 48px; line-height: 1.2; }
   .phases .btn small { font-size: var(--fs-xs); color: inherit; opacity: .85; font-weight: 400; }
   .phases .btn[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
-  .stack { display: grid; gap: var(--s4); align-content: start; }
+  
+  .stack { display: flex; flex-direction: column; gap: var(--s4); }
+  .stack > * { min-width: 0; }
   .stack .card { height: auto; }
+  .tk-grid > .stack > :last-child { flex: 1 1 auto; }
+  .tk-grid > .stack > :last-child:not(.card) { display: flex; flex-direction: column; }
+  .tk-grid > .stack > :last-child:not(.card) > .card { flex: 1 1 auto; }
   .brief .story { font-size: var(--fs-lg); line-height: 1.6; max-width: 62ch; }
   .brief h3 { font-size: var(--fs-sm); font-weight: 600; margin: var(--s4) 0 var(--s1); }
   .brief ul { margin: 0; padding-left: var(--s5); display: grid; gap: var(--s1); }
@@ -523,7 +531,7 @@
     .hero .kpi .big { font-size: var(--fs-xl); }
     .legend { margin-left: 0; width: 100%; }
     .board .num-table--stack tr { grid-template-columns: 1fr auto; padding: var(--s3) var(--s4); }
-    .board .num-table--stack td:nth-child(3), .board .num-table--stack td:nth-child(4), .board .num-table--stack td:nth-child(5) { grid-column: 1 / -1; }
+    .board .num-table--stack td:nth-child(3), .board .num-table--stack td:nth-child(4), .board .num-table--stack td:nth-child(5) { grid-column: 1 / -1; text-align: left; }
     .tk-title { font-size: var(--fs-2xl); }
     .derivatives .hero { grid-template-columns: minmax(0, 1fr); }
     .sim .sim-hero { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); }

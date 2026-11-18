@@ -170,8 +170,8 @@ export function tickerView(t, { data, meta }) {
     <div class="tk-grid">
       <div class="span-7">${answerView(t, data.evidence)}</div>
       <div class="span-5">${stateView(data.evidence)}</div>
-      <div class="span-8">${priceFigure(t, data)}</div>
-      <div class="span-4">${planView(t, data)}</div>
+      <div class="span-7">${priceFigure(t, data)}</div>
+      <div class="span-5">${planView(t, data)}</div>
       <div class="span-7">${episodesFigure(data.evidence)}</div>
       <div class="span-5">${journalView(t, data)}</div>
     </div>`;
