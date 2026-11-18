@@ -16,7 +16,7 @@ from src.bot.commands.stats import CONDITION_PRESETS, StatsCog, normalize_ticker
 from src.bot.commands.stats_embeds import FOOTER, UNAVAILABLE_PREFIX
 from src.platform.config import settings
 from src.stats.common import Unavailable
-from src.stats.conditions import DrawdownFromHigh, ReturnOver
+from src.stats.conditions import Always, DrawdownFromHigh
 from src.stats.language import find_forbidden
 
 STATS_COMMANDS = {
@@ -134,7 +134,7 @@ async def test_baserate_defaults_to_no_condition_and_one_month() -> None:
     cog = _cog(svc)
     await cog.baserate.callback(cog, _interaction(), "FPT")  # type: ignore[call-arg]
     condition = svc.calls[0][1][1]
-    assert isinstance(condition, ReturnOver) and condition.threshold == -1.0
+    assert isinstance(condition, Always)
     assert result.horizon == 20
 
 

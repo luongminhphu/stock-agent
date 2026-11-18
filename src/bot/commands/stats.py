@@ -31,10 +31,10 @@ from src.platform.bootstrap import get_stats_service
 from src.platform.logging import get_logger
 from src.stats.common import Unavailable
 from src.stats.conditions import (
+    Always,
     Condition,
     DrawdownFromHigh,
     PriceVsMA,
-    ReturnOver,
     RsiBand,
     VolumeRatio,
 )
@@ -45,9 +45,9 @@ TICKER_RE = re.compile(r"^[A-Z0-9]{3,10}$")
 INVALID_TICKER = "Ticker không hợp lệ (3–10 chữ in hoa hoặc số, ví dụ FPT)."
 
 # Preset conditions offered by /baserate (value -> (choice label, condition)). "none" is the
-# Base rate of every session: a condition that holds on every day with a known close.
+# Base rate of every session (stats.conditions.Always).
 CONDITION_PRESETS: dict[str, tuple[str, Condition]] = {
-    "none": ("Không điều kiện (mọi phiên)", ReturnOver(lookback=1, op="gte", threshold=-1.0)),
+    "none": ("Không điều kiện (mọi phiên)", Always()),
     "dd20": (
         "Giảm ≥20% từ đỉnh 250 phiên",
         DrawdownFromHigh(window=250, op="lte", threshold=-0.2),
