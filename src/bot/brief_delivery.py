@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from src.bot.glossary_ui import ExplainView, GlossaryGateway, GlossaryPort, annotate_embeds
 from src.platform.logging import get_logger
 
 if TYPE_CHECKING:
@@ -23,9 +24,15 @@ logger = get_logger(__name__)
 class DiscordBriefDelivery:
     """Implement ``src.briefing.briefing_listener.BriefDelivery`` cho Discord."""
 
-    def __init__(self, morning_channel_id: int | None, eod_channel_id: int | None) -> None:
+    def __init__(
+        self,
+        morning_channel_id: int | None,
+        eod_channel_id: int | None,
+        glossary: GlossaryPort | None = None,
+    ) -> None:
         self._client: discord.Client | None = None
         self._channels = {"morning": morning_channel_id, "eod": eod_channel_id}
+        self._glossary: GlossaryPort = glossary or GlossaryGateway()
 
     def set_client(self, client: discord.Client) -> None:
         """Inject discord.Client sau khi bot login (bot on_ready)."""
@@ -56,7 +63,13 @@ class DiscordBriefDelivery:
             return
 
         # One embed per message: each page fits Discord's per-message limits on its own.
+        # Glossary terms footer on every page, the owner-only explain button on the last one.
         embeds = build_brief_embeds(brief, phase=phase)
-        for embed in embeds:
-            await channel.send(embed=embed)  # type: ignore[union-attr]
+        keys = annotate_embeds(embeds, await self._glossary.index())
+        for i, embed in enumerate(embeds):
+            if i == len(embeds) - 1 and keys:
+                view = ExplainView(keys, self._glossary)
+                view.message = await channel.send(embed=embed, view=view)  # type: ignore[union-attr]
+            else:
+                await channel.send(embed=embed)  # type: ignore[union-attr]
         logger.info("brief_delivery.sent", phase=phase, channel_id=channel_id, pages=len(embeds))

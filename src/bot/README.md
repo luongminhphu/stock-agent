@@ -24,7 +24,9 @@ service or readmodel query. No business logic lives here. `bot` imports no `*.mo
 | `invalidation_subscriber.py` | Outbox handler for `discord.thesis_invalidated` (needs `DISCORD_ALERT_CHANNEL_ID`) |
 | `proactive_watch_subscriber.py`, `position_risk_subscriber.py`, `post_mortem_subscriber.py` | Event-bus subscribers that send Discord embeds (still on the in-memory bus, not the outbox) |
 | `signal_reaction_listener.py`, `embed_refs.py` | Owner reactions (✅ / 🔴 / ⏭️) read structured footer refs `ticker:… · alert:…`; the execution signal is idempotent per `source_ref` (A-23) |
-| `brief_delivery.py` | Sends a generated brief to its channel |
+| `brief_delivery.py` | Sends a generated brief to its channel (terms footer + explain button on the last page) |
+| `glossary_ui.py` | Glossary on Discord (PR 3D): `annotate_embeds` adds `Thuật ngữ: …` under the disclaimer footer of stats / Pre-trade / Brief embeds (≤ 6 terms, footer ≤ 2048, embed ≤ 6000); `ExplainView` / `ExplainButton` “📖 Giải thích” (owner-only, ephemeral, level-aware); `GlossaryGateway` = `glossary.service.GlossaryService` with one session per call, seed fallback for the index |
+| `commands/glossary.py` | `/hoi <thuat_ngu>` (autocomplete, ephemeral card) and `/settings level [cap_do]` (Cơ bản / Chuyên sâu, same store as `/api/v2/settings/level`) |
 
 Scheduled jobs (ICT): see the docstring of `scheduler.py`. The thesis snapshot job
 (`thesis.snapshot`, 15:10) has its JobSpec in `market/snapshot_scheduler.py`; the scheduler is

@@ -2,7 +2,8 @@
 
 Owner: bot segment.
 Adapter only: parse Discord interaction → call BriefingService (built by
-``platform.bootstrap.build_briefing_service``) → render the embeds.
+``platform.bootstrap.build_briefing_service``) → render the embeds, each with the glossary terms footer; the last message carries the
+"📖 Giải thích" button (``bot.glossary_ui``, PR 3D).
 
 NO business logic here. BriefingService owns the flow. The embed shows the headline, the
 optional AI summary and the extremes lines (PR 2F); it has a neutral colour and never
@@ -15,12 +16,20 @@ from typing import Any
 
 import discord
 from discord import app_commands
+from discord.ext import commands
 
 from src.ai.schemas import BriefOutput
 from src.bot.access import OwnerOnlyView
 from src.bot.commands.base import BaseCog
 from src.bot.commands.stats_embeds import FOOTER, TITLE_LIMIT, clip
 from src.bot.discord_helper import COLORS
+from src.bot.glossary_ui import (
+    ExplainButton,
+    ExplainView,
+    GlossaryGateway,
+    GlossaryPort,
+    annotate_embeds,
+)
 from src.briefing.formatter import EXTREMES_HEADER
 from src.platform.bootstrap import build_briefing_service
 from src.platform.db import get_session
@@ -52,12 +61,23 @@ class BriefFeedbackView(OwnerOnlyView):
     Three buttons: acted / watching / skipped.
     On click: persist BriefFeedback via BriefingService, send ephemeral confirm.
     Timeout: 4 hours — covers a full trading session.
+    With ``explain`` (glossary keys) a "📖 Giải thích" button is added; it stays usable
+    after the feedback buttons are disabled.
     """
 
-    def __init__(self, snapshot_id: int, user_id: str) -> None:
+    def __init__(
+        self,
+        snapshot_id: int,
+        user_id: str,
+        *,
+        explain: tuple[str, ...] = (),
+        glossary: GlossaryPort | None = None,
+    ) -> None:
         super().__init__(timeout=14400)  # 4h
         self._snapshot_id = snapshot_id
         self._user_id = user_id
+        if explain:
+            self.add_item(ExplainButton(explain, glossary or GlossaryGateway()))
 
     @discord.ui.button(
         label="\u2705 \u0110\u00e3 th\u1ef1c hi\u1ec7n", style=discord.ButtonStyle.success
@@ -101,15 +121,23 @@ class BriefFeedbackView(OwnerOnlyView):
 
         label = _OUTCOME_LABEL.get(outcome, outcome)
         await interaction.response.send_message(f"Ghi nh\u1eadn: **{label}**", ephemeral=True)
+        has_explain = False
         for child in self.children:
-            if isinstance(child, discord.ui.Button):
+            if isinstance(child, ExplainButton):
+                has_explain = True
+            elif isinstance(child, discord.ui.Button):
                 child.disabled = True
         await interaction.message.edit(view=self)  # type: ignore[union-attr]
-        self.stop()
+        if not has_explain:
+            self.stop()
 
 
 class BriefingCog(BaseCog):
-    """Slash commands for market briefs."""
+    """Slash commands for market briefs; ``glossary`` is injectable for tests."""
+
+    def __init__(self, bot: commands.Bot, glossary: GlossaryPort | None = None) -> None:
+        super().__init__(bot)
+        self._glossary: GlossaryPort = glossary or GlossaryGateway()
 
     @app_commands.command(name="morning_brief", description="Generate your morning market brief")
     async def morning_brief(self, interaction: discord.Interaction) -> None:
@@ -147,18 +175,26 @@ class BriefingCog(BaseCog):
             return
 
         embeds = build_brief_embeds(brief_result.output, phase=phase)
+        keys = annotate_embeds(embeds, await self._glossary.index())
 
         # Discord enforces a 6000-char *total* limit per message across all embeds.
         # Send each embed as its own message to avoid the limit entirely.
-        # BriefFeedbackView is attached only to the last message.
+        # BriefFeedbackView (or, without a snapshot, the explain view) only on the last message.
         for i, embed in enumerate(embeds):
             is_last = i == len(embeds) - 1
             if is_last and brief_result.snapshot_id is not None:
                 view = BriefFeedbackView(
                     snapshot_id=brief_result.snapshot_id,
                     user_id=user_id,
+                    explain=keys,
+                    glossary=self._glossary,
                 )
                 await interaction.followup.send(embed=embed, view=view, ephemeral=False)
+            elif is_last and keys:
+                explain = ExplainView(keys, self._glossary)
+                explain.message = await interaction.followup.send(
+                    embed=embed, view=explain, ephemeral=False, wait=True
+                )
             else:
                 await interaction.followup.send(embed=embed, ephemeral=False)
 
