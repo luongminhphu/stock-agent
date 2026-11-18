@@ -8,6 +8,9 @@ Owner: market data.
 
 **Do NOT put here:** thesis logic, watchlist state, AI prompts.
 
+`market` dùng `src/stats` (thuần tính toán); `stats` không bao giờ import `market` (contract
+`stats-pure`).
+
 `market` is upstream (contract `market-upstream`): it imports no readmodel, thesis, portfolio,
 briefing or watchlist. Callers pass ticker universes and jobs in.
 
@@ -23,6 +26,9 @@ briefing or watchlist. Callers pass ticker universes and jobs in.
 | `trading_calendar.py` | `VNTradingCalendar` (được inject vào `platform.scheduling`) |
 | `jobs.py` | Job `market.eod_close_capture` (14:50 + 15:05 ICT); bot chỉ đăng ký giờ và truyền danh sách mã |
 | `snapshot_scheduler.py` | Vỏ `tasks.loop` cho job `thesis.snapshot` (15:10 ICT, JobSpec ở đây, logic ở `thesis/snapshot_job.py`, inject từ `platform.bootstrap`) |
+| `corporate_actions.py` | Bảng `market_corporate_actions` (ngày GDKHQ, loại, tỷ lệ/tiền): `CorporateActionRepository` (đọc, chèn nếu chưa có — dòng nhập tay không bị nguồn ghi đè), `sync_from_vci` (caller commit) |
+| `adapters/vci_corporate_actions.py` | Sự kiện doanh nghiệp từ VCI IQ `v1/events` (DIV, ISS) → `stats.CorporateAction`; quyền mua không có giá phát hành, ESOP/phát hành riêng lẻ bị bỏ qua |
+| `stats_inputs.py` | Nạp dữ liệu cho `src/stats`: nến đã lưu → `PriceFrame` (một query cho cả rổ), `check_price_adjustment` (kiểm chéo giá VCI với bảng sự kiện), fundamentals → PIT |
 
 ## Giá dùng cho tính toán (Q5 / D-19)
 

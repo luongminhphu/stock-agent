@@ -4,6 +4,7 @@ Tables:
     market_quote_cache  — QuoteService warm-load (writer: market.quote_service)
     market_daily_candles — lịch sử nến ngày (writer: market.candle_store)
     market_candle_coverage — khoảng ngày đã lưu đủ cho từng mã (writer: market.candle_store)
+    market_corporate_actions — sự kiện doanh nghiệp theo ngày GDKHQ (writer: market.corporate_actions)
 
 Tên bảng không đổi → không cần migration. readmodel chỉ query (projection).
 Upsert qua ``platform.db.upsert_rows``.
@@ -13,10 +14,22 @@ from __future__ import annotations
 
 from datetime import UTC, date, datetime
 
-from sqlalchemy import BigInteger, Date, DateTime, Float, String
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    Date,
+    DateTime,
+    Float,
+    Integer,
+    String,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from src.platform.db import Base
+from src.stats.adjust import CorporateActionKind
+
+CORPORATE_ACTION_KINDS: tuple[str, ...] = tuple(k.value for k in CorporateActionKind)
 
 
 class MarketQuoteCache(Base):
@@ -93,6 +106,39 @@ class CandleCoverage(Base):
     first_date: Mapped[date] = mapped_column(Date, nullable=False)
     last_date: Mapped[date] = mapped_column(Date, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(UTC),
+    )
+
+
+class CorporateActionRecord(Base):
+    """Corporate action of a ticker on its ex-date (ngày GDKHQ), used to adjust and cross-check
+    prices (``src.stats.adjust``).
+
+    Field meaning follows ``src.stats.adjust.CorporateAction``: ``ratio`` = new shares per share
+    held (split: shares after per share before), ``cash_per_share`` and ``subscription_price``
+    in VND. Rows are insert-only: a manual row is never overwritten by a source sync.
+    """
+
+    __tablename__ = "market_corporate_actions"
+    __table_args__ = (
+        UniqueConstraint("ticker", "ex_date", "kind", name="uq_market_corporate_actions_key"),
+        CheckConstraint(
+            "kind IN ({})".format(", ".join(f"'{k}'" for k in CORPORATE_ACTION_KINDS)),
+            name="ck_market_corporate_actions_kind",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    ticker: Mapped[str] = mapped_column(String(20), nullable=False)
+    ex_date: Mapped[date] = mapped_column(Date, nullable=False)
+    kind: Mapped[str] = mapped_column(String(24), nullable=False)
+    ratio: Mapped[float | None] = mapped_column(Float, nullable=True)
+    cash_per_share: Mapped[float | None] = mapped_column(Float, nullable=True)
+    subscription_price: Mapped[float | None] = mapped_column(Float, nullable=True)
+    source: Mapped[str] = mapped_column(String(32), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
         default=lambda: datetime.now(UTC),
