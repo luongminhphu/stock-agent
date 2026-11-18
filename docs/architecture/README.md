@@ -9,7 +9,7 @@ Tài liệu kiến trúc của stock-agent (modular monolith). Cập nhật 16/1
 
 ## Ở chỗ khác
 
-- Ranh giới segment và contract import: `CLAUDE.md`, `.importlinter` (9 contract, đều chặn
+- Ranh giới segment và contract import: `CLAUDE.md`, `.importlinter` (10 contract, đều chặn
   merge), README của từng segment `src/<segment>/README.md`.
 - Skill dự án: `.claude/skills/stock-backend/SKILL.md` (backend), `.claude/skills/stock-ui/SKILL.md`
   (giao diện `/app`).

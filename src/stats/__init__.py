@@ -1,0 +1,78 @@
+"""stats segment: pure statistics over historical prices (no I/O, no other src segment).
+
+Public API:
+    PriceFrame                          (frame)
+    CorporateAction, CorporateActionKind, DataWarning, adjust_prices, cross_check  (adjust)
+    FundamentalSnapshot, PitFundamentals (pit)
+    Condition, EvalContext, parse_condition, condition_to_json and the condition models
+    conditional_returns, Universe, DEFAULT_HORIZONS (returns)
+    ConditionalReturns, HorizonStats, Distribution (report)
+    find_forbidden, check_plain_language, ForbiddenLanguageError (language)
+"""
+
+from src.stats.adjust import (
+    AdjustmentResult,
+    CorporateAction,
+    CorporateActionKind,
+    DataWarning,
+    adjust_prices,
+    cross_check,
+)
+from src.stats.conditions import (
+    And,
+    Condition,
+    ConditionError,
+    DrawdownFromHigh,
+    EvalContext,
+    MarketRegime,
+    Not,
+    Or,
+    PriceVsMA,
+    ReturnOver,
+    RsiBand,
+    ValuationPercentile,
+    VolumeRatio,
+    condition_to_json,
+    parse_condition,
+)
+from src.stats.frame import PriceFrame
+from src.stats.language import ForbiddenLanguageError, check_plain_language, find_forbidden
+from src.stats.pit import FundamentalSnapshot, PitFundamentals
+from src.stats.report import ConditionalReturns, Distribution, HorizonStats
+from src.stats.returns import DEFAULT_HORIZONS, Universe, conditional_returns
+
+__all__ = [
+    "DEFAULT_HORIZONS",
+    "AdjustmentResult",
+    "And",
+    "Condition",
+    "ConditionError",
+    "ConditionalReturns",
+    "CorporateAction",
+    "CorporateActionKind",
+    "DataWarning",
+    "Distribution",
+    "DrawdownFromHigh",
+    "EvalContext",
+    "ForbiddenLanguageError",
+    "FundamentalSnapshot",
+    "HorizonStats",
+    "MarketRegime",
+    "Not",
+    "Or",
+    "PitFundamentals",
+    "PriceFrame",
+    "PriceVsMA",
+    "ReturnOver",
+    "RsiBand",
+    "Universe",
+    "ValuationPercentile",
+    "VolumeRatio",
+    "adjust_prices",
+    "check_plain_language",
+    "condition_to_json",
+    "conditional_returns",
+    "cross_check",
+    "find_forbidden",
+    "parse_condition",
+]

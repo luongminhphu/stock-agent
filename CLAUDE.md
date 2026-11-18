@@ -44,7 +44,8 @@ python -m src.bot                               # Discord bot + scheduler
   inject vào. Ngoại lệ duy nhất là `platform/bootstrap`.
 - **Mỗi PR chạm tối đa 2 segment** (`pr-check.yml`). PR backend thuần không trộn với PR giao diện.
 - **Contract:**
-  - `.importlinter` chặn merge: 9 contract, gồm cả 4 contract ownership của Giai đoạn 2
+  - `.importlinter` chặn merge: 10 contract, gồm `stats-pure` (`src/stats` thuần tính toán, không
+    import segment nào) và 4 contract ownership của Giai đoạn 2
     (adapters-no-repository, ai-no-domain, portfolio-independent, readmodel-read-only).
   - Không thêm `ignore_imports` để “làm xanh”.
 

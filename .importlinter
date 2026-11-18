@@ -12,6 +12,7 @@ root_packages =
     src.platform
     src.portfolio
     src.readmodel
+    src.stats
     src.thesis
     src.watchlist
 include_external_packages = False
@@ -155,3 +156,24 @@ forbidden_modules =
     src.portfolio.repository
     src.briefing.repository
     src.ai.memory.repository
+
+# Statistics engine (docs/plans/stats-engine-step1.md): pure computation, data comes in as
+# arguments. market loads data and calls stats, never the other way round.
+[importlinter:contract:stats-pure]
+name = stats thuần tính toán — không import segment nào khác
+type = forbidden
+allow_indirect_imports = False
+source_modules =
+    src.stats
+forbidden_modules =
+    src.ai
+    src.api
+    src.bot
+    src.briefing
+    src.core
+    src.market
+    src.platform
+    src.portfolio
+    src.readmodel
+    src.thesis
+    src.watchlist
