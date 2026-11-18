@@ -19,6 +19,7 @@ from src.stats.adjust import (
     cross_check,
 )
 from src.stats.conditions import (
+    Always,
     And,
     Condition,
     ConditionError,
@@ -62,6 +63,7 @@ __all__ = [
     "Or",
     "PitFundamentals",
     "PriceFrame",
+    "Always",
     "PriceVsMA",
     "ReturnOver",
     "RsiBand",
