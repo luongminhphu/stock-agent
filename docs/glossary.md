@@ -97,6 +97,12 @@ Bảng này là nguồn sự thật duy nhất. Thêm thuật ngữ mới thì t
 | Giá thanh toán cuối ngày | Settlement price |
 | Giả lập | Simulator |
 | Sổ (vị thế phái sinh) | Book |
+| Sổ theo tín hiệu / sổ đánh ngược (Follow / Fade) | Thuận Signal / Ngược Signal |
+| Đóng vị thế cuối phiên (14:25, Simulator chỉ trong ngày) | Đóng cuối ngày (`eod`) |
+
+Tên Book của Simulator là ngoại lệ có chủ đích (quyết định của chủ dự án, 18/11/2026): “Thuận
+Signal / Ngược Signal” dễ hiểu hơn “Follow / Fade”. Giá trị lưu DB vẫn là `base` / `fade`, chế độ
+vẫn là `follow` / `fade` / `auto`. Long / Short giữ nguyên.
 
 ### Tiền lệ, luận điểm, kế hoạch
 
