@@ -21,6 +21,26 @@ pydantic và thư viện chuẩn. Phần nạp dữ liệu nằm ở `market` (`
 | `report.py` | `ConditionalReturns`, `HorizonStats`; `plain_summary()` ≤ 2 câu, `detail_lines()`, `warnings()` |
 | `language.py` | Bộ lọc câu chữ dùng chung (bước 2 dùng lại cho văn bản AI) |
 
+Phân tích bước 2 (`docs/plans/stats-features-step2.md`, PR 2A). Mỗi hàm trả một model Pydantic có
+`plain_summary()` (≤ 2 câu, qua `common.summary` → `check_plain_language`), `detail_lines()`,
+`warnings()`; phần thiếu dữ liệu là `common.Unavailable` kèm lý do. Hàm theo thời gian nhận
+`as_of` và chỉ đọc dữ liệu ≤ `as_of`.
+
+| Module | Hàm chính |
+|---|---|
+| `common.py` | `Unavailable`, `Period`, `Quantiles`, `percentile_rank`, `summary`, `horizon_stats` |
+| `drawdown.py` | `analyze_drawdown`: drawdown hiện tại, percentile, đợt đỉnh → đáy → về lại đỉnh |
+| `volregime.py` | `analyze_vol_regime`: biến động 20 phiên năm hoá, mức thấp/bình thường/cao, lợi nhuận sau mỗi mức |
+| `liquidity.py` | `analyze_liquidity`: ADTV 20/60, số phiên để thoát vị thế, phiên trần/sàn, room ngoại |
+| `seasonality.py` | `analyze_seasonality`: tháng/thứ, t-test một mẫu + Benjamini–Hochberg |
+| `breadth.py` | `analyze_breadth`: % mã trên MA50/MA200, tăng/giảm, đỉnh/đáy 52 tuần |
+| `valuation.py` | `analyze_valuation`: percentile P/E, P/B 10 năm (PIT) và so với mã cùng ngành |
+| `events.py` | `event_study`: lợi nhuận sau sự kiện, so với thị trường (market-adjusted) |
+| `portfolio.py` | `correlation_matrix`, `sector_concentration`, `bootstrap_portfolio`, `crisis_replay` (`CRISIS_WINDOWS`) |
+| `decisions.py` | `analyze_decisions`: win rate, expectancy, giữ lỗ vs giữ lãi, cùng dòng tiền vào chỉ số |
+| `extremes.py` | `find_extremes`: chỉ số có giá trị mới nhất ≤ P5 hoặc ≥ P95 lịch sử của chính nó |
+| `invalidation.py` | `InvalidationRule` (Condition + nhãn), `evaluate` |
+
 ## Quy ước tính
 
 - Horizon tính bằng **phiên giao dịch** (5, 20, 60, 250). "Giá cao hơn" = lợi nhuận > 0.
