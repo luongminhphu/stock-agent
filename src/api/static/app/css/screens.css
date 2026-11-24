@@ -23,6 +23,8 @@
   .board .range { margin-bottom: var(--s1); }
   .board .act { display: flex; flex-wrap: wrap; gap: var(--s1); }
   /* board cards: ticker, price, P&L, then one compact story; numbers table only on wide screens */
+  .board-summary > summary { display: inline-flex; align-items: center; min-height: 44px; margin-bottom: var(--s3); cursor: pointer; color: var(--accent); font-weight: 500; }
+  @media (min-width: 761px) { .board-summary > summary { display: none; } } /* rendered open there */
   .board-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: var(--s3); }
   .board-card { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); padding: var(--s3) var(--s4); display: grid; gap: var(--s2); align-content: start; }
   .board-card-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--s1) var(--s3); }

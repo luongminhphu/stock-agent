@@ -85,3 +85,18 @@ test('board cards: first story headline + evidence line, signed P&L, row without
   assert.match(card('VNM'), /61\.800/);
   assert.match(out, /<details class="board-table"><summary>Xem bảng số<\/summary>/);
 });
+
+test('board summary: hero folded into a closed <details> on phones, open on wide screens', () => {
+  const phone = String(boardView(RES, 'all'));
+  assert.match(phone, /<details class="board-summary"><summary>Tóm tắt danh mục<\/summary>[\s\S]*class="hero"[\s\S]*<\/details>/);
+  assert.ok(phone.indexOf('board-summary') < phone.indexOf('board-cards'));
+  assert.match(String(boardView(RES, 'all', { wide: true })), /<details class="board-summary" open>/);
+});
+
+test('board cards: rows needing review show why (plan chip / deep drawdown chip)', () => {
+  const out = String(boardView(RES, 'all'));
+  const card = (t) => out.match(new RegExp(`<li class="board-card"[\\s\\S]*?href="#/ma/${t}"[\\s\\S]*?</li>`))?.[0] ?? '';
+  assert.match(card('HPG'), /Lỗ sâu hơn mức sụt thường gặp/);
+  assert.match(card('VNM'), /chip--warn">Cần xem lại/);
+  assert.doesNotMatch(card('FPT'), /class="chip/);
+});

@@ -57,8 +57,13 @@ function rangeCell(r, domain) {
 function actCell(r) {
   const light = r.plan ? (r.plan.light ?? 'unchecked') : null;
   return html`<span class="act">${leanChip(r.evidence.suggestion)}${r.held || r.plan ? planChip(light) : ''}${
-    r.drawdown_flag === 'sau_hon_tien_le' ? html`<span class="chip chip--warn">Lỗ sâu hơn mức sụt thường gặp</span>` : ''}</span>`;
+    ddChip(r)}</span>`;
 }
+
+const ddChip = (r) => (r.drawdown_flag === 'sau_hon_tien_le' ? html`<span class="chip chip--warn">Lỗ sâu hơn mức sụt thường gặp</span>` : '');
+// Why a row needs review, on the card too: the table (with all chips) is hidden on phones.
+const reviewChips = (r) => (needsReview(r)
+  ? html`<span class="act">${['vang', 'do'].includes(r.plan?.light) ? planChip(r.plan.light) : ''}${ddChip(r)}</span>` : '');
 
 const watchActions = (r) => (r.watched ? html`<span class="row-actions"><button type="button" class="btn btn--quiet" data-watch-note="${r.ticker}" aria-label="Ghi chú Watchlist ${r.ticker}">Ghi chú</button>
       <button type="button" class="btn btn--quiet" data-watch-remove="${r.ticker}" aria-label="Bỏ ${r.ticker} khỏi Watchlist">Bỏ khỏi Watchlist</button></span>` : '');
@@ -71,6 +76,7 @@ export function boardCard(r) {
       <span class="board-card-px num">${fmtPrice(r.price)}${r.held && r.pnl != null
         ? html` <span class="chg ${tone(r.pnl)}">${fmtPct(r.pnl, { digits: 2 })}</span>` : ''}</span>
     </div>
+    ${reviewChips(r)}
     ${r.stories?.length ? storyCard(r.stories[0], { compact: true }) : ''}
     ${watchActions(r)}
   </li>`;
@@ -131,15 +137,24 @@ export function boardExplain(s) {
 
 const PARTIAL = { stories: 'Chưa tải được các chuyện tiền lệ.', plans: 'Chưa tải được Plan status.', quotes: 'Chưa lấy được giá mới; P&L tính theo giá gần nhất có được.' };
 
-export function boardView({ data, meta }, filter) {
+const SUMMARY_LABEL = 'Tóm tắt danh mục';
+
+/** Hero folded away on phones (closed) so story cards come first; `wide` renders it open (summary hidden by CSS). */
+function boardSummary(s, wide) {
+  const inner = html`${heroView(s)}${boardExplain(s)}`;
+  return wide
+    ? html`<details class="board-summary" open><summary>${SUMMARY_LABEL}</summary>${inner}</details>`
+    : html`<details class="board-summary"><summary>${SUMMARY_LABEL}</summary>${inner}</details>`;
+}
+
+export function boardView({ data, meta }, filter, { wide = false } = {}) {
   const rows = applyFilter(data.rows, filter);
   const domain = rangeDomain(data.rows.map((r) => r.evidence));
   const held = rows.filter((r) => r.held);
   const watched = rows.filter((r) => !r.held);
   const count = (k) => applyFilter(data.rows, k).length;
   return html`
-    ${heroView(data.summary)}
-    ${boardExplain(data.summary)}
+    ${boardSummary(data.summary, wide)}
     ${(meta.partial ?? []).map((p) => html`<p class="notice" role="status">${PARTIAL[p] ?? 'Một phần số liệu chưa tải được.'}</p>`)}
     <div class="filters" role="group" aria-label="Lọc Portfolio">
       ${FILTERS.map((f) => html`<button type="button" class="btn" data-filter="${f.key}" aria-pressed="${String(f.key === filter)}">${f.label} · ${count(f.key)}</button>`)}

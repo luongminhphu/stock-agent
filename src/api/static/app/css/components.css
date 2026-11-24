@@ -215,8 +215,9 @@
   /* mid widths (tablet, phone landscape): five tabs + search + scheme buttons no longer fit one row */
   @media (max-width: 1100px) {
     .top-in { flex-wrap: wrap; row-gap: var(--s2); }
-    .tabs { order: 1; }
+    .tabs { order: 1; flex-basis: 100%; }
     .search { width: auto; flex: 1 1 160px; min-width: 0; }
+    .search-list { min-width: 0; }
     .scheme { display: none; }
     .scheme-toggle { display: inline-grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 99px; border: 1px solid var(--graphic); background: var(--surface); color: var(--text); cursor: pointer; }
     .scheme-toggle:active { background: var(--rule); }
