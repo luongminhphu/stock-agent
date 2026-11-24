@@ -14,7 +14,7 @@ export function compile(pattern) {
   };
 }
 
-export function createRouter({ routes, outlet, fallback = '/hom-nay', onChange = () => {} }) {
+export function createRouter({ routes, outlet, fallback = '/danh-muc', onChange = () => {} }) {
   const table = routes.map((r) => ({ ...r, match: compile(r.path) }));
   let unmount = null;
 

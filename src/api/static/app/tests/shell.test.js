@@ -47,3 +47,26 @@ test('combobox: arrow keys wrap, Home/End jump, empty list has no highlight', ()
   assert.equal(moveActive(0, 'ArrowDown', 0), -1);
   assert.ok(TICKER_RE.test('FPT') && !TICKER_RE.test('FPT CORP'));
 });
+
+test('nav: five items in the same order on both bars; brand goes to Danh mục', async () => {
+  const { readFileSync } = await import('node:fs');
+  const index = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const want = [['#/danh-muc', 'Danh mục'], ['#/kiem-tra', 'Kiểm tra mã'], ['#/thi-truong', 'Thị trường'], ['#/phai-sinh', 'Phái sinh'], ['#/them', 'Thêm']];
+  const top = index.match(/<nav class="tabs"[\s\S]*?<\/nav>/)[0];
+  const bottom = index.match(/<nav class="bottom"[\s\S]*?<\/nav>/)[0];
+  assert.deepEqual([...top.matchAll(/<a href="([^"]+)">([^<]+)<\/a>/g)].map((m) => [m[1], m[2]]), want);
+  assert.deepEqual([...bottom.matchAll(/<a href="([^"]+)">.*?<span>([^<]+)<\/span>/g)].map((m) => [m[1], m[2]]), want);
+  assert.match(index, /class="brand" href="#\/danh-muc"/);
+});
+
+test('router: empty hash falls back to /danh-muc', async () => {
+  const { createRouter } = await import('../js/core/router.js');
+  globalThis.location = { hash: '' };
+  globalThis.addEventListener = () => {};
+  let mounted = null;
+  const outlet = { replaceChildren() {}, querySelector: () => null };
+  const router = createRouter({ routes: [{ path: '/danh-muc', load: async () => ({ mount: () => { mounted = 'danh-muc'; } }) }], outlet });
+  router.start();
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(mounted, 'danh-muc');
+});
