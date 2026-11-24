@@ -38,6 +38,7 @@ from src.stats.conditions import (
 )
 from src.stats.frame import PriceFrame
 from src.stats.language import ForbiddenLanguageError, check_plain_language, find_forbidden
+from src.stats.momentum import ChaseOutcome, MomentumReport, analyze_momentum, chase_outcomes
 from src.stats.pit import FundamentalSnapshot, PitFundamentals
 from src.stats.report import ConditionalReturns, Distribution, HorizonStats
 from src.stats.returns import DEFAULT_HORIZONS, Universe, conditional_returns
@@ -45,6 +46,7 @@ from src.stats.returns import DEFAULT_HORIZONS, Universe, conditional_returns
 __all__ = [
     "DEFAULT_HORIZONS",
     "AdjustmentResult",
+    "ChaseOutcome",
     "And",
     "Condition",
     "ConditionError",
@@ -59,6 +61,7 @@ __all__ = [
     "FundamentalSnapshot",
     "HorizonStats",
     "MarketRegime",
+    "MomentumReport",
     "Not",
     "Or",
     "PitFundamentals",
@@ -71,6 +74,8 @@ __all__ = [
     "ValuationPercentile",
     "VolumeRatio",
     "adjust_prices",
+    "analyze_momentum",
+    "chase_outcomes",
     "check_plain_language",
     "condition_to_json",
     "conditional_returns",
