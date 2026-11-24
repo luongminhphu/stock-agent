@@ -68,3 +68,20 @@ test('rangeDomain: shared scale, rounded outward, at least ±20%', () => {
   assert.deepEqual(rangeDomain([{ p10: -0.0943, p90: 0.4741 }, { p10: -0.19, p90: 0.15 }]), { lo: -0.2, hi: 0.5 });
   assert.deepEqual(rangeDomain([{ p10: null, p90: null }]), { lo: -0.2, hi: 0.2 });
 });
+
+const STORY = { kind: 'deep_drop', headline: 'Đã từng rơi sâu rồi hồi', personal: false, numbers: { drawdown: -0.1 },
+  evidence: { n: 14, wins: 9, last_date: '2023-03-17', worst_dip: -0.12, small_sample: false } };
+
+test('board cards: first story headline + evidence line, signed P&L, row without stories still renders', () => {
+  const rows = [{ ...ROWS[0], stories: [STORY, { ...STORY, headline: 'Chuyện thứ hai' }] }, { ...ROWS[1], stories: [] }, ROWS[3]];
+  const out = String(boardView({ ...RES, data: { ...RES.data, rows } }, 'all'));
+  assert.match(out, /class="board-cards"/);
+  assert.match(out, /Đã từng rơi sâu rồi hồi[\s\S]*14 lần · gần nhất 3\/2023 · có lần giảm thêm tới 12%/);
+  assert.doesNotMatch(out, /Chuyện thứ hai/);
+  assert.doesNotMatch(out, /Kể kỹ hơn/); // compact card
+  const card = (t) => out.match(new RegExp(`<li class="board-card"[\\s\\S]*?href="#/ma/${t}"[\\s\\S]*?</li>`))?.[0] ?? '';
+  assert.match(card('HPG'), /25\.150[\s\S]*class="chg down">−8,77%/); // no stories: ticker, price, P&L
+  assert.match(card('FPT'), /class="chg up">\+5,33%/);
+  assert.match(card('VNM'), /61\.800/);
+  assert.match(out, /<details class="board-table"><summary>Xem bảng số<\/summary>/);
+});

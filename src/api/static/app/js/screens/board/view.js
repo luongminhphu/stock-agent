@@ -7,6 +7,7 @@ import { MAIN_HORIZON, freq, kpi, leanChip, planChip, rangeBar, rangeDomain, tal
 import { numTable } from '../../components/num-table.js';
 import { term } from '../../components/term.js';
 import { explainSlot } from '../../components/explain.js';
+import { storyCard } from '../../components/story-card.js';
 
 export const FILTERS = [
   { key: 'all', label: 'Tất cả' },
@@ -56,10 +57,28 @@ function rangeCell(r, domain) {
 function actCell(r) {
   const light = r.plan ? (r.plan.light ?? 'unchecked') : null;
   return html`<span class="act">${leanChip(r.evidence.suggestion)}${r.held || r.plan ? planChip(light) : ''}${
-    r.drawdown_flag === 'sau_hon_tien_le' ? html`<span class="chip chip--warn">Lỗ sâu hơn mức sụt thường gặp</span>` : ''}</span>${
-    r.watched ? html`<span class="row-actions"><button type="button" class="btn btn--quiet" data-watch-note="${r.ticker}" aria-label="Ghi chú Watchlist ${r.ticker}">Ghi chú</button>
-      <button type="button" class="btn btn--quiet" data-watch-remove="${r.ticker}" aria-label="Bỏ ${r.ticker} khỏi Watchlist">Bỏ khỏi Watchlist</button></span>` : ''}`;
+    r.drawdown_flag === 'sau_hon_tien_le' ? html`<span class="chip chip--warn">Lỗ sâu hơn mức sụt thường gặp</span>` : ''}</span>`;
 }
+
+const watchActions = (r) => (r.watched ? html`<span class="row-actions"><button type="button" class="btn btn--quiet" data-watch-note="${r.ticker}" aria-label="Ghi chú Watchlist ${r.ticker}">Ghi chú</button>
+      <button type="button" class="btn btn--quiet" data-watch-remove="${r.ticker}" aria-label="Bỏ ${r.ticker} khỏi Watchlist">Bỏ khỏi Watchlist</button></span>` : '');
+
+/** Phone-first card: ticker, price, P&L (VN colour + sign), then the most notable story only. */
+export function boardCard(r) {
+  return html`<li class="board-card">
+    <div class="board-card-top">
+      <a class="tk" href="#/ma/${r.ticker}">${r.ticker}</a>
+      <span class="board-card-px num">${fmtPrice(r.price)}${r.held && r.pnl != null
+        ? html` <span class="chg ${tone(r.pnl)}">${fmtPct(r.pnl, { digits: 2 })}</span>` : ''}</span>
+    </div>
+    ${r.stories?.length ? storyCard(r.stories[0], { compact: true }) : ''}
+    ${watchActions(r)}
+  </li>`;
+}
+
+const group = (id, title, caption, rows, domain) => html`<section class="board-group" aria-labelledby="g-${id}"><h2 id="g-${id}">${title} <span>${rows.length} mã</span></h2>
+  <ul class="board-cards">${rows.map(boardCard)}</ul>
+  <details class="board-table"><summary>Xem bảng số</summary>${boardTable(id, caption, rows, domain)}</details></section>`;
 
 export function boardTable(id, caption, rows, domain) {
   return numTable({
@@ -110,7 +129,7 @@ export function boardExplain(s) {
   });
 }
 
-const PARTIAL = { plans: 'Chưa tải được Plan status.', quotes: 'Chưa lấy được giá mới; P&L tính theo giá gần nhất có được.' };
+const PARTIAL = { stories: 'Chưa tải được các chuyện tiền lệ.', plans: 'Chưa tải được Plan status.', quotes: 'Chưa lấy được giá mới; P&L tính theo giá gần nhất có được.' };
 
 export function boardView({ data, meta }, filter) {
   const rows = applyFilter(data.rows, filter);
@@ -128,10 +147,8 @@ export function boardView({ data, meta }, filter) {
       <button type="button" class="btn" data-watch-add>Thêm mã vào Watchlist</button>
       <button type="button" class="btn" data-watch-scan>Quét Watchlist</button>
     </div>
-    ${held.length ? html`<section class="board-group" aria-labelledby="g-held"><h2 id="g-held">Đang nắm <span>${held.length} mã</span></h2>
-      ${boardTable('held', 'Các mã đang nắm', held, domain)}</section>` : ''}
-    ${watched.length ? html`<section class="board-group" aria-labelledby="g-watch"><h2 id="g-watch">${term('watchlist', 'Watchlist')} <span>${watched.length} mã</span></h2>
-      ${boardTable('watch', 'Các mã trong Watchlist', watched, domain)}</section>` : ''}
+    ${held.length ? group('held', 'Đang nắm', 'Các mã đang nắm', held, domain) : ''}
+    ${watched.length ? group('watch', term('watchlist', 'Watchlist'), 'Các mã trong Watchlist', watched, domain) : ''}
     ${!rows.length ? html`<p class="state">Không có mã nào khớp bộ lọc này.</p>` : ''}
     <p class="footnote">Thống kê các lần chính mã đó ở trạng thái tương tự trong quá khứ — không phải dự báo, không phải khuyến nghị.
       Base rate tới phiên ${fmtDate(meta.as_of)} · số liệu lúc ${fmtTime(meta.generated_at)}.</p>`;

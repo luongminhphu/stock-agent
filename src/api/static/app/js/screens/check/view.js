@@ -23,7 +23,7 @@ export function pushRecent(ticker, storage) {
 }
 
 export function checkView(recent) {
-  return html`<section class="check">
+  return html`<section class="check-screen">
     <h1 class="page-title" tabindex="-1">Kiểm tra mã</h1>
     <p class="muted">Vừa nghe nhắc tới một mã? Gõ Ticker để xem chính mã đó đã từng ra sao trong những lần tương tự.</p>
     <div class="search check-search" role="search">

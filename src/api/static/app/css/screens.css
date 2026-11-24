@@ -22,6 +22,24 @@
   .board .ev { display: inline-flex; align-items: center; gap: var(--s3); }
   .board .range { margin-bottom: var(--s1); }
   .board .act { display: flex; flex-wrap: wrap; gap: var(--s1); }
+  /* board cards: ticker, price, P&L, then one compact story; numbers table only on wide screens */
+  .board-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: var(--s3); }
+  .board-card { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); padding: var(--s3) var(--s4); display: grid; gap: var(--s2); align-content: start; }
+  .board-card-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--s1) var(--s3); }
+  .board-card .tk { min-height: 44px; }
+  .board-card-px { font-weight: 600; }
+  .board-card .story { padding: 0 0 0 var(--s3); border: 0; border-left: 3px solid var(--graphic); border-radius: 0; background: none; }
+  .board-card .story--my_habit, .board-card .story--my_position { border-left-color: var(--accent); }
+  .board-card .row-actions { margin-top: 0; }
+  .board-table { margin-top: var(--s3); }
+  .board-table > summary { display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; color: var(--accent); font-weight: 500; }
+  @media (max-width: 1179.98px) { .board-table, .board .legend { display: none; } } /* the legend explains the table tallies */
+  /* more — "Thêm": plain list of links as full-width rows */
+  .more-list { list-style: none; margin: var(--s4) 0 0; padding: 0; max-width: 640px; border-top: 1px solid var(--rule); }
+  .more-list a { display: flex; align-items: center; min-height: 52px; padding: 0 var(--s2); border-bottom: 1px solid var(--rule); color: var(--text); text-decoration: none; font-size: var(--fs-md); font-weight: 500; }
+  .more-list a:hover { background: var(--surface-2); }
+  /* market / derivatives: stories above the numbers */
+  :is(.market, .derivatives) > [data-body] > .story-list { margin-bottom: var(--s5); }
   .row-actions { display: flex; flex-wrap: wrap; gap: var(--s1); margin-top: var(--s2); }
   .notice { padding: var(--s2) var(--s3); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--text-muted); font-size: var(--fs-sm); margin-bottom: var(--s3); }
   .footnote { margin-top: var(--s5); font-size: var(--fs-xs); color: var(--text-muted); max-width: 80ch; }
@@ -350,9 +368,9 @@
   }
 
   /* check — "Kiểm tra mã" (#/kiem-tra): one large search box + recent tickers */
-  .check { max-width: 640px; }
-  .check .check-search { position: relative; width: 100%; min-height: 56px; margin: var(--s4) 0 var(--s5); padding: 0 var(--s4); font-size: var(--fs-lg); }
-  .check .check-search .search-list { left: 0; right: 0; top: calc(100% + var(--s1)); min-width: 0; }
+  .check-screen { max-width: 640px; }
+  .check-screen .check-search { position: relative; width: 100%; min-height: 56px; margin: var(--s4) 0 var(--s5); padding: 0 var(--s4); font-size: var(--fs-lg); }
+  .check-screen .check-search .search-list { left: 0; right: 0; top: calc(100% + var(--s1)); min-width: 0; }
   .check-recent-title { font-size: var(--fs-md); margin: 0 0 var(--s2); }
   .check-recent { display: flex; flex-wrap: wrap; gap: var(--s2); list-style: none; padding: 0; margin: 0; }
   .check-recent .btn { min-height: 44px; }

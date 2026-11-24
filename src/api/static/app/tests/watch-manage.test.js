@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildNote, NOTE_MAX, scanResultView } from '../js/screens/board/watch-manage.js';
-import { boardTable } from '../js/screens/board/view.js';
+import { boardCard, boardTable } from '../js/screens/board/view.js';
 
 test('note: trimmed, empty clears, too long is a field error', () => {
   assert.deepEqual(buildNote('  chờ KQKD quý 4 ').body, { note: 'chờ KQKD quý 4' });
@@ -31,8 +31,8 @@ test('board rows: note / unwatch buttons only on watched rows, labelled with the
     { ticker: 'FPT', held: true, watched: false, evidence: ev, plan: null },
     { ticker: 'VNM', held: false, watched: true, evidence: ev, plan: null },
   ];
-  const out = String(boardTable('t', 'cap', rows, { min: -0.2, max: 0.2 }));
-  assert.match(out, /Bằng chứng \(60 phiên\)/);
+  assert.match(String(boardTable('t', 'cap', rows, { min: -0.2, max: 0.2 })), /Bằng chứng \(60 phiên\)/);
+  const out = rows.map((r) => String(boardCard(r))).join(''); // actions live on the card, not in the table
   assert.match(out, /data-watch-note="VNM" aria-label="Ghi chú Watchlist VNM"/);
   assert.match(out, /data-watch-remove="VNM" aria-label="Bỏ VNM khỏi Watchlist"/);
   assert.doesNotMatch(out, /data-watch-remove="FPT"/);

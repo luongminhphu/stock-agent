@@ -9,7 +9,7 @@
   .tabs a:hover { color: var(--text); }
   .tabs a[aria-current="page"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
   .search { margin-left: auto; display: flex; align-items: center; gap: var(--s2); min-height: 40px; padding: 0 var(--s3); border-radius: 99px; border: 1px solid var(--graphic); background: var(--surface); width: 260px; color: var(--text-muted); font-size: var(--fs-sm); }
-  .search input { border: 0; background: none; font: inherit; color: var(--text); flex: 1; min-width: 0; }
+  .search input { border: 0; background: none; font: inherit; color: var(--text); flex: 1; min-width: 0; align-self: stretch; }
   .search input:focus { outline: none; } .search:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
   .search { position: relative; }
   /* combobox popup — option rows ≥ 40px, highlighted row = aria-selected (keyboard) or hover (pointer) */
@@ -212,11 +212,18 @@
   .ai-note { font-size: var(--fs-xs); color: var(--text-muted); display: flex; align-items: center; gap: var(--s2); }
   .ai-note::before { content: "AI diễn giải"; font-weight: 600; color: var(--accent); background: var(--accent-soft); padding: var(--s0) var(--s2); border-radius: 99px; white-space: nowrap; }
 
+  /* mid widths (tablet, phone landscape): five tabs + search + scheme buttons no longer fit one row */
+  @media (max-width: 1100px) {
+    .top-in { flex-wrap: wrap; row-gap: var(--s2); }
+    .tabs { order: 1; }
+    .search { width: auto; flex: 1 1 160px; min-width: 0; }
+    .scheme { display: none; }
+    .scheme-toggle { display: inline-grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 99px; border: 1px solid var(--graphic); background: var(--surface); color: var(--text); cursor: pointer; }
+    .scheme-toggle:active { background: var(--rule); }
+  }
   @media (max-width: 760px) {
     .top-in { padding: var(--s2) var(--s4); gap: var(--s2); }
     .tabs, .scheme { display: none; }
-    .scheme-toggle { display: inline-grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 99px; border: 1px solid var(--graphic); background: var(--surface); color: var(--text); cursor: pointer; }
-    .scheme-toggle:active { background: var(--rule); }
     .brand { min-height: 44px; }
     /* 16px stops iOS Safari from zooming the page when the field gets focus */
     .search { width: auto; flex: 1 1 0; min-width: 0; min-height: 44px; margin-left: 0; font-size: 16px; }

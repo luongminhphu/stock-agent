@@ -5,6 +5,7 @@ import { kpi } from '../../components/evidence.js';
 import { numTable } from '../../components/num-table.js';
 import { term } from '../../components/term.js';
 import { explainSlot } from '../../components/explain.js';
+import { storyList } from '../../components/story-card.js';
 import { MIN_EPISODES } from '../../components/evidence.js';
 
 export const SERIES = { F1M: 'Tháng gần', F2M: 'Tháng sau', F1Q: 'Quý gần', F2Q: 'Quý xa' };
@@ -84,12 +85,13 @@ export function hedgeView(h) {
     ${h.missing_beta.length ? html`<p class="footnote">Chưa đủ dữ liệu beta cho ${h.missing_beta.join(', ')} — tạm giả định beta = 1.</p>` : ''}`;
 }
 
-const PARTIAL = { contracts: 'Chưa lấy được giá Contract.', basis: 'Chưa tính được Basis lịch sử.', vn30: 'Chưa tính được Base rate VN30.', book: 'Chưa tải được Book.', hedge: 'Chưa tính được Hedge.' };
+const PARTIAL = { stories: 'Chưa tải được các chuyện tiền lệ.', contracts: 'Chưa lấy được giá Contract.', basis: 'Chưa tính được Basis lịch sử.', vn30: 'Chưa tính được Base rate VN30.', book: 'Chưa tải được Book.', hedge: 'Chưa tính được Hedge.' };
 
 const card = (id, title, body, action = '') => html`<div class="card"><header><h2 id="${id}">${title}</h2>${action}</header><div class="in">${body}</div></div>`;
 
 export function derivativesView({ data, meta }) {
-  return html`${(meta.partial ?? []).map((k) => html`<p class="notice" role="status">${PARTIAL[k] ?? 'Một phần số liệu chưa tải được.'}</p>`)}
+  return html`${storyList(data.stories)}
+    ${(meta.partial ?? []).map((k) => html`<p class="notice" role="status">${PARTIAL[k] ?? 'Một phần số liệu chưa tải được.'}</p>`)}
     ${kpisView(data)}
     <div class="tk-grid">
       <div class="span-7 stack">${card('h-ct', 'Contract đang lưu hành', contractsView(data.contracts))}${card('h-book', term('book', 'Book'), bookView(data.book),
