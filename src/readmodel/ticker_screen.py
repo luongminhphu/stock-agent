@@ -40,6 +40,9 @@ from src.thesis.invalidation_rules import InvalidationRuleService, RuleCheck, st
 
 logger = get_logger(__name__)
 
+# Optional stories step: a slow fundamentals source must not hold up the screen.
+STORIES_BUDGET_S = 8.0
+
 CANDLES = 120
 JOURNAL_LIMIT = 10
 PANELS = ("quote", "evidence", "candles", "plan", "position", "journal", "watched")
@@ -348,7 +351,9 @@ class TickerScreenQuery:
         # Failed evidence would wrongly read "no history": no stories then.
         if self._stats is not None and "evidence" not in partial:
             try:
-                stories = await self._stories(user_id, t, ok["evidence"], position)
+                stories = await asyncio.wait_for(
+                    self._stories(user_id, t, ok["evidence"], position), STORIES_BUDGET_S
+                )
             except Exception as exc:  # noqa: BLE001 — optional panel, never fails the screen
                 logger.warning(
                     "readmodel.ticker_screen.panel_failed",
