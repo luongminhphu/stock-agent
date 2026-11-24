@@ -345,7 +345,8 @@ class TickerScreenQuery:
                 partial.append("invalidation")
         position = position_out(ok["position"] or [], price)
         stories: list[dict[str, Any]] = []
-        if self._stats is not None:
+        # Failed evidence would wrongly read "no history": no stories then.
+        if self._stats is not None and "evidence" not in partial:
             try:
                 stories = await self._stories(user_id, t, ok["evidence"], position)
             except Exception as exc:  # noqa: BLE001 — optional panel, never fails the screen

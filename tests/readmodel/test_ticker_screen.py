@@ -220,3 +220,16 @@ async def test_ticker_stats_failure_keeps_screen(engine: Any) -> None:
     assert data["quote"] is not None and data["evidence"] is not None
     assert data["stories"] == []
     assert "secret-token" not in repr(data)
+
+
+class BrokenBaserate:
+    async def analyze(self, t: str) -> Rep:
+        raise RuntimeError("baserate down")
+
+
+async def test_ticker_evidence_failure_has_no_stories(engine: Any) -> None:
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+    q = TickerScreenQuery(factory, OkQuotes(), BrokenBaserate(), FakeOhlcv(), FakeStats())
+    data, partial = await q.run("u", "fpt")
+    assert partial == ["evidence"]
+    assert data["evidence"] is None and data["stories"] == []

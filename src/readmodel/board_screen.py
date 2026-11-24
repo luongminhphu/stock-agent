@@ -194,6 +194,8 @@ class BoardScreenQuery:
         self, user_id: str, rows: list[BoardRow], reports: dict[str, Any], partial: list[str]
     ) -> dict[str, list[dict[str, Any]]]:
         """Stories per ticker; any failure leaves that ticker (or all) with ``[]``."""
+        # A row without precedent evidence would wrongly read "no history": no stories for it.
+        rows = [r for r in rows if r.error is None]
         loader = StoryLoader(self._stats)
         failures: list[BaseException] = []
         out: dict[str, list[dict[str, Any]]] = {}

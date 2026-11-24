@@ -180,3 +180,32 @@ async def test_stories_failure_is_partial(engine: Any) -> None:
     assert [r["ticker"] for r in data["rows"]] == ["FPT", "VNM"]
     assert all(r["stories"] == [] for r in data["rows"])
     assert "secret-token" not in repr(data)
+
+
+class FailOnVNM(FakeStats):
+    async def momentum(self, t: str) -> Any:
+        if t == "VNM":
+            raise RuntimeError("provider said: secret-token-123")
+        return await super().momentum(t)
+
+
+async def test_one_failing_row_keeps_the_others(engine: Any) -> None:
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+    i = story_inputs()
+    i.watchlist.append("HPG")
+    q = FakeQuery(i, {}, factory, FailOnVNM())
+    data, partial = await q.run("u", date(2026, 11, 14))
+    assert partial == ["stories"]
+    kinds = {r["ticker"]: [s["kind"] for s in r["stories"]] for r in data["rows"]}
+    assert kinds == {"FPT": ["calm"], "VNM": [], "HPG": ["no_history"]}
+
+
+async def test_row_with_evidence_error_has_no_stories(engine: Any) -> None:
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+    i = story_inputs()
+    i.errors["VNM"] = "baserate down"
+    data, partial = await FakeQuery(i, {}, factory, FakeStats()).run("u", date(2026, 11, 14))
+    assert partial == []
+    by_t = {r["ticker"]: r for r in data["rows"]}
+    assert by_t["VNM"]["stories"] == [] and by_t["VNM"]["evidence_error"] is True
+    assert [s["kind"] for s in by_t["FPT"]["stories"]] == ["calm"]
