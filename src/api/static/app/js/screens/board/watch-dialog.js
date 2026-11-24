@@ -18,7 +18,7 @@ export function buildWatch({ ticker, note }) {
   return { body: n ? { ticker: t, note: n } : { ticker: t } };
 }
 
-export function openWatchDialog({ existing = [], onSaved = () => {} } = {}) {
+export function openWatchDialog({ existing = [], ticker = '', onSaved = () => {} } = {}) {
   const P = 'wl';
   const have = new Set(existing.map((t) => t.toUpperCase()));
   const d = formDialog(P, 'Thêm mã vào Watchlist', html`<form class="in form" novalidate>
@@ -74,6 +74,7 @@ export function openWatchDialog({ existing = [], onSaved = () => {} } = {}) {
       showFieldErrors(form, summary, P, { ticker: err?.status === 409 ? `${body.ticker} đã có trong Watchlist.` : err?.message || 'Không thêm được, thử lại sau.' });
     } finally { restore(); }
   });
+  input.value = ticker;
   d.showModal();
   input.focus();
   return d;

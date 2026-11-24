@@ -8,6 +8,9 @@ import { chartFigure, lossMark, winMark } from '../../components/chart-figure.js
 import { MAIN_HORIZON, MIN_EPISODES } from '../../components/evidence.js';
 import { term } from '../../components/term.js';
 import { explainSlot } from '../../components/explain.js';
+import { storyList } from '../../components/story-card.js';
+
+export const LOADING_TEXT = 'Đang tải lịch sử giá lần đầu, có thể mất chừng 10–20 giây.';
 
 export const FEATURE_TITLES = {
   trend: 'Xu hướng', range_52w: 'Biên 52 tuần', momentum_3m: 'Động lượng 3 tháng', volume: 'Khối lượng',
@@ -215,6 +218,8 @@ const PARTIAL = {
 
 export function tickerView(t, { data, meta }) {
   return html`${headerView(t, data)}
+    ${!data.watched && !data.position ? html`<p class="tk-watch"><button class="btn" type="button" data-watch>Theo dõi mã này</button></p>` : ''}
+    ${storyList(data.stories)}
     ${(meta.partial ?? []).map((p) => html`<p class="notice" role="status">${PARTIAL[p] ?? 'Một phần số liệu chưa tải được.'}</p>`)}
     <div class="tk-grid">
       <div class="span-7">${answerView(t, data.evidence)}</div>

@@ -686,4 +686,15 @@
     .gl-search input, .gl-req input { min-height: 44px; font-size: 16px; }
     .gl-req-row { flex-direction: column; }
   }
+
+  
+  .check { max-width: 640px; }
+  .check .check-search { position: relative; width: 100%; min-height: 56px; margin: var(--s4) 0 var(--s5); padding: 0 var(--s4); font-size: var(--fs-lg); }
+  .check .check-search .search-list { left: 0; right: 0; top: calc(100% + var(--s1)); min-width: 0; }
+  .check-recent-title { font-size: var(--fs-md); margin: 0 0 var(--s2); }
+  .check-recent { display: flex; flex-wrap: wrap; gap: var(--s2); list-style: none; padding: 0; margin: 0; }
+  .check-recent .btn { min-height: 44px; }
+  
+  .ticker .story-list { margin: var(--s4) 0; }
+  .tk-watch { margin: var(--s3) 0 0; }
 }

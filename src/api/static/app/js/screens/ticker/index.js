@@ -13,7 +13,8 @@ import { openAdjustDialog, openHistory, openLockDialog, openPositionEditDialog }
 import { openPlanClose, openPlanCreate, openPlanEdit } from '../plans/plan-dialog.js';
 import { openPlanDetail } from '../plans/plan-detail.js';
 import { evaluateDecision } from '../plans/decision-actions.js';
-import { mainHorizon, planLevels, tickerView } from './view.js';
+import { openWatchDialog } from '../board/watch-dialog.js';
+import { LOADING_TEXT, mainHorizon, planLevels, tickerView } from './view.js';
 
 export function mount(el, { ticker }) {
   const t = String(ticker).toUpperCase();
@@ -35,11 +36,12 @@ export function mount(el, { ticker }) {
     const handled = renderState(body, state, {
       onRetry: () => store.load(),
       rows: 8,
+      loading: LOADING_TEXT,
     });
     if (handled) {
       if (state.status === 'error' && state.error?.code === 'TICKER_NOT_FOUND') {
         render(body, html`<div class="state"><strong>Không tìm thấy mã ${t}.</strong>
-          <a class="btn" href="#/danh-muc">Về Portfolio</a></div>`);
+          <a class="btn" href="#/kiem-tra">Kiểm tra mã khác</a></div>`);
       }
       return;
     }
@@ -90,6 +92,13 @@ export function mount(el, { ticker }) {
       open?.({ ticker: t, position: d.position, onSaved: async () => {
         await store.load();
         (body.querySelector(`[data-pos="${kind}"]`) ?? el.querySelector('.page-title'))?.focus();
+      } });
+      return;
+    }
+    if (e.target.closest('[data-watch]')) {
+      openWatchDialog({ ticker: t, onSaved: async () => {
+        await store.load();
+        el.querySelector('.page-title')?.focus();
       } });
       return;
     }

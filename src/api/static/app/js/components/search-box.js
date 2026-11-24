@@ -20,9 +20,10 @@ export function moveActive(index, key, count) {
 }
 
 /**
- * @param {{input: HTMLInputElement, list: HTMLElement, onPick: (ticker: string) => void}} opts
+ * @param {{input: HTMLInputElement, list: HTMLElement, onPick: (ticker: string) => void, idPrefix?: string}} opts
+ * idPrefix keeps option ids unique when two boxes are on the page (aria-activedescendant).
  */
-export function mountSearchBox({ input, list, onPick }) {
+export function mountSearchBox({ input, list, onPick, idPrefix = 'search-opt' }) {
   let items = [];
   let active = -1;
   let timer = 0;
@@ -40,7 +41,7 @@ export function mountSearchBox({ input, list, onPick }) {
     list.querySelectorAll('[role="option"]').forEach((o, k) => o.setAttribute('aria-selected', String(k === i)));
     if (i < 0) input.removeAttribute('aria-activedescendant');
     else {
-      const opt = list.querySelector(`#search-opt-${i}`);
+      const opt = list.querySelector(`#${idPrefix}-${i}`);
       input.setAttribute('aria-activedescendant', opt.id);
       opt.scrollIntoView({ block: 'nearest' });
     }
@@ -51,7 +52,7 @@ export function mountSearchBox({ input, list, onPick }) {
     if (!hits.length) {
       render(list, html`<li class="search-empty" role="presentation">Không thấy mã nào khớp “${query}”.</li>`);
     } else {
-      render(list, html`${hits.map((h, i) => html`<li id="search-opt-${i}" role="option" aria-selected="false" data-ticker="${h.ticker}">
+      render(list, html`${hits.map((h, i) => html`<li id="${idPrefix}-${i}" role="option" aria-selected="false" data-ticker="${h.ticker}">
         <b class="num">${h.ticker}</b><span class="search-name">${h.name}</span>${h.known ? html`<small class="search-known">của bạn</small>` : ''}<small>${h.exchange}</small></li>`)}`);
     }
     open(true);
