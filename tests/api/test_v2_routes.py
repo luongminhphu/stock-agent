@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 from httpx import ASGITransport, AsyncClient
 from pydantic import SecretStr
@@ -189,25 +189,65 @@ async def test_plans_screen_envelope(app, bootstrapped_client) -> None:  # type:
     assert data["tally"] == {"evaluated": 0, "correct": 0, "incorrect": 0, "mixed": 0, "pending": 0}
 
 
-def test_story_dtos_accept_story_dicts_and_default_empty() -> None:
-    from src.api.dto.v2.screens import BoardRowOut, StoryOut, TickerScreenOut
+class _Quotes:
+    async def get_bulk_quotes(self, tickers: list[str]) -> list[Q]:
+        return []
 
-    story = {
-        "kind": "dip",
-        "headline": "h",
-        "evidence": {
-            "n": 3,
-            "wins": 2,
-            "last_date": "2025-01-02",
-            "worst_dip": -0.1,
-            "small_sample": True,
-        },
-        "personal": False,
-        "numbers": {"a": 1, "b": 0.5, "c": "x", "d": None},
-    }
-    assert StoryOut.model_validate(story).evidence.n == 3  # type: ignore[union-attr]
-    assert (
-        "stories" in BoardRowOut.model_fields
-        and TickerScreenOut.model_fields["stories"].default == []
+    async def get_quote(self, t: str) -> None:
+        return None
+
+
+class _Baserate:
+    async def analyze(self, t: str) -> object:
+        from tests.readmodel.test_board_screen import BoardReport
+        from tests.readmodel.test_stories_query import report
+
+        rep = BoardReport(report().analogs)
+        rep.path = None  # type: ignore[attr-defined]
+        rep.as_of = date(2026, 11, 14)  # type: ignore[attr-defined]
+        rep.notes = []  # type: ignore[attr-defined]
+        return rep
+
+
+class _Candles:
+    async def get_latest_candles(self, t: str, n: int) -> list[object]:
+        return []
+
+
+def _override_story_deps(app) -> None:  # type: ignore[no-untyped-def]
+    from src.api.deps import (
+        get_baserate_service,
+        get_current_user_id,
+        get_ohlcv_service,
+        get_optional_stats_service,
+        get_quote_service,
     )
-    assert TickerScreenOut.model_fields["watched"].default is False
+    from tests.readmodel.test_stories_query import FakeStats
+
+    app.dependency_overrides[get_current_user_id] = lambda: "story-user-v2"
+    app.dependency_overrides[get_quote_service] = _Quotes
+    app.dependency_overrides[get_baserate_service] = _Baserate
+    app.dependency_overrides[get_ohlcv_service] = _Candles
+    app.dependency_overrides[get_optional_stats_service] = FakeStats
+
+
+async def test_board_screen_has_stories_field(app, bootstrapped_client) -> None:  # type: ignore[no-untyped-def]
+    _override_story_deps(app)
+    r = await bootstrapped_client.post("/api/v1/watchlist", json={"ticker": "FPT"})
+    assert r.status_code in (200, 201), r.text
+    r = await bootstrapped_client.get("/api/v2/screens/board")
+    assert r.status_code == 200, r.text
+    rows = r.json()["data"]["rows"]
+    assert [x["ticker"] for x in rows] == ["FPT"]
+    stories = rows[0]["stories"]
+    assert stories and {"kind", "headline", "evidence", "personal", "numbers"} <= set(stories[0])
+
+
+async def test_ticker_screen_has_stories_and_watched(app, bootstrapped_client) -> None:  # type: ignore[no-untyped-def]
+    _override_story_deps(app)
+    await bootstrapped_client.post("/api/v1/watchlist", json={"ticker": "FPT"})
+    r = await bootstrapped_client.get("/api/v2/screens/ticker/FPT")
+    assert r.status_code == 200, r.text
+    data = r.json()["data"]
+    assert data["watched"] is True
+    assert data["stories"] and data["stories"][0]["kind"]
