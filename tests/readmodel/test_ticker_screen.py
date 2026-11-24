@@ -9,7 +9,9 @@ from typing import Any
 
 import pytest
 from sqlalchemy.ext.asyncio import async_sessionmaker
+from structlog.testing import capture_logs
 
+from src.readmodel import ticker_screen
 from src.readmodel.ticker_screen import (
     TickerScreenQuery,
     evidence_out,
@@ -19,7 +21,7 @@ from src.readmodel.ticker_screen import (
     quote_out,
 )
 from src.watchlist.models import WatchlistItem
-from tests.readmodel.test_stories_query import FakeStats, report
+from tests.readmodel.test_stories_query import FakeStats, SlowStats, report
 
 T0 = datetime(2026, 11, 14, 7, 5, tzinfo=UTC)
 
@@ -233,3 +235,14 @@ async def test_ticker_evidence_failure_has_no_stories(engine: Any) -> None:
     data, partial = await q.run("u", "fpt")
     assert partial == ["evidence"]
     assert data["evidence"] is None and data["stories"] == []
+
+
+async def test_ticker_slow_stories_time_out_as_partial(engine: Any, monkeypatch: Any) -> None:
+    monkeypatch.setattr(ticker_screen, "STORIES_BUDGET_S", 0.05)
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+    q = TickerScreenQuery(factory, OkQuotes(), StoryBaserate(), FakeOhlcv(), SlowStats())
+    with capture_logs() as logs:
+        data, partial = await q.run("u", "fpt")
+    assert partial == ["stories"]
+    assert data["evidence"] is not None and data["stories"] == []
+    assert {"panel": "stories", "error_type": "TimeoutError"}.items() <= logs[-1].items()

@@ -132,3 +132,17 @@ async def test_market_stories_failure_partial(stats_fail: bool, report_fail: boo
 async def test_market_no_services_no_stories() -> None:
     data, partial = await Q3(lambda: None, None, None).run("u")
     assert partial == [] and data["stories"] == []
+
+
+async def test_market_slow_stories_time_out_as_partial(monkeypatch: Any) -> None:
+    from structlog.testing import capture_logs
+
+    from src.readmodel import market_screen
+    from tests.readmodel.test_stories_query import SlowStats
+
+    monkeypatch.setattr(market_screen, "STORIES_BUDGET_S", 0.05)
+    q = Q3(lambda: None, None, None, baserate_service=FakeBaserate(), stats_service=SlowStats())
+    with capture_logs() as logs:
+        data, partial = await q.run("u")
+    assert partial == ["stories"] and data["stories"] == []
+    assert {"panel": "stories", "error_type": "TimeoutError"}.items() <= logs[-1].items()

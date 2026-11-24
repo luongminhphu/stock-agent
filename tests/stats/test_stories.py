@@ -108,6 +108,26 @@ def test_my_habit_needs_hot_and_three_chases():
     )
 
 
+def test_my_habit_all_complete_has_no_open_note():
+    inp = StoryInputs(subject="FPT", momentum=_momentum(), chases=_chases(5))
+    habit = build_stories(inp)[0]
+    assert habit.numbers["open_chases"] == 0
+    assert "chưa đủ" not in habit.headline
+
+
+def test_my_habit_flags_open_chases_in_headline():
+    chases = _chases(5)
+    chases[-1] = chases[-1].model_copy(update={"complete": False, "sessions": 12})
+    chases[-2] = chases[-2].model_copy(update={"complete": False, "sessions": 40})
+    habit = build_stories(StoryInputs(subject="FPT", momentum=_momentum(), chases=chases))[0]
+    assert habit.kind == "my_habit"
+    assert habit.evidence is not None and habit.evidence.n == 5  # open chases still counted
+    assert habit.numbers["open_chases"] == 2
+    assert "(2 lần chưa đủ 3 tháng)" in habit.headline
+    assert len(habit.headline) <= 120
+    check_plain_language(habit.headline)
+
+
 def test_calm_when_nothing_notable():
     out = build_stories(
         StoryInputs(subject="FPT", precedents=_precedents(), momentum=_momentum(hot=False))
@@ -151,6 +171,10 @@ _ALL_CASES = {
     "my_habit_all_wins": {
         "momentum": _momentum(),
         "chases": [c.model_copy(update={"ret": 0.0}) for c in _chases(3)],
+    },
+    "my_habit_open": {
+        "momentum": _momentum(),
+        "chases": [c.model_copy(update={"complete": False}) for c in _chases(5)],
     },
     "my_position_within": {"held": True, "pnl": -0.08, "typical_drawdown": -0.12},
     "my_position_beyond": {"held": True, "pnl": -0.995, "typical_drawdown": -0.12},

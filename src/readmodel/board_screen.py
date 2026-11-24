@@ -40,6 +40,9 @@ from src.readmodel.stories_query import StoryLoader, buy_dates
 
 logger = get_logger(__name__)
 
+# Optional stories step: a slow fundamentals source must not hold up the landing screen.
+STORIES_BUDGET_S = 6.0
+
 # Worst first: a ticker with several open plans shows its most urgent light.
 LIGHT_ORDER = {"do": 0, "vang": 1, "xanh": 2, "xam": 3}
 
@@ -199,11 +202,12 @@ class BoardScreenQuery:
         loader = StoryLoader(self._stats)
         failures: list[BaseException] = []
         out: dict[str, list[dict[str, Any]]] = {}
-        try:
+
+        async def collect() -> list[Any]:
             async with self._sessions() as session:
                 buys = await buy_dates(session, user_id)
             chases = await loader.user_chases(buys)
-            results = await asyncio.gather(
+            return await asyncio.gather(
                 *(
                     loader.stories(
                         r.ticker,
@@ -218,6 +222,9 @@ class BoardScreenQuery:
                 ),
                 return_exceptions=True,
             )
+
+        try:
+            results = await asyncio.wait_for(collect(), STORIES_BUDGET_S)
             for r, res in zip(rows, results, strict=True):
                 if isinstance(res, BaseException):
                     failures.append(res)
