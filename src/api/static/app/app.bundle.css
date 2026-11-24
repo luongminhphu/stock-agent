@@ -162,6 +162,18 @@
   :root[data-explain-off] .explain { display: none; }
 
   
+  .story-list { display: grid; gap: var(--s3); list-style: none; padding: 0; margin: 0; }
+  .story { padding: var(--s3) var(--s4); border: 1px solid var(--border); border-left: 3px solid var(--graphic); border-radius: var(--r2, 8px); background: var(--surface); }
+  .story--my_habit, .story--my_position { border-left-color: var(--accent); }
+  .story-tag { margin: 0 0 var(--s1); font-size: var(--fs-sm); font-weight: 600; color: var(--accent); }
+  .story-headline { margin: 0; font-size: var(--fs-md); font-weight: 600; }
+  .story-evidence { margin: var(--s1) 0 0; font-size: var(--fs-sm); color: var(--text-muted); }
+  .story-numbers { margin-top: var(--s2); font-size: var(--fs-sm); }
+  .story-numbers > summary { display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; color: var(--accent); font-weight: 500; }
+  .story-numbers dl { display: grid; grid-template-columns: auto 1fr; gap: var(--s1) var(--s3); margin: 0; }
+  .story-numbers dd { margin: 0; text-align: right; }
+
+  
   :root:not([data-level="chuyen_sau"]) .adv-only { display: none !important; }
   .strip > * { white-space: nowrap; }
   .strip b { color: var(--text); font-weight: 600; margin-right: var(--s1); }

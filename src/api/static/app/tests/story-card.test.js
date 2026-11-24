@@ -1,0 +1,31 @@
+// node --test — story card (pure: SafeHtml strings).
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { evidenceLine, storyCard, storyList } from '../js/components/story-card.js';
+
+const ev = { n: 14, wins: 9, last_date: '2023-03-17', worst_dip: -0.12, small_sample: false };
+const story = (o = {}) => ({ kind: 'deep_drop', headline: 'Đã từng rơi sâu', evidence: ev, personal: false, numbers: { p50: 0.02 }, ...o });
+
+test('evidenceLine: count, month/year, worst dip; small sample suffix; null → empty', () => {
+  assert.equal(evidenceLine(ev), '14 lần · gần nhất 3/2023 · có lần giảm thêm tới 12%');
+  assert.equal(evidenceLine({ ...ev, n: 3, small_sample: true }), '3 lần · gần nhất 3/2023 · có lần giảm thêm tới 12% · ít tiền lệ');
+  assert.equal(evidenceLine(null), '');
+});
+
+test('calm story has no evidence line; compact has no numbers or explain', () => {
+  assert.doesNotMatch(String(storyCard(story({ kind: 'calm', evidence: null }))), /story-evidence/);
+  const full = String(storyCard(story()));
+  assert.match(full, /Xem số liệu/);
+  assert.match(full, /Kể kỹ hơn/);
+  const c = String(storyCard(story(), { compact: true }));
+  assert.doesNotMatch(c, /Xem số liệu|Kể kỹ hơn|explain/);
+});
+
+test('personal label and headline escaping', () => {
+  const out = String(storyCard(story({ personal: true, headline: '<script>x</script>' })));
+  assert.match(out, /Chuyện của anh\/chị/);
+  assert.doesNotMatch(out, /<script>/);
+  assert.equal(storyList([]), '');
+  assert.match(String(storyList([story()])), /<ul class="story-list"><li>/);
+});
