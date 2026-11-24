@@ -246,7 +246,8 @@ Ghi chú: `drawdown_percentile` = `DrawdownReport.current_percentile` (thấp = 
 ### Task 8: Component `story-card`
 
 **Files:**
-- Create: `src/api/static/app/js/components/story-card.js`, `src/api/static/app/css/components/story.css` (đăng ký trong bundle theo `stock-ui`)
+- Create: `src/api/static/app/js/components/story-card.js`
+- Modify: `src/api/static/app/css/components.css` (khối `.story`)
 - Modify: `purgecss_safelist.json` (`story--<kind>` nếu sinh động)
 - Test: `src/api/static/app/tests/story-card.test.js`
 
