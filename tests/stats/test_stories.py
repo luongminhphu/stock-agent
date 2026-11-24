@@ -69,6 +69,7 @@ def test_priority_order_and_limit():
 def test_ticker_evidence_from_precedents():
     precedents = _precedents(14, 9, -0.12)
     precedents[-1] = Precedent(entry_date=date(2023, 3, 15), ret=-0.01, max_drawdown=-0.05)
+    precedents[-2] = Precedent(entry_date=date(2022, 6, 1), ret=0.0, max_drawdown=-0.03)
     out = build_stories(StoryInputs(subject="FPT", precedents=precedents, momentum=_momentum()))
     ev = out[0].evidence
     assert out[0].kind == "hot_run" and ev is not None
@@ -76,6 +77,19 @@ def test_ticker_evidence_from_precedents():
     assert ev.last_date == date(2023, 3, 15)
     assert ev.worst_dip == -0.12
     assert ev.small_sample is True
+
+
+def test_hot_run_headline_says_about_one_month():
+    (s,) = build_stories(StoryInputs(subject="FPT", precedents=_precedents(), momentum=_momentum()))
+    assert s.kind == "hot_run" and "trong khoảng 1 tháng." in s.headline
+
+
+def test_no_hot_run_when_hot_return_not_positive():
+    for ret in (0.0, -0.02):
+        inp = StoryInputs(subject="FPT", precedents=_precedents(), momentum=_momentum(ret=ret))
+        out = build_stories(inp)
+        assert "hot_run" not in [s.kind for s in out]
+        assert all("tăng nóng" not in s.headline for s in out if s.kind != "my_habit")
 
 
 def test_my_habit_needs_hot_and_three_chases():

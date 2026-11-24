@@ -57,7 +57,12 @@ WILD_REGIME = "cao"
 
 Numbers = dict[str, float | int | str | None]
 
-_AFTER = f"sau khoảng {fmt.horizon_label(PRECEDENT_HORIZON)}"
+
+def _about(sessions: int) -> str:
+    return f"khoảng {fmt.horizon_label(sessions)}"
+
+
+_AFTER = f"sau {_about(PRECEDENT_HORIZON)}"
 
 
 class Precedent(BaseModel):
@@ -213,10 +218,10 @@ def _situation(kind: StoryKind, inp: StoryInputs) -> tuple[str, Numbers] | None:
             {"pnl": inp.pnl, "typical_drawdown": inp.typical_drawdown},
         )
     if kind == "hot_run":
-        if not (m and m.is_hot):
+        if not (m and m.is_hot and m.current_return > 0):
             return None
         return (
-            f"{s} tăng nóng: {fmt.pct(m.current_return)} trong {fmt.horizon_label(m.window)} qua.",
+            f"{s} tăng nóng {fmt.pct(m.current_return, signed=False)} trong {_about(m.window)}.",
             {
                 "current_return": m.current_return,
                 "percentile": m.current_percentile,
