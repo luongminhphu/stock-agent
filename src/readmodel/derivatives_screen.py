@@ -6,7 +6,9 @@ market.derivatives / portfolio.derivative_service — this module only assembles
 
 Stage 1 (concurrent): contracts snapshot, basis history, VN30 precedents, futures book,
 stock positions. Stage 2 (needs the snapshot): marks for the book and the hedge plan.
-Failures → ``partial`` (contracts, basis, vn30, book, hedge); no exception text.
+Stage 3 (only with an injected ``stats_service``): VN30 precedent stories from the ``vn30``
+report and ``basis`` stats already fetched; none when ``vn30`` failed.
+Failures → ``partial`` (contracts, basis, vn30, book, hedge, stories); no exception text.
 Ratios are fractions (v2).
 """
 
@@ -19,7 +21,9 @@ from typing import Any
 
 from src.market.derivatives import IM_RATE_DEFAULT, hedge_plan
 from src.platform.logging import get_logger
+from src.readmodel.stories_query import StoryLoader
 from src.readmodel.ticker_screen import evidence_out
+from src.stats.stories import BasisInput
 
 logger = get_logger(__name__)
 
@@ -123,10 +127,32 @@ class DerivativesScreenQuery:
         session_factory: Callable[[], Any],
         quote_service: Any,
         deriv_service: Any,
+        stats_service: Any | None = None,
     ) -> None:
         self._sessions = session_factory
         self._quotes = quote_service
         self._deriv = deriv_service
+        self._stats = stats_service
+
+    async def _stories(self, report: Any, basis: dict[str, Any] | None) -> list[dict[str, Any]]:
+        b = None
+        if basis and basis["current"] is not None and basis["percentile_of_current"] is not None:
+            b = BasisInput(
+                current=basis["current"],
+                percentile=basis["percentile_of_current"],
+                samples=basis["samples"],
+            )
+        return await StoryLoader(self._stats).stories(
+            "VN30",
+            report,
+            held=False,
+            pnl=None,
+            typical_drawdown=None,
+            position_value=None,
+            chases=[],
+            subject="VN30",
+            basis=b,
+        )
 
     async def _book(self, user_id: str) -> tuple[Any, list[Any]]:
         from src.portfolio.derivative_service import DerivativePositionService  # noqa: PLC0415
@@ -185,6 +211,20 @@ class DerivativesScreenQuery:
         elif "stocks" in failed:
             partial.append("hedge")
 
+        basis = basis_out(ok["basis"])
+        stories: list[dict[str, Any]] = []
+        # Failed precedents would wrongly read "no history": no stories then.
+        if self._stats is not None and "vn30" not in failed:
+            try:
+                stories = await self._stories(ok["vn30"], basis)
+            except Exception as exc:  # noqa: BLE001 — optional panel, never fails the screen
+                logger.warning(
+                    "readmodel.derivatives_screen.panel_failed",
+                    panel="stories",
+                    error_type=type(exc).__name__,
+                )
+                partial.append("stories")
+
         data = {
             "vn30": snap["vn30"] if snap else None,
             "contracts": [
@@ -198,11 +238,12 @@ class DerivativesScreenQuery:
                 }
                 for c in (snap or {}).get("contracts", [])
             ],
-            "basis": basis_out(ok["basis"]),
+            "basis": basis,
             "vn30_evidence": evidence_out(ok["vn30"]),
             "book": book,
             "book_unrealized_pnl": sum(r["unrealized_pnl"] or 0 for r in book),
             "book_margin": sum(r["initial_margin"] or 0 for r in book),
             "hedge": hedge,
+            "stories": stories,
         }
         return data, partial

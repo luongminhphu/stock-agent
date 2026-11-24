@@ -109,3 +109,73 @@ def test_basis_percentile_becomes_a_fraction() -> None:
 
     assert basis_out(St())["percentile_of_current"] == pytest.approx(0.833)  # type: ignore[index]
     assert basis_out(None) is None
+
+
+class _Basis:
+    current, samples, median, p10, p90, percentile_of_current = (
+        -9.4,
+        144,
+        -6.18,
+        -11.05,
+        -1.68,
+        95.0,
+    )
+
+
+class StoryDeriv(FakeDeriv):
+    def __init__(self, *, vn30_fail: bool = False) -> None:
+        self.vn30_fail = vn30_fail
+
+    async def basis_history(self, today: date, days: int) -> Any:
+        return _Basis()
+
+    async def vn30_baserate(self) -> Any:
+        from tests.readmodel.test_board_screen import BoardReport
+        from tests.readmodel.test_stories_query import report
+
+        if self.vn30_fail:
+            raise RuntimeError("secret-token-123")
+        rep = BoardReport(report().analogs)
+        rep.path, rep.as_of, rep.notes = None, date(2026, 11, 14), []  # type: ignore[attr-defined]
+        return rep
+
+
+class QOk(Q):
+    async def _book(self, user_id: str) -> Any:
+        return None, []
+
+
+async def test_derivatives_basis_story_at_extreme() -> None:
+    from tests.readmodel.test_stories_query import FakeStats
+
+    data, partial = await QOk(lambda: None, None, StoryDeriv(), FakeStats()).run(
+        "u", date(2026, 11, 16)
+    )
+    assert partial == []
+    basis = [s for s in data["stories"] if s["kind"] == "basis"]
+    assert basis and basis[0]["numbers"]["percentile"] == pytest.approx(0.95)
+    assert "VN30" in basis[0]["headline"]
+
+
+async def test_derivatives_no_stats_service_empty_stories() -> None:
+    data, partial = await QOk(lambda: None, None, StoryDeriv()).run("u", date(2026, 11, 16))
+    assert partial == [] and data["stories"] == []
+
+
+async def test_derivatives_no_stories_when_vn30_failed() -> None:
+    from tests.readmodel.test_stories_query import FakeStats
+
+    data, partial = await QOk(lambda: None, None, StoryDeriv(vn30_fail=True), FakeStats()).run(
+        "u", date(2026, 11, 16)
+    )
+    assert partial == ["vn30"] and data["stories"] == []
+
+
+async def test_derivatives_stories_failure_partial() -> None:
+    from tests.readmodel.test_stories_query import FakeStats
+
+    data, partial = await QOk(lambda: None, None, StoryDeriv(), FakeStats(fail=True)).run(
+        "u", date(2026, 11, 16)
+    )
+    assert partial == ["stories"] and data["stories"] == []
+    assert "secret-token" not in repr(data)

@@ -251,3 +251,24 @@ async def test_ticker_screen_has_stories_and_watched(app, bootstrapped_client) -
     data = r.json()["data"]
     assert data["watched"] is True
     assert data["stories"] and data["stories"][0]["kind"]
+
+
+async def test_market_screen_has_stories_field(app, bootstrapped_client) -> None:  # type: ignore[no-untyped-def]
+    _override_story_deps(app)
+    r = await bootstrapped_client.get("/api/v2/screens/market")
+    assert r.status_code == 200, r.text
+    stories = r.json()["data"]["stories"]
+    assert stories and "VN-Index" in stories[0]["headline"]
+
+
+async def test_derivatives_screen_has_stories_field(app, bootstrapped_client) -> None:  # type: ignore[no-untyped-def]
+    from src.api.deps import get_derivatives_service
+    from tests.readmodel.test_derivatives_screen import StoryDeriv
+
+    _override_story_deps(app)
+    app.dependency_overrides[get_derivatives_service] = StoryDeriv
+    r = await bootstrapped_client.get("/api/v2/screens/derivatives")
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["meta"]["partial"] == []
+    assert "basis" in [s["kind"] for s in body["data"]["stories"]]
