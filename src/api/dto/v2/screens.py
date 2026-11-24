@@ -331,6 +331,7 @@ class MarketScreenOut(_Out):
     mood: MoodOut | None
     heatmap: list[HeatGroupOut]
     catalysts: list[CatalystOut]
+    stories: list[StoryOut] = []
 
 
 # ── derivatives screen ───────────────────────────────────────────────────────
@@ -402,6 +403,7 @@ class DerivativesScreenOut(_Out):
     book_unrealized_pnl: float
     book_margin: float
     hedge: HedgeOut | None
+    stories: list[StoryOut] = []
 
 
 # ── plans screen ─────────────────────────────────────────────────────────────

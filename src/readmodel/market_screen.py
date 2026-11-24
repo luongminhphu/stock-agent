@@ -8,6 +8,8 @@ Panels (concurrent; failures → ``partial``, never exception text):
   heatmap    — today's change of every ticker the user follows (holdings, watchlist,
                plans), grouped by sector; ratios as fractions
   catalysts  — pending catalysts of active plans, dated first
+  stories    — VN-Index precedent stories (readmodel.stories_query), only with injected
+               ``baserate_service`` and ``stats_service``; otherwise ``[]``
 """
 
 from __future__ import annotations
@@ -18,10 +20,15 @@ from typing import Any
 
 from src.platform.logging import get_logger
 from src.readmodel.shell_query import market_strip
+from src.readmodel.stories_query import StoryLoader
 
 logger = get_logger(__name__)
 
-PANELS = ("indices", "mood", "heatmap", "catalysts")
+# Optional stories step: a slow fundamentals source must not hold up the screen.
+STORIES_BUDGET_S = 6.0
+
+PANELS = ("indices", "mood", "heatmap", "catalysts", "stories")
+MARKET_SYMBOL = "VNINDEX"
 CATALYST_LIMIT = 20
 
 
@@ -82,11 +89,19 @@ def catalysts_out(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 class MarketScreenQuery:
     def __init__(
-        self, session_factory: Callable[[], Any], quote_service: Any, registry: Any
+        self,
+        session_factory: Callable[[], Any],
+        quote_service: Any,
+        registry: Any,
+        *,
+        baserate_service: Any | None = None,
+        stats_service: Any | None = None,
     ) -> None:
         self._sessions = session_factory
         self._quotes = quote_service
         self._registry = registry
+        self._baserate = baserate_service
+        self._stats = stats_service
 
     def _sector(self, ticker: str) -> str:
         info = self._registry.get(ticker)
@@ -118,12 +133,29 @@ class MarketScreenQuery:
         async with self._sessions() as session:
             return await DashboardService(session).get_upcoming_catalysts(user_id)
 
+    async def _stories(self) -> list[dict[str, Any]]:
+        if self._baserate is None or self._stats is None:
+            return []
+        # A failed report raises here, so a missing history never reads "no precedents".
+        report = await self._baserate.analyze(MARKET_SYMBOL)
+        return await StoryLoader(self._stats).stories(
+            MARKET_SYMBOL,
+            report,
+            held=False,
+            pnl=None,
+            typical_drawdown=None,
+            position_value=None,
+            chases=[],
+            subject="VN-Index",
+        )
+
     async def run(self, user_id: str) -> tuple[dict[str, Any], list[str]]:
         results = await asyncio.gather(
             self._indices(),
             self._mood(user_id),
             self._heatmap(),
             self._catalysts(user_id),
+            asyncio.wait_for(self._stories(), STORIES_BUDGET_S),
             return_exceptions=True,
         )
         partial: list[str] = []
@@ -145,5 +177,6 @@ class MarketScreenQuery:
             "mood": mood_out(ok["mood"]),
             "heatmap": ok["heatmap"] or [],
             "catalysts": catalysts_out(ok["catalysts"] or []),
+            "stories": ok["stories"] or [],
         }
         return data, partial

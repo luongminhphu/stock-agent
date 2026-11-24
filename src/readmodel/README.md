@@ -62,9 +62,12 @@ partial `stories`); the ticker screen also carries `watched` (failure → False,
 decisions; phase morning/session/eod from ICT time. Briefs since PR 2F expose `extremes`
 (stored lines read back into metric/value/side/n/period by `extreme_out`) and no `sentiment`.
 `market_screen` — "Thị trường": indices, last scan mood, today's change of followed tickers by
-sector, pending catalysts.
+sector, pending catalysts; with injected `baserate_service` + `stats_service`, VN-Index
+`stories` (failure → `[]` and partial `stories`).
 `derivatives_screen` — "Phái sinh": VN30F contracts, basis vs history, VN30 precedents, futures
-book with marks, hedge plan (`hedge_view`, also used by `/api/v1/derivatives/hedge`).
+book with marks, hedge plan (`hedge_view`, also used by `/api/v1/derivatives/hedge`); with an
+injected `stats_service`, VN30 `stories` from the `vn30` report and `basis` already fetched (no
+stories when `vn30` failed; failure → `[]` and partial `stories`).
 `plans_screen` — "Kế hoạch": open plans (stored check), decision journal + lessons, natural
 frequency of evaluated decisions, AccuracyProjection summary.
 With an injected `stats_service` (`PlansScreenQuery(session_factory, stats_service)`) it adds

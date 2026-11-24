@@ -81,4 +81,68 @@ class Q2(MarketScreenQuery):
 async def test_run_partial_without_exception_text() -> None:
     data, partial = await Q2(lambda: None, None, None).run("u")
     assert partial == ["indices"]
-    assert data == {"indices": [], "mood": None, "heatmap": [], "catalysts": []}
+    assert data == {"indices": [], "mood": None, "heatmap": [], "catalysts": [], "stories": []}
+
+
+class Q3(Q2):
+    async def _indices(self) -> Any:
+        return []
+
+
+class FakeBaserate:
+    def __init__(self, *, fail: bool = False) -> None:
+        self.fail, self.calls = fail, []  # type: ignore[var-annotated]
+
+    async def analyze(self, t: str) -> Any:
+        from tests.readmodel.test_stories_query import report
+
+        self.calls.append(t)
+        if self.fail:
+            raise RuntimeError("secret-token-123")
+        return report()
+
+
+async def test_market_screen_stories() -> None:
+    from tests.readmodel.test_stories_query import FakeStats
+
+    br = FakeBaserate()
+    data, partial = await Q3(
+        lambda: None, None, None, baserate_service=br, stats_service=FakeStats()
+    ).run("u")
+    assert partial == [] and br.calls == ["VNINDEX"]
+    assert data["stories"] and all(s["personal"] is False for s in data["stories"])
+    assert "VN-Index" in data["stories"][0]["headline"]
+
+
+@pytest.mark.parametrize("stats_fail,report_fail", [(True, False), (False, True)])
+async def test_market_stories_failure_partial(stats_fail: bool, report_fail: bool) -> None:
+    from tests.readmodel.test_stories_query import FakeStats
+
+    data, partial = await Q3(
+        lambda: None,
+        None,
+        None,
+        baserate_service=FakeBaserate(fail=report_fail),
+        stats_service=FakeStats(fail=stats_fail),
+    ).run("u")
+    assert partial == ["stories"] and data["stories"] == []
+    assert "secret-token" not in repr(data)
+
+
+async def test_market_no_services_no_stories() -> None:
+    data, partial = await Q3(lambda: None, None, None).run("u")
+    assert partial == [] and data["stories"] == []
+
+
+async def test_market_slow_stories_time_out_as_partial(monkeypatch: Any) -> None:
+    from structlog.testing import capture_logs
+
+    from src.readmodel import market_screen
+    from tests.readmodel.test_stories_query import SlowStats
+
+    monkeypatch.setattr(market_screen, "STORIES_BUDGET_S", 0.05)
+    q = Q3(lambda: None, None, None, baserate_service=FakeBaserate(), stats_service=SlowStats())
+    with capture_logs() as logs:
+        data, partial = await q.run("u")
+    assert partial == ["stories"] and data["stories"] == []
+    assert {"panel": "stories", "error_type": "TimeoutError"}.items() <= logs[-1].items()
