@@ -8,7 +8,9 @@ from typing import Any
 
 import pytest
 from sqlalchemy.ext.asyncio import async_sessionmaker
+from structlog.testing import capture_logs
 
+from src.readmodel import board_screen
 from src.readmodel.board_screen import (
     BoardScreenQuery,
     PlanLight,
@@ -18,7 +20,7 @@ from src.readmodel.board_screen import (
     screen_summary,
 )
 from src.readmodel.position_board import BoardInputs, BoardRow
-from tests.readmodel.test_stories_query import FakeStats, Report, report
+from tests.readmodel.test_stories_query import FakeStats, Report, SlowStats, report
 
 
 @dataclass
@@ -209,3 +211,14 @@ async def test_row_with_evidence_error_has_no_stories(engine: Any) -> None:
     by_t = {r["ticker"]: r for r in data["rows"]}
     assert by_t["VNM"]["stories"] == [] and by_t["VNM"]["evidence_error"] is True
     assert [s["kind"] for s in by_t["FPT"]["stories"]] == ["calm"]
+
+
+async def test_slow_stories_time_out_as_partial(engine: Any, monkeypatch: Any) -> None:
+    monkeypatch.setattr(board_screen, "STORIES_BUDGET_S", 0.05)
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+    q = FakeQuery(story_inputs(), {}, factory, SlowStats())
+    with capture_logs() as logs:
+        data, partial = await q.run("u", date(2026, 11, 14))
+    assert partial == ["stories"]
+    assert all(r["stories"] == [] for r in data["rows"])
+    assert {"panel": "stories", "error_type": "TimeoutError"}.items() <= logs[-1].items()

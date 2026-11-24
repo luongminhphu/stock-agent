@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from types import SimpleNamespace
@@ -74,6 +75,14 @@ class FakeStats:
         return [
             ChaseOutcome(ticker=t, buy_date=d, ret=0.01, sessions=60, complete=True) for d in dates
         ]
+
+
+class SlowStats(FakeStats):
+    """Valuation hangs (a slow fundamentals source): the stories step must time out."""
+
+    async def valuation(self, t: str) -> Any:
+        await asyncio.sleep(5)
+        return NA
 
 
 def test_precedents_from_analogs() -> None:
