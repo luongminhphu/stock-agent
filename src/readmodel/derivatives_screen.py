@@ -27,6 +27,9 @@ from src.stats.stories import BasisInput
 
 logger = get_logger(__name__)
 
+# Optional stories step: a slow fundamentals source must not hold up the screen.
+STORIES_BUDGET_S = 6.0
+
 
 class HedgeUnavailableError(Exception):
     """Neither the contract price nor the VN30 level is available."""
@@ -216,7 +219,7 @@ class DerivativesScreenQuery:
         # Failed precedents would wrongly read "no history": no stories then.
         if self._stats is not None and "vn30" not in failed:
             try:
-                stories = await self._stories(ok["vn30"], basis)
+                stories = await asyncio.wait_for(self._stories(ok["vn30"], basis), STORIES_BUDGET_S)
             except Exception as exc:  # noqa: BLE001 — optional panel, never fails the screen
                 logger.warning(
                     "readmodel.derivatives_screen.panel_failed",

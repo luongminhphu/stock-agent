@@ -24,6 +24,9 @@ from src.readmodel.stories_query import StoryLoader
 
 logger = get_logger(__name__)
 
+# Optional stories step: a slow fundamentals source must not hold up the screen.
+STORIES_BUDGET_S = 6.0
+
 PANELS = ("indices", "mood", "heatmap", "catalysts", "stories")
 MARKET_SYMBOL = "VNINDEX"
 CATALYST_LIMIT = 20
@@ -152,7 +155,7 @@ class MarketScreenQuery:
             self._mood(user_id),
             self._heatmap(),
             self._catalysts(user_id),
-            self._stories(),
+            asyncio.wait_for(self._stories(), STORIES_BUDGET_S),
             return_exceptions=True,
         )
         partial: list[str] = []
