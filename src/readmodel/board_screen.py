@@ -12,6 +12,8 @@ Panels run concurrently, each with its own session (no shared AsyncSession):
   * ``board`` is the core panel — if it fails the request fails.
   * ``plans`` is optional — on failure the rows come back without a plan and
     ``partial`` lists "plans". Missing quotes are reported as "quotes".
+  * ``stories`` (only with an injected ``stats_service``) — precedent stories per row
+    (readmodel.stories_query); a failing row gets ``[]`` and ``partial`` lists "stories".
 
 v2 numbers: every ratio is a fraction (0.0533 = +5.33%); /api/v1/board keeps percents.
 Row errors never carry exception text (``evidence_error`` is a flag).
@@ -34,8 +36,12 @@ from src.readmodel.position_board import (
     build_rows,
     summarize,
 )
+from src.readmodel.stories_query import StoryLoader, buy_dates
 
 logger = get_logger(__name__)
+
+# Optional stories step: a slow fundamentals source must not hold up the landing screen.
+STORIES_BUDGET_S = 6.0
 
 # Worst first: a ticker with several open plans shows its most urgent light.
 LIGHT_ORDER = {"do": 0, "vang": 1, "xanh": 2, "xam": 3}
@@ -71,7 +77,12 @@ def _ratio(pct: float | None) -> float | None:
     return None if pct is None else round(pct / 100, 6)
 
 
-def screen_row(row: BoardRow, wins: int | None, plan: PlanLight | None) -> dict[str, Any]:
+def screen_row(
+    row: BoardRow,
+    wins: int | None,
+    plan: PlanLight | None,
+    stories: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
     return {
         "ticker": row.ticker,
         "held": row.in_portfolio,
@@ -108,6 +119,7 @@ def screen_row(row: BoardRow, wins: int | None, plan: PlanLight | None) -> dict[
             "target_price": plan.target_price,
         },
         "evidence_error": row.error is not None,
+        "stories": stories or [],
     }
 
 
@@ -164,10 +176,12 @@ class BoardScreenQuery:
         session_factory: Callable[[], Any],
         quote_service: Any,
         baserate_service: Any,
+        stats_service: Any | None = None,
     ) -> None:
         self._sessions = session_factory
         self._quotes = quote_service
         self._baserate = baserate_service
+        self._stats = stats_service
 
     async def _board(self, user_id: str) -> BoardInputs:
         async with self._sessions() as session:
@@ -178,6 +192,54 @@ class BoardScreenQuery:
     async def _plans(self, user_id: str) -> dict[str, list[PlanLight]]:
         async with self._sessions() as session:
             return await open_plan_lights(session, user_id)
+
+    async def _stories(
+        self, user_id: str, rows: list[BoardRow], reports: dict[str, Any], partial: list[str]
+    ) -> dict[str, list[dict[str, Any]]]:
+        """Stories per ticker; any failure leaves that ticker (or all) with ``[]``."""
+        # A row without precedent evidence would wrongly read "no history": no stories for it.
+        rows = [r for r in rows if r.error is None]
+        loader = StoryLoader(self._stats)
+        failures: list[BaseException] = []
+        out: dict[str, list[dict[str, Any]]] = {}
+
+        async def collect() -> list[Any]:
+            async with self._sessions() as session:
+                buys = await buy_dates(session, user_id)
+            chases = await loader.user_chases(buys)
+            return await asyncio.gather(
+                *(
+                    loader.stories(
+                        r.ticker,
+                        reports.get(r.ticker),
+                        held=r.in_portfolio,
+                        pnl=_ratio(r.pnl_pct),
+                        typical_drawdown=r.typical_drawdown,
+                        position_value=r.market_value if r.in_portfolio else None,
+                        chases=chases,
+                    )
+                    for r in rows
+                ),
+                return_exceptions=True,
+            )
+
+        try:
+            results = await asyncio.wait_for(collect(), STORIES_BUDGET_S)
+            for r, res in zip(rows, results, strict=True):
+                if isinstance(res, BaseException):
+                    failures.append(res)
+                else:
+                    out[r.ticker] = res
+        except Exception as exc:  # noqa: BLE001 — optional panel, never fails the screen
+            failures.append(exc)
+        if failures:
+            logger.warning(
+                "readmodel.board_screen.panel_failed",
+                panel="stories",
+                error_type=type(failures[0]).__name__,
+            )
+            partial.append("stories")
+        return out
 
     async def run(self, user_id: str, today: date) -> tuple[dict[str, Any], list[str]]:
         results = await asyncio.gather(
@@ -200,8 +262,14 @@ class BoardScreenQuery:
             partial.append("quotes")
         i = board_res
         rows = build_rows(i.positions, i.watchlist, i.prices, i.reports, i.errors)
+        stories = await self._stories(user_id, rows, i.reports, partial) if self._stats else {}
         out_rows = [
-            screen_row(r, natural_wins(i.reports.get(r.ticker)), pick_plan(plans.get(r.ticker, [])))
+            screen_row(
+                r,
+                natural_wins(i.reports.get(r.ticker)),
+                pick_plan(plans.get(r.ticker, [])),
+                stories.get(r.ticker),
+            )
             for r in rows
         ]
         return {"summary": screen_summary(rows, out_rows), "rows": out_rows}, partial

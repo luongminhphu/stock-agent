@@ -164,6 +164,12 @@ class _Q(TickerScreenQuery):
     async def _journal(self, user_id: str, t: str) -> list[Any]:
         return []
 
+    async def _watched(self, user_id: str, t: str) -> bool:
+        return False
+
+    async def _stories(self, *a: Any) -> list[dict[str, Any]]:
+        return []
+
 
 async def test_ticker_screen_evaluates_stored_rules() -> None:
     th = Th(1, invalidation_rules=[ALWAYS.model_dump(mode="json")])

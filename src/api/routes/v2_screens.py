@@ -63,9 +63,10 @@ async def get_board_screen(
     quote_svc: Any = Depends(get_quote_service),
     baserate_svc: Any = Depends(get_baserate_service),
     session_factory: Any = Depends(get_session_factory),
+    stats_svc: Any = Depends(get_optional_stats_service),
 ) -> Envelope[BoardScreenOut]:
     today = _today_ict()
-    data, partial = await BoardScreenQuery(session_factory, quote_svc, baserate_svc).run(
+    data, partial = await BoardScreenQuery(session_factory, quote_svc, baserate_svc, stats_svc).run(
         user_id, today
     )
     return Envelope(

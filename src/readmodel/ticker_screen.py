@@ -16,6 +16,9 @@ Panels (run concurrently; DB panels open their own session):
               a plan without stored rules are not evaluated here.
   position  — open position (qty, cost, P&L)
   journal   — last 10 decisions on the ticker (pre-trade advice rows excluded)
+  watched   — whether the ticker is on the user's watchlist (failure → False)
+  stories   — precedent stories (readmodel.stories_query), only with an injected
+              ``stats_service``; failure → ``[]`` and partial ``stories``
 
 A failing panel is listed in ``partial`` and comes back as null/empty; nothing here
 carries exception text. Ratios are fractions (v2).
@@ -32,13 +35,17 @@ from src.market.baserate import FEATURE_LABELS
 from src.platform.logging import get_logger
 from src.readmodel.board_screen import LIGHT_ORDER
 from src.readmodel.position_board import MAIN_HORIZON
+from src.readmodel.stories_query import StoryLoader, buy_dates
 from src.thesis.invalidation_rules import InvalidationRuleService, RuleCheck, stored_rules
 
 logger = get_logger(__name__)
 
+# Optional stories step: a slow fundamentals source must not hold up the screen.
+STORIES_BUDGET_S = 8.0
+
 CANDLES = 120
 JOURNAL_LIMIT = 10
-PANELS = ("quote", "evidence", "candles", "plan", "position", "journal")
+PANELS = ("quote", "evidence", "candles", "plan", "position", "journal", "watched")
 
 
 def quote_out(q: Any) -> dict[str, Any] | None:
@@ -272,6 +279,30 @@ class TickerScreenQuery:
             )
             return list((await session.execute(stmt)).scalars().all())
 
+    async def _watched(self, user_id: str, t: str) -> bool:
+        from src.watchlist.repository import WatchlistRepository  # noqa: PLC0415
+
+        async with self._sessions() as session:
+            items = await WatchlistRepository(session).list_for_user(user_id)
+            return any(i.ticker.upper() == t for i in items)
+
+    async def _stories(
+        self, user_id: str, t: str, report: Any, position: dict[str, Any] | None
+    ) -> list[dict[str, Any]]:
+        loader = StoryLoader(self._stats)
+        async with self._sessions() as session:
+            buys = await buy_dates(session, user_id)
+        main = report.outcomes.get(MAIN_HORIZON) if report is not None else None
+        return await loader.stories(
+            t,
+            report,
+            held=position is not None,
+            pnl=position["pnl"] if position else None,
+            typical_drawdown=main.avg_max_drawdown if main is not None else None,
+            position_value=position["market_value"] if position else None,
+            chases=await loader.user_chases(buys),
+        )
+
     async def run(self, user_id: str, ticker: str) -> tuple[dict[str, Any], list[str]]:
         t = ticker.upper()
         results = await asyncio.gather(
@@ -281,6 +312,7 @@ class TickerScreenQuery:
             self._plans(user_id, t),
             self._positions(user_id, t),
             self._journal(user_id, t),
+            self._watched(user_id, t),
             return_exceptions=True,
         )
         partial: list[str] = []
@@ -314,13 +346,31 @@ class TickerScreenQuery:
                     error_type=type(exc).__name__,
                 )
                 partial.append("invalidation")
+        position = position_out(ok["position"] or [], price)
+        stories: list[dict[str, Any]] = []
+        # Failed evidence would wrongly read "no history": no stories then.
+        if self._stats is not None and "evidence" not in partial:
+            try:
+                stories = await asyncio.wait_for(
+                    self._stories(user_id, t, ok["evidence"], position), STORIES_BUDGET_S
+                )
+            except Exception as exc:  # noqa: BLE001 — optional panel, never fails the screen
+                logger.warning(
+                    "readmodel.ticker_screen.panel_failed",
+                    panel="stories",
+                    ticker=t,
+                    error_type=type(exc).__name__,
+                )
+                partial.append("stories")
         data = {
             "ticker": t,
             "quote": quote,
             "evidence": evidence_out(ok["evidence"]),
             "candles": candles,
             "plan": plan,
-            "position": position_out(ok["position"] or [], price),
+            "position": position,
             "journal": journal_out(ok["journal"] or []),
+            "watched": bool(ok["watched"]),
+            "stories": stories,
         }
         return data, partial
