@@ -87,6 +87,8 @@ test('ticker view: "Theo dõi mã này" only when neither watched nor held', () 
   assert.match(String(tickerView('HPG', { data: { ...DATA, position: null, watched: false }, meta: {} })), btn);
   assert.doesNotMatch(String(tickerView('HPG', { data: { ...DATA, position: null, watched: true }, meta: {} })), btn);
   assert.doesNotMatch(String(tickerView('FPT', { data: { ...DATA, watched: false }, meta: {} })), btn);
+  // watched panel failed: unknown, so no button (it could add a duplicate)
+  assert.doesNotMatch(String(tickerView('HPG', { data: { ...DATA, position: null, watched: false }, meta: { partial: ['watched'] } })), btn);
 });
 
 test('ticker loading copy: visible, no countdown', () => {

@@ -219,7 +219,7 @@ const PARTIAL = {
 export function tickerView(t, { data, meta }) {
   return html`${headerView(t, data)}
     ${storyList(data.stories)}
-    ${!data.watched && !data.position ? html`<p class="tk-watch"><button class="btn" type="button" data-watch>Theo dõi mã này</button></p>` : ''}
+    ${!data.watched && !data.position && !(meta.partial ?? []).includes('watched') ? html`<p class="tk-watch"><button class="btn" type="button" data-watch>Theo dõi mã này</button></p>` : ''}
     ${(meta.partial ?? []).map((p) => html`<p class="notice" role="status">${PARTIAL[p] ?? 'Một phần số liệu chưa tải được.'}</p>`)}
     <div class="tk-grid">
       <div class="span-7">${answerView(t, data.evidence)}</div>

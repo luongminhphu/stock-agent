@@ -11,7 +11,7 @@ const date = (v) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v); return m ? `
 const FIELDS = {
   n: ['Số lần tiền lệ', count], wins: ['Số lần có lãi', count],
   worst_dip: ['Lần giảm sâu nhất', pct], last_date: ['Lần gần nhất', date],
-  chases: ['Số lần mua đuổi', count], worst_ret: ['Lần lỗ nặng nhất', pct], last_buy_date: ['Lần mua đuổi gần nhất', date],
+  chases: ['Số lần mua đuổi', count], open_chases: ['Số lần chưa đủ 3 tháng', count], worst_ret: ['Lần lỗ nặng nhất', pct], last_buy_date: ['Lần mua đuổi gần nhất', date],
   current_return: ['Mức tăng hiện tại', pct], pnl: ['P&L hiện tại', pct], typical_drawdown: ['Mức giảm thường gặp', pct],
   drawdown: ['Đang thấp hơn đỉnh', pct], percentile: ['Vị trí so với lịch sử', share], pe_percentile: ['Mức định giá so với lịch sử', share],
   window: ['Số phiên xét', count], exit_sessions: ['Số phiên để bán hết', count], samples: ['Số phiên lịch sử', count],
@@ -27,8 +27,9 @@ export function numberRows(numbers) {
   });
 }
 
-/** "14 lần · gần nhất 3/2023 · có lần giảm thêm tới 12%"; "" without evidence. */
-export function evidenceLine(ev) {
+/** "14 lần · gần nhất 3/2023 · có lần giảm thêm tới 12%"; "" without evidence.
+ *  For my_habit the worst value is a chase's final return, so it reads as a loss. */
+export function evidenceLine(ev, kind) {
   if (!ev) return '';
   const parts = [`${ev.n} lần`];
   const m = /^(\d{4})-(\d{2})/.exec(ev.last_date ?? '');
@@ -36,14 +37,15 @@ export function evidenceLine(ev) {
   if (ev.worst_dip != null && ev.worst_dip < 0) {
     const pct = Math.abs(ev.worst_dip) * 100;
     const digits = Math.abs(pct - Math.round(pct)) < 0.05 ? 0 : 1;
-    parts.push(`có lần giảm thêm tới ${fmtPct(Math.abs(ev.worst_dip), { digits, sign: false })}`);
+    const dip = fmtPct(Math.abs(ev.worst_dip), { digits, sign: false });
+    parts.push(kind === 'my_habit' ? `lần lỗ nặng nhất ${dip}` : `có lần giảm thêm tới ${dip}`);
   }
   if (ev.small_sample) parts.push('ít tiền lệ');
   return parts.join(' · ');
 }
 
 export function storyCard(story, { compact = false } = {}) {
-  const line = evidenceLine(story.evidence);
+  const line = evidenceLine(story.evidence, story.kind);
   const rows = numberRows(story.numbers);
   return html`<article class="story story--${story.kind}">
     ${story.personal ? html`<p class="story-tag">Chuyện của anh/chị</p>` : ''}
@@ -51,7 +53,7 @@ export function storyCard(story, { compact = false } = {}) {
     ${line ? html`<p class="story-evidence num">${line}</p>` : ''}
     ${compact ? '' : html`${rows.length ? html`<details class="story-numbers"><summary>Xem số liệu</summary>
       <dl>${rows.map(([k, v]) => html`<dt>${k}</dt><dd class="num">${String(v)}</dd>`)}</dl></details>` : ''}
-      ${explainSlot('story', story.numbers, 'Kể kỹ hơn')}`}
+      ${explainSlot(`story_${story.kind}`, story.numbers, 'Kể kỹ hơn')}`}
   </article>`;
 }
 
