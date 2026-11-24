@@ -434,3 +434,21 @@ async def test_unknown_event_kind_is_rejected():
     svc, _ = _service()
     with pytest.raises(ValueError):
         await svc.event_study("AAA", "split")  # type: ignore[arg-type]
+
+
+async def test_momentum_cached_per_day():
+    svc, source = _service()
+    first = await svc.momentum("AAA")
+    n = len(source.calls)
+    assert not isinstance(first, Unavailable)
+    assert await svc.momentum("aaa") is first and len(source.calls) == n
+
+
+async def test_chases_cached_and_empty_without_prices():
+    svc, source = _service()
+    d = [TODAY - timedelta(days=400), TODAY - timedelta(days=200)]
+    first = await svc.chases("AAA", d)
+    n = len(source.calls)
+    assert await svc.chases("AAA", d[::-1] + d) is first and len(source.calls) == n
+    empty, _ = _service({})
+    assert await empty.chases("ZZZ", d) == []

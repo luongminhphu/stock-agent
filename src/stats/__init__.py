@@ -8,6 +8,7 @@ Public API:
     conditional_returns, Universe, DEFAULT_HORIZONS (returns)
     ConditionalReturns, HorizonStats, Distribution (report)
     find_forbidden, check_plain_language, ForbiddenLanguageError (language)
+    Story, StoryInputs, build_stories and the story input models (stories)
 """
 
 from src.stats.adjust import (
@@ -38,13 +39,24 @@ from src.stats.conditions import (
 )
 from src.stats.frame import PriceFrame
 from src.stats.language import ForbiddenLanguageError, check_plain_language, find_forbidden
+from src.stats.momentum import ChaseOutcome, MomentumReport, analyze_momentum, chase_outcomes
 from src.stats.pit import FundamentalSnapshot, PitFundamentals
 from src.stats.report import ConditionalReturns, Distribution, HorizonStats
 from src.stats.returns import DEFAULT_HORIZONS, Universe, conditional_returns
+from src.stats.stories import (
+    BasisInput,
+    Precedent,
+    Story,
+    StoryEvidence,
+    StoryInputs,
+    StoryKind,
+    build_stories,
+)
 
 __all__ = [
     "DEFAULT_HORIZONS",
     "AdjustmentResult",
+    "ChaseOutcome",
     "And",
     "Condition",
     "ConditionError",
@@ -59,6 +71,7 @@ __all__ = [
     "FundamentalSnapshot",
     "HorizonStats",
     "MarketRegime",
+    "MomentumReport",
     "Not",
     "Or",
     "PitFundamentals",
@@ -67,10 +80,19 @@ __all__ = [
     "PriceVsMA",
     "ReturnOver",
     "RsiBand",
+    "BasisInput",
+    "Precedent",
+    "Story",
+    "StoryEvidence",
+    "StoryInputs",
+    "StoryKind",
     "Universe",
     "ValuationPercentile",
     "VolumeRatio",
     "adjust_prices",
+    "analyze_momentum",
+    "build_stories",
+    "chase_outcomes",
     "check_plain_language",
     "condition_to_json",
     "conditional_returns",

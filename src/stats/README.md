@@ -39,6 +39,8 @@ Phân tích bước 2 (`docs/plans/stats-features-step2.md`, PR 2A). Mỗi hàm 
 | `portfolio.py` | `correlation_matrix`, `sector_concentration`, `bootstrap_portfolio`, `crisis_replay` (`CRISIS_WINDOWS`) |
 | `decisions.py` | `analyze_decisions`: win rate, expectancy, giữ lỗ vs giữ lãi, cùng dòng tiền vào chỉ số |
 | `extremes.py` | `find_extremes`: chỉ số có giá trị mới nhất ≤ P5 hoặc ≥ P95 lịch sử của chính nó |
+| `momentum.py` | `analyze_momentum`: percentile lợi nhuận 20 phiên (tăng nóng ≥ P90); `chase_outcomes`: kết quả các lệnh mua đuổi |
+| `stories.py` | `build_stories`: chọn tối đa 3 điều đáng chú ý theo `PRIORITY` (thói quen mua đuổi, vị thế đang lỗ, tăng nóng, giảm sâu, basis, khó thoát, rẻ/đắt, dao động mạnh) và kể bằng một câu ≤ 120 ký tự kèm bằng chứng (số lần tiền lệ, số lần giá cao hơn sau khoảng 3 tháng, lần gần nhất, mức giảm thêm xấu nhất); không gì nổi bật → `calm`, chưa có lịch sử → `no_history` |
 | `invalidation.py` | `InvalidationRule` (Condition + nhãn), `evaluate` |
 
 ## Quy ước tính
