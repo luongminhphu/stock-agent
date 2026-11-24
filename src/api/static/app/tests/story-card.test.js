@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { evidenceLine, storyCard, storyList } from '../js/components/story-card.js';
 
 const ev = { n: 14, wins: 9, last_date: '2023-03-17', worst_dip: -0.12, small_sample: false };
-const story = (o = {}) => ({ kind: 'deep_drop', headline: 'Đã từng rơi sâu', evidence: ev, personal: false, numbers: { p50: 0.02 }, ...o });
+const story = (o = {}) => ({ kind: 'deep_drop', headline: 'Đã từng rơi sâu', evidence: ev, personal: false, numbers: { drawdown: -0.1 }, ...o });
 
 test('evidenceLine: count, month/year, worst dip; small sample suffix; null → empty', () => {
   assert.equal(evidenceLine(ev), '14 lần · gần nhất 3/2023 · có lần giảm thêm tới 12%');
@@ -28,4 +28,17 @@ test('personal label and headline escaping', () => {
   assert.doesNotMatch(out, /<script>/);
   assert.equal(storyList([]), '');
   assert.match(String(storyList([story()])), /<ul class="story-list"><li>/);
+});
+
+test('numbers are shown with Vietnamese labels and formatted values; unknown keys skipped', () => {
+  const out = String(storyCard(story({ numbers: { worst_dip: -0.12, last_date: '2023-03-17', n: 14, vol_regime: 'wild', secret_key: 5 } })));
+  assert.match(out, /Lần giảm sâu nhất/);
+  assert.match(out, /−12,0%/);
+  assert.match(out, /17\/3\/2023/);
+  const visible = out.slice(0, out.indexOf('<details class="explain"'));
+  assert.doesNotMatch(visible, /worst_dip|last_date|secret_key|vol_regime|wild/);
+});
+
+test('no worst-dip text when the dip is not negative', () => {
+  assert.doesNotMatch(evidenceLine({ ...ev, worst_dip: 0 }), /giảm thêm/);
 });
