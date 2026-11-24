@@ -7,6 +7,7 @@ from datetime import date
 from typing import Any
 
 import pytest
+from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from src.readmodel.board_screen import (
     BoardScreenQuery,
@@ -17,6 +18,7 @@ from src.readmodel.board_screen import (
     screen_summary,
 )
 from src.readmodel.position_board import BoardInputs, BoardRow
+from tests.readmodel.test_stories_query import FakeStats, Report, report
 
 
 @dataclass
@@ -94,8 +96,10 @@ def test_screen_summary_counts_lights_and_natural_frequency() -> None:
 
 
 class FakeQuery(BoardScreenQuery):
-    def __init__(self, board: Any, plans: Any) -> None:
-        super().__init__(lambda: None, None, None)
+    def __init__(
+        self, board: Any, plans: Any, sessions: Any = lambda: None, stats: Any = None
+    ) -> None:
+        super().__init__(sessions, None, None, stats)
         self._b, self._p = board, plans
 
     async def _board(self, user_id: str) -> Any:
@@ -139,3 +143,40 @@ async def test_run_reports_missing_quotes_and_attaches_plans() -> None:
 async def test_run_board_failure_raises() -> None:
     with pytest.raises(RuntimeError):
         await FakeQuery(RuntimeError("boom"), {}).run("u", date(2026, 11, 14))
+
+
+@dataclass
+class BoardReport(Report):
+    outcomes: dict[int, Out] = field(default_factory=dict)
+    suggestion: str = "TRUNG_TINH"
+    confidence: str = "trung_binh"
+    state: dict[str, str] = field(default_factory=dict)
+    matched_on: tuple[str, ...] = ()
+
+
+def story_inputs() -> BoardInputs:
+    i = inputs()
+    i.reports["FPT"] = BoardReport(report().analogs)
+    return i
+
+
+async def test_rows_carry_stories(engine: Any) -> None:
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+    q = FakeQuery(story_inputs(), {}, factory, FakeStats())
+    data, partial = await q.run("u", date(2026, 11, 14))
+    assert partial == []
+    kinds = {r["ticker"]: [s["kind"] for s in r["stories"]] for r in data["rows"]}
+    assert kinds == {"FPT": ["calm"], "VNM": ["no_history"]}
+    # without a stats service the rows still carry an (empty) story list
+    data, _ = await FakeQuery(inputs(), {}).run("u", date(2026, 11, 14))
+    assert all(r["stories"] == [] for r in data["rows"])
+
+
+async def test_stories_failure_is_partial(engine: Any) -> None:
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+    q = FakeQuery(story_inputs(), {}, factory, FakeStats(fail=True))
+    data, partial = await q.run("u", date(2026, 11, 14))
+    assert partial == ["stories"]
+    assert [r["ticker"] for r in data["rows"]] == ["FPT", "VNM"]
+    assert all(r["stories"] == [] for r in data["rows"])
+    assert "secret-token" not in repr(data)

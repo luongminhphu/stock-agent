@@ -52,6 +52,12 @@ returns, path to Stop/Target), 120 closes, stored plan, position, last 10 decisi
 The plan carries its stored invalidation rules (`invalidation_rules`); with an injected
 `stats_service` they are evaluated for today (`plan.invalidation`, via
 `thesis.invalidation_rules.InvalidationRuleService`; failure → partial `invalidation`).
+`stories_query` — precedent stories (`stats.stories.build_stories`) for `board_screen` and
+`ticker_screen` when `stats_service` is injected (`BoardScreenQuery(..., stats_service)`):
+evidence only from `BaseRateReport.analogs` at the 60-session horizon (`precedents_from`); the
+user's BUY days in ICT (`buy_dates`) feed `StoryLoader.user_chases` once per request; `Unavailable`
+statistics become `None`. Each board row and the ticker screen carry `stories` (failure → `[]` and
+partial `stories`); the ticker screen also carries `watched` (failure → False, partial `watched`).
 `today_screen` — "Hôm nay": stored brief (no AI call), attention items, plan lights, today's
 decisions; phase morning/session/eod from ICT time. Briefs since PR 2F expose `extremes`
 (stored lines read back into metric/value/side/n/period by `extreme_out`) and no `sentiment`.

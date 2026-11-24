@@ -8,6 +8,7 @@ from datetime import UTC, date, datetime
 from typing import Any
 
 import pytest
+from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from src.readmodel.ticker_screen import (
     TickerScreenQuery,
@@ -17,6 +18,8 @@ from src.readmodel.ticker_screen import (
     position_out,
     quote_out,
 )
+from src.watchlist.models import WatchlistItem
+from tests.readmodel.test_stories_query import FakeStats, report
 
 T0 = datetime(2026, 11, 14, 7, 5, tzinfo=UTC)
 
@@ -175,9 +178,45 @@ def broken_sessions() -> Any:
 async def test_run_failing_panels_are_partial_and_position_falls_back_to_last_close() -> None:
     q = TickerScreenQuery(broken_sessions, FakeQuotes(), FakeBaserate(), FakeOhlcv())
     data, partial = await q.run("u", "fpt")
-    assert partial == ["quote", "plan", "position", "journal"]
+    assert partial == ["quote", "plan", "position", "journal", "watched"]
     assert data["ticker"] == "FPT"
     assert data["quote"] is None and data["plan"] is None and data["journal"] == []
     assert data["evidence"]["horizons"][0]["wins"] == 7
     assert [c["close"] for c in data["candles"]] == [124000.0, 124600.0]
+    assert data["watched"] is False and data["stories"] == []
+    assert "secret-token" not in repr(data)
+
+
+class StoryBaserate:
+    async def analyze(self, t: str) -> Rep:
+        return Rep(outcomes={60: Out(2, 0.5)}, analogs=report().analogs)  # type: ignore[arg-type]
+
+
+class OkQuotes:
+    async def get_quote(self, t: str) -> Q:
+        return Q()
+
+
+async def test_ticker_stories_and_watched(engine: Any) -> None:
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+    async with factory() as s:
+        s.add(WatchlistItem(user_id="u", ticker="FPT"))
+        await s.commit()
+    q = TickerScreenQuery(factory, OkQuotes(), StoryBaserate(), FakeOhlcv(), FakeStats())
+    data, partial = await q.run("u", "fpt")
+    assert partial == []
+    assert data["watched"] is True
+    assert [s["kind"] for s in data["stories"]] == ["calm"]
+    other, _ = await q.run("u", "hpg")
+    assert other["watched"] is False
+
+
+async def test_ticker_stats_failure_keeps_screen(engine: Any) -> None:
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+    stats = FakeStats(fail=True)
+    q = TickerScreenQuery(factory, OkQuotes(), StoryBaserate(), FakeOhlcv(), stats)
+    data, partial = await q.run("u", "fpt")
+    assert partial == ["stories"]
+    assert data["quote"] is not None and data["evidence"] is not None
+    assert data["stories"] == []
     assert "secret-token" not in repr(data)
