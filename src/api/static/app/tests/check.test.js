@@ -29,6 +29,8 @@ test('storage that throws or holds junk → empty list, never an exception', () 
   assert.deepEqual(readRecent(s), []);
   s.setItem(RECENT_KEY, '{"a":1}');
   assert.deepEqual(readRecent(s), []);
+  s.setItem(RECENT_KEY, '["fpt","<b>",3,"HPG"]');
+  assert.deepEqual(readRecent(s), ['HPG']);
 });
 
 test('checkView: search box always; recent tickers are links, escaped', () => {

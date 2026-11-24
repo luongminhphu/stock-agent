@@ -14,6 +14,7 @@ import { openPlanClose, openPlanCreate, openPlanEdit } from '../plans/plan-dialo
 import { openPlanDetail } from '../plans/plan-detail.js';
 import { evaluateDecision } from '../plans/decision-actions.js';
 import { openWatchDialog } from '../board/watch-dialog.js';
+import { pushRecent } from '../check/view.js';
 import { LOADING_TEXT, mainHorizon, planLevels, tickerView } from './view.js';
 
 export function mount(el, { ticker }) {
@@ -36,7 +37,7 @@ export function mount(el, { ticker }) {
     const handled = renderState(body, state, {
       onRetry: () => store.load(),
       rows: 8,
-      loading: LOADING_TEXT,
+      loading: state.data ? '' : LOADING_TEXT, // a re-fetch is not the slow first load
     });
     if (handled) {
       if (state.status === 'error' && state.error?.code === 'TICKER_NOT_FOUND') {
@@ -45,6 +46,8 @@ export function mount(el, { ticker }) {
       }
       return;
     }
+    // Any successful visit (header search, recent link, board) counts as "đã xem".
+    pushRecent(t);
     const res = state.data;
     render(body, tickerView(t, res));
     const d = res.data;

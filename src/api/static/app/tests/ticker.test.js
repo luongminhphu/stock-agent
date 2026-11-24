@@ -75,9 +75,9 @@ const STORY = { kind: 'deep_drop', headline: 'Đã từng rơi sâu', personal: 
   evidence: { n: 14, wins: 9, last_date: '2023-03-17', worst_dip: -0.12, small_sample: false } };
 
 test('ticker view: stories sit right under the header, before the charts', () => {
-  const out = String(tickerView('FPT', { data: { ...DATA, stories: [STORY], watched: true }, meta: {} }));
-  const at = out.indexOf('story-list');
-  assert.ok(at > out.indexOf('tk-top') && at < out.indexOf('data-chart="price"'));
+  const out = String(tickerView('FPT', { data: { ...DATA, stories: [STORY], watched: false, position: null }, meta: {} }));
+  const order = ['tk-top', 'story-list', 'data-watch', 'data-chart="price"'].map((k) => out.indexOf(k));
+  assert.ok(order.every((i, k) => i >= 0 && (k === 0 || i > order[k - 1])), String(order));
   assert.match(out, /Đã từng rơi sâu/);
   assert.doesNotMatch(String(tickerView('FPT', { data: { ...DATA, stories: [] }, meta: {} })), /story-list/);
 });
