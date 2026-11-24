@@ -66,6 +66,7 @@ from src.stats.extremes import ExtremesReport, find_extremes
 from src.stats.frame import PriceFrame
 from src.stats.invalidation import InvalidationRule, InvalidationStatus, evaluate
 from src.stats.liquidity import LiquidityReport, analyze_liquidity
+from src.stats.momentum import ChaseOutcome, MomentumReport, analyze_momentum, chase_outcomes
 from src.stats.pit import PitFundamentals
 from src.stats.portfolio import (
     CRISIS_WINDOWS,
@@ -314,6 +315,34 @@ class StatsService:
                 )
 
         return await self._cached(("vol_regime", t, end), compute, "vol_regime", t)
+
+    async def momentum(
+        self, ticker: str, *, as_of: date | None = None
+    ) -> MomentumReport | Unavailable:
+        t, end = ticker.upper(), self._end(as_of)
+
+        async def compute() -> MomentumReport | Unavailable:
+            frame = await self._frame(t, end, as_of=as_of)
+            if frame is None:
+                return _no_prices(t)
+            return await asyncio.to_thread(analyze_momentum, frame, as_of=end)
+
+        return await self._cached(("momentum", t, end), compute, "momentum", t)
+
+    async def chases(
+        self, ticker: str, buy_dates: Sequence[date], *, as_of: date | None = None
+    ) -> list[ChaseOutcome]:
+        """Outcomes of past buys made after a hot run-up; ``[]`` without prices."""
+        t, end = ticker.upper(), self._end(as_of)
+        dates = tuple(sorted(set(buy_dates)))
+
+        async def compute() -> list[ChaseOutcome]:
+            frame = await self._frame(t, end, as_of=as_of)
+            if frame is None:
+                return []
+            return await asyncio.to_thread(chase_outcomes, frame, dates)
+
+        return await self._cached(("chases", t, dates, end), compute, "chases", t)
 
     async def liquidity(
         self, ticker: str, position_value: float | None = None, *, as_of: date | None = None
