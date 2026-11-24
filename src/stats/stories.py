@@ -156,9 +156,16 @@ def _habit(inp: StoryInputs) -> Story | None:
         small_sample=len(last) < SMALL_SAMPLE,
     )
     assert ev.worst_dip is not None
+    # Chases younger than 60 sessions are measured up to today; say so instead of hiding them.
+    open_chases = sum(not c.complete for c in last)
+    note = (
+        f" ({open_chases} lần chưa đủ {fmt.horizon_label(PRECEDENT_HORIZON)})"
+        if open_chases
+        else ""
+    )
     short = (
         f"{inp.subject} đang tăng nóng. {ev.wins}/{ev.n} lần mua đuổi gần nhất của anh/chị "
-        f"có lãi {_AFTER}"
+        f"có lãi {_AFTER}{note}"
     )
     tail = f", có lần lỗ tới {_abs_pct(ev.worst_dip)}." if ev.worst_dip < 0 else "."
     return Story(
@@ -168,6 +175,7 @@ def _habit(inp: StoryInputs) -> Story | None:
         personal=True,
         numbers={
             "chases": ev.n,
+            "open_chases": open_chases,
             "wins": ev.wins,
             "worst_ret": ev.worst_dip,
             "last_buy_date": ev.last_date.isoformat() if ev.last_date else None,
