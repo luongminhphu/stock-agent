@@ -219,10 +219,12 @@ forbidden_modules =
     src.stats.frame
     src.stats.invalidation
     src.stats.liquidity
+    src.stats.momentum
     src.stats.pit
     src.stats.portfolio
     src.stats.report
     src.stats.returns
     src.stats.seasonality
+    src.stats.stories
     src.stats.valuation
     src.stats.volregime
