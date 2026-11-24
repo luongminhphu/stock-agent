@@ -142,7 +142,14 @@ async def test_ticker_screen_envelope_with_failing_panels(app, client) -> None: 
     assert r.status_code == 200
     body = r.json()
     assert body["data"]["ticker"] == "FPT" and body["data"]["name"]
-    assert body["meta"]["partial"] == ["quote", "evidence", "plan", "position", "journal"]
+    assert body["meta"]["partial"] == [
+        "quote",
+        "evidence",
+        "plan",
+        "position",
+        "journal",
+        "watched",
+    ]
     assert "secret-token" not in r.text
 
 
@@ -180,3 +187,27 @@ async def test_plans_screen_envelope(app, bootstrapped_client) -> None:  # type:
     data = r.json()["data"]
     assert data["plans"] == [] and data["journal"] == []
     assert data["tally"] == {"evaluated": 0, "correct": 0, "incorrect": 0, "mixed": 0, "pending": 0}
+
+
+def test_story_dtos_accept_story_dicts_and_default_empty() -> None:
+    from src.api.dto.v2.screens import BoardRowOut, StoryOut, TickerScreenOut
+
+    story = {
+        "kind": "dip",
+        "headline": "h",
+        "evidence": {
+            "n": 3,
+            "wins": 2,
+            "last_date": "2025-01-02",
+            "worst_dip": -0.1,
+            "small_sample": True,
+        },
+        "personal": False,
+        "numbers": {"a": 1, "b": 0.5, "c": "x", "d": None},
+    }
+    assert StoryOut.model_validate(story).evidence.n == 3  # type: ignore[union-attr]
+    assert (
+        "stories" in BoardRowOut.model_fields
+        and TickerScreenOut.model_fields["stories"].default == []
+    )
+    assert TickerScreenOut.model_fields["watched"].default is False

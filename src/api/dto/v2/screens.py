@@ -35,6 +35,22 @@ class PlanOut(_Out):
     target_price: float | None
 
 
+class StoryEvidenceOut(_Out):
+    n: int
+    wins: int | None
+    last_date: date | None
+    worst_dip: float | None
+    small_sample: bool
+
+
+class StoryOut(_Out):
+    kind: str
+    headline: str
+    evidence: StoryEvidenceOut | None
+    personal: bool
+    numbers: dict[str, float | int | str | None]
+
+
 class BoardRowOut(_Out):
     ticker: str
     held: bool
@@ -50,6 +66,7 @@ class BoardRowOut(_Out):
     state: dict[str, str]
     plan: PlanOut | None
     evidence_error: bool
+    stories: list[StoryOut] = []
 
 
 class PlanLightCounts(_Out):
@@ -201,6 +218,8 @@ class TickerScreenOut(_Out):
     plan: TickerPlanOut | None
     position: PositionOut | None
     journal: list[JournalItemOut]
+    stories: list[StoryOut] = []
+    watched: bool = False
 
 
 # ── today screen ─────────────────────────────────────────────────────────────
