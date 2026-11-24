@@ -33,11 +33,11 @@ export function onlyNumbers(value, depth = 0) {
  * The disclosure. `kind` names the card for the explain agent; `numbers` is a flat object of
  * the values the card shows (ratios as fractions). Renders nothing when there is no number.
  */
-export function explainSlot(kind, numbers) {
+export function explainSlot(kind, numbers, summary = 'Con số này nghĩa là gì?') {
   const nums = onlyNumbers(numbers);
   if (!nums) return '';
   return html`<details class="explain" data-explain="${kind}" data-explain-numbers="${JSON.stringify(nums)}">
-    <summary>Con số này nghĩa là gì?</summary>
+    <summary>${summary}</summary>
     <div class="explain-body" aria-live="polite"></div>
   </details>`;
 }

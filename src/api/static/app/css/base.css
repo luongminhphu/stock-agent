@@ -22,6 +22,7 @@
   /* Phosphor symbols from the inline sprite in index.html; colour follows the text. */
   .icon { width: 20px; height: 20px; flex: none; fill: currentColor; vertical-align: middle; }
   .icon--nav { width: 24px; height: 24px; }
+  @media (max-width: 1100px) { html { scroll-padding-top: 168px; } } /* header wraps to two rows */
   @media (max-width: 760px) {
     html { scroll-padding-top: 148px; scroll-padding-bottom: 72px; }
   }

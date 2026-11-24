@@ -2,6 +2,16 @@
   "_comment": "PurgeCSS safelist for stock-agent dashboard. KEEP THIS MINIMAL — only add classes that are built dynamically via string concatenation from API/DB values. Static HTML/JS classes are found automatically by PurgeCSS content scanning. Rebuild: python build_bundle.py",
   "safelist": {
     "standard": [
+      "story--my_habit",
+      "story--my_position",
+      "story--hot_run",
+      "story--deep_drop",
+      "story--basis",
+      "story--hard_exit",
+      "story--cheap_dear",
+      "story--wild",
+      "story--calm",
+      "story--no_history",
       "action-btns",
       "active",
       "attn-badge--critical",

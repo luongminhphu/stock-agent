@@ -44,3 +44,11 @@ test('screen: partial notices', () => {
   assert.match(out, /Chưa tính được Basis lịch sử[\s\S]*Chưa tính được Hedge/);
   assert.match(out, /1\.352,10/);
 });
+
+test('screen: stories at the top when present, nothing when empty', () => {
+  const data = { vn30: 1352.1, contracts: CONTRACTS, basis: null, vn30_evidence: null, book: [], book_unrealized_pnl: 0, book_margin: 0, hedge: null };
+  const st = [{ kind: 'basis', headline: 'Basis đang thấp hơn thường lệ', personal: false, numbers: { basis: -2.3 }, evidence: null }];
+  const out = String(derivativesView({ data: { ...data, stories: st }, meta: {} }));
+  assert.match(out, /^\s*<ul class="story-list">[\s\S]*Basis đang thấp hơn thường lệ[\s\S]*class="hero"/);
+  assert.doesNotMatch(String(derivativesView({ data: { ...data, stories: [] }, meta: {} })), /story-list/);
+});

@@ -5,6 +5,7 @@ import { html } from '../../core/escape.js';
 import { fmtDate, fmtNumber, fmtPct, fmtTime } from '../../core/format.js';
 import { numTable } from '../../components/num-table.js';
 import { term } from '../../components/term.js';
+import { storyList } from '../../components/story-card.js';
 
 export const SECTORS = {
   Banking: 'Ngân hàng', 'Real Estate': 'Bất động sản', 'Consumer Goods': 'Tiêu dùng', Industrials: 'Công nghiệp',
@@ -89,10 +90,11 @@ export function rrgTable(res) {
     ] });
 }
 
-const PARTIAL = { indices: 'Chưa lấy được Index.', mood: 'Chưa tải được lần quét gần nhất.', heatmap: 'Chưa lấy được giá cho Heatmap.', catalysts: 'Chưa tải được Catalyst.' };
+const PARTIAL = { stories: 'Chưa tải được các chuyện tiền lệ.', indices: 'Chưa lấy được Index.', mood: 'Chưa tải được lần quét gần nhất.', heatmap: 'Chưa lấy được giá cho Heatmap.', catalysts: 'Chưa tải được Catalyst.' };
 
 export function marketView({ data, meta }) {
-  return html`${(meta.partial ?? []).map((k) => html`<p class="notice" role="status">${PARTIAL[k] ?? 'Một phần số liệu chưa tải được.'}</p>`)}
+  return html`${storyList(data.stories)}
+    ${(meta.partial ?? []).map((k) => html`<p class="notice" role="status">${PARTIAL[k] ?? 'Một phần số liệu chưa tải được.'}</p>`)}
     <div class="tk-grid">
       <div class="span-4 stack">${indicesView(data.indices, data.mood)}${catalystsView(data.catalysts)}</div>
       <div class="span-8 stack">${heatmapView(data.heatmap)}<div data-rrg-slot>${rrgCard()}</div></div>

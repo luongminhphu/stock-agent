@@ -9,6 +9,8 @@ import { openWatchDialog } from './watch-dialog.js';
 import { openNoteDialog, openUnwatchDialog, runScan } from './watch-manage.js';
 
 const VALID = new Set(FILTERS.map((f) => f.key));
+// Same breakpoint as the phone layout in components.css (max-width: 760px).
+const WIDE = matchMedia('(min-width: 761px)');
 
 function currentFilter() {
   const q = new URLSearchParams(location.hash.split('?')[1] ?? '');
@@ -34,7 +36,7 @@ export function mount(el) {
       onRetry: () => store.load(),
       rows: 6,
     });
-    if (!handled) render(body, boardView(state.data, filter));
+    if (!handled) render(body, boardView(state.data, filter, { wide: WIDE.matches }));
   };
   const unsubscribe = store.subscribe(draw);
 

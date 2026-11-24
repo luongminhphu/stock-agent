@@ -43,3 +43,12 @@ test('market view: partial notice and lazy RRG card', () => {
   assert.match(out, /Chưa lấy được Index/);
   assert.match(out, /data-load-rrg/);
 });
+
+const STORIES = [{ kind: 'wild', headline: 'Thị trường đang dao động mạnh', personal: false, numbers: {}, evidence: { n: 9, last_date: '2022-11-01', worst_dip: -0.08, small_sample: false } }];
+
+test('market view: stories at the top when present, nothing when empty', () => {
+  const base = { indices: [], mood: null, heatmap: [], catalysts: [] };
+  const out = String(marketView({ data: { ...base, stories: STORIES }, meta: {} }));
+  assert.match(out, /^\s*<ul class="story-list">[\s\S]*Thị trường đang dao động mạnh[\s\S]*9 lần · gần nhất 11\/2022/);
+  assert.doesNotMatch(String(marketView({ data: { ...base, stories: [] }, meta: {} })), /story-list/);
+});

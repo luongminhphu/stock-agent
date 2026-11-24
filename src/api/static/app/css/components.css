@@ -9,7 +9,7 @@
   .tabs a:hover { color: var(--text); }
   .tabs a[aria-current="page"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
   .search { margin-left: auto; display: flex; align-items: center; gap: var(--s2); min-height: 40px; padding: 0 var(--s3); border-radius: 99px; border: 1px solid var(--graphic); background: var(--surface); width: 260px; color: var(--text-muted); font-size: var(--fs-sm); }
-  .search input { border: 0; background: none; font: inherit; color: var(--text); flex: 1; min-width: 0; }
+  .search input { border: 0; background: none; font: inherit; color: var(--text); flex: 1; min-width: 0; align-self: stretch; }
   .search input:focus { outline: none; } .search:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
   .search { position: relative; }
   /* combobox popup — option rows ≥ 40px, highlighted row = aria-selected (keyboard) or hover (pointer) */
@@ -68,6 +68,18 @@
   .explain-body { margin-top: var(--s1); padding: var(--s2) var(--s3); border-left: 2px solid var(--graphic); max-width: 72ch; }
   .explain-body .btn { margin-top: var(--s2); }
   :root[data-explain-off] .explain { display: none; }
+
+  /* Precedent story card: headline first, evidence line under it */
+  .story-list { display: grid; gap: var(--s3); list-style: none; padding: 0; margin: 0; }
+  .story { padding: var(--s3) var(--s4); border: 1px solid var(--border); border-left: 3px solid var(--graphic); border-radius: var(--r2, 8px); background: var(--surface); }
+  .story--my_habit, .story--my_position { border-left-color: var(--accent); }
+  .story-tag { margin: 0 0 var(--s1); font-size: var(--fs-sm); font-weight: 600; color: var(--accent); }
+  .story-headline { margin: 0; font-size: var(--fs-md); font-weight: 600; }
+  .story-evidence { margin: var(--s1) 0 0; font-size: var(--fs-sm); color: var(--text-muted); }
+  .story-numbers { margin-top: var(--s2); font-size: var(--fs-sm); }
+  .story-numbers > summary { display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; color: var(--accent); font-weight: 500; }
+  .story-numbers dl { display: grid; grid-template-columns: auto 1fr; gap: var(--s1) var(--s3); margin: 0; }
+  .story-numbers dd { margin: 0; text-align: right; }
 
   /* Cơ bản (default) hides advanced details; summaries, frequencies and n always stay */
   :root:not([data-level="chuyen_sau"]) .adv-only { display: none !important; }
@@ -200,11 +212,19 @@
   .ai-note { font-size: var(--fs-xs); color: var(--text-muted); display: flex; align-items: center; gap: var(--s2); }
   .ai-note::before { content: "AI diễn giải"; font-weight: 600; color: var(--accent); background: var(--accent-soft); padding: var(--s0) var(--s2); border-radius: 99px; white-space: nowrap; }
 
+  /* mid widths (tablet, phone landscape): five tabs + search + scheme buttons no longer fit one row */
+  @media (max-width: 1100px) {
+    .top-in { flex-wrap: wrap; row-gap: var(--s2); }
+    .tabs { order: 1; flex-basis: 100%; }
+    .search { width: auto; flex: 1 1 160px; min-width: 0; }
+    .search-list { min-width: 0; }
+    .scheme { display: none; }
+    .scheme-toggle { display: inline-grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 99px; border: 1px solid var(--graphic); background: var(--surface); color: var(--text); cursor: pointer; }
+    .scheme-toggle:active { background: var(--rule); }
+  }
   @media (max-width: 760px) {
     .top-in { padding: var(--s2) var(--s4); gap: var(--s2); }
     .tabs, .scheme { display: none; }
-    .scheme-toggle { display: inline-grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 99px; border: 1px solid var(--graphic); background: var(--surface); color: var(--text); cursor: pointer; }
-    .scheme-toggle:active { background: var(--rule); }
     .brand { min-height: 44px; }
     /* 16px stops iOS Safari from zooming the page when the field gets focus */
     .search { width: auto; flex: 1 1 0; min-width: 0; min-height: 44px; margin-left: 0; font-size: 16px; }

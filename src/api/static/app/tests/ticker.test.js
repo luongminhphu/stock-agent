@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { plain } from './_plain.js';
 
-import { answerView, journalView, planLevels, planView, stateView, tickerView } from '../js/screens/ticker/view.js';
+import { LOADING_TEXT, answerView, journalView, planLevels, planView, stateView, tickerView } from '../js/screens/ticker/view.js';
 import { buildDecision } from '../js/screens/ticker/decision-dialog.js';
+import { renderState } from '../js/components/state-view.js';
+
 
 const H60 = { horizon: 60, episodes: 11, wins: 7, win_prob: 0.625, prob_low: 0.45, prob_high: 0.74, base_win: 0.4374,
   median: 0.0926, p10: -0.0943, p90: 0.4741, typical_drawdown: -0.0903 };
@@ -67,4 +69,33 @@ test('decision form: validation and request body', () => {
     { ticker: 'FPT', decision_type: 'SELL', rationale: 'chốt lời', thesis_id: 3, execution_price: 124600, quantity: 500 });
   assert.deepEqual(buildDecision({ ticker: 'FPT', type: 'HOLD', rationale: 'giữ', price: '', quantity: '' }).body,
     { ticker: 'FPT', decision_type: 'HOLD', rationale: 'giữ' });
+});
+
+const STORY = { kind: 'deep_drop', headline: 'Đã từng rơi sâu', personal: false, numbers: {},
+  evidence: { n: 14, wins: 9, last_date: '2023-03-17', worst_dip: -0.12, small_sample: false } };
+
+test('ticker view: stories sit right under the header, before the charts', () => {
+  const out = String(tickerView('FPT', { data: { ...DATA, stories: [STORY], watched: false, position: null }, meta: {} }));
+  const order = ['tk-top', 'story-list', 'data-watch', 'data-chart="price"'].map((k) => out.indexOf(k));
+  assert.ok(order.every((i, k) => i >= 0 && (k === 0 || i > order[k - 1])), String(order));
+  assert.match(out, /Đã từng rơi sâu/);
+  assert.doesNotMatch(String(tickerView('FPT', { data: { ...DATA, stories: [] }, meta: {} })), /story-list/);
+});
+
+test('ticker view: "Theo dõi mã này" only when neither watched nor held', () => {
+  const btn = /data-watch[^>]*>Theo dõi mã này/;
+  assert.match(String(tickerView('HPG', { data: { ...DATA, position: null, watched: false }, meta: {} })), btn);
+  assert.doesNotMatch(String(tickerView('HPG', { data: { ...DATA, position: null, watched: true }, meta: {} })), btn);
+  assert.doesNotMatch(String(tickerView('FPT', { data: { ...DATA, watched: false }, meta: {} })), btn);
+  // watched panel failed: unknown, so no button (it could add a duplicate)
+  assert.doesNotMatch(String(tickerView('HPG', { data: { ...DATA, position: null, watched: false }, meta: { partial: ['watched'] } })), btn);
+});
+
+test('ticker loading copy: visible, no countdown', () => {
+  assert.equal(LOADING_TEXT, 'Đang tải lịch sử giá lần đầu, có thể mất chừng 10–20 giây.');
+  const el = { innerHTML: '' };
+  renderState(el, { status: 'loading' }, { loading: LOADING_TEXT });
+  assert.match(el.innerHTML, /role="status"[\s\S]*Đang tải lịch sử giá lần đầu/);
+  renderState(el, { status: 'loading' }, {});
+  assert.match(el.innerHTML, /sr-only">Đang tải…/);
 });
