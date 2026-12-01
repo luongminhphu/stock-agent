@@ -4,7 +4,7 @@
 // Results as natural frequency first ("W/N lệnh có lãi"), every rate with its sample size n.
 import { html } from '../../core/escape.js';
 import { confidenceLabel, fmtDate, fmtNumber, fmtPct, fmtPrice, fmtTime } from '../../core/format.js';
-import { kpi } from '../../components/evidence.js';
+import { kpi, leanChip } from '../../components/evidence.js';
 import { numTable } from '../../components/num-table.js';
 import { chartFigure, lossMark, winMark } from '../../components/chart-figure.js';
 import { term } from '../../components/term.js';
@@ -12,7 +12,7 @@ import { explainSlot } from '../../components/explain.js';
 import { MODES } from './sim-dialog.js';
 import {
   BOOK_LABEL, INTRADAY_TEXT, REASON, buildTimeline, lastSession, byReason, dailyPnl, dayLabel, drawdown, equityNow, fmtDuration, fmtMoneyShort,
-  fmtPoints, fmtSigned, gauge, ictDay, minutesBetween, tone, tradeMarkers, tradePoints, tradeStats,
+  fmtPoints, fmtSigned, gauge, ictDay, parseAt, minutesBetween, tone, tradeMarkers, tradePoints, tradeStats,
 } from './metrics.js';
 
 const SIDE = { LONG: ['▲', 'Long'], SHORT: ['▼', 'Short'] };
@@ -316,12 +316,25 @@ function tradesCard(trades) {
   </div></div>`;
 }
 
+// What the primary book does with the last signal; the fade book takes the opposite side.
+const SIGNAL_ACTION = { NGHIENG_MUA: ['Long', 'Short'], NGHIENG_TRANH: ['Short', 'Long'] };
+
+/** "Tín hiệu hôm nay: Neutral · đứng ngoài, chờ tín hiệu" — '' before the first run. */
+export function signalLine(c, primary, now = Date.now()) {
+  if (!c.last_run_at) return '';
+  const today = ictDay(parseAt(c.last_run_at)) === ictDay(now);
+  const act = SIGNAL_ACTION[c.last_signal];
+  const what = act ? `Book chính vào ${act[primary === 'fade' ? 1 : 0]} khi có giá` : 'đứng ngoài, chờ tín hiệu';
+  return html`<p class="sim-signal">${today ? 'Tín hiệu hôm nay' : 'Tín hiệu lần quét cuối'}: ${leanChip(c.last_signal)} · ${what}</p>`;
+}
+
 export function simView(s, now = Date.now(), model = simModel(s)) {
   const c = s.config ?? {};
   const m = model;
   return html`<p class="sim-status">${c.active ? html`<span class="chip chip--ok">Đang chạy</span>` : html`<span class="chip chip--none">Đang tắt</span>`}
       ${c.series ?? 'F1M'} · ${c.qty ?? 1} HĐ · ${rulesText(c)} · Book chính: ${MODES[c.mode] ?? MODES.follow} · ${INTRADAY_TEXT}
       ${c.last_run_at ? html`<span class="muted">· chạy lần cuối ${fmtTime(c.last_run_at)} ${fmtDate(c.last_run_at)}</span>` : ''}</p>
+    ${signalLine(c, s.primary, now)}
     <div class="sim-controls">
       <button class="btn ${c.active ? '' : 'btn--primary'}" type="button" data-sim-toggle>${c.active ? 'Tắt Simulator' : 'Bật Simulator'}</button>
       <button class="btn" type="button" data-sim-config>Chỉnh tham số</button>
