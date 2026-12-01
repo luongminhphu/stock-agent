@@ -9,7 +9,7 @@ import {
   BOOK_LABEL, REASON, buildTimeline, byReason, dailyPnl, drawdown, equityNow, fmtDuration, fmtMoneyShort, fmtPoints, fmtSigned, gauge,
   indexAt, minutesBetween, parseAt, tradeMarkers, tradePoints, tradeStats,
 } from '../js/screens/sim/metrics.js';
-import { compareCard, equityByDay, reasonsCard, simModel, simView } from '../js/screens/sim/view.js';
+import { compareCard, signalLine, equityByDay, reasonsCard, simModel, simView } from '../js/screens/sim/view.js';
 
 const T = (iso) => `2026-11-${iso}`;
 const TRADES = [ // newest first, like the API
@@ -203,4 +203,14 @@ test('price chart switches between the two Books\' trades (owner: Book switch)',
   assert.match(out, /data-price-book="base" aria-pressed="false">Thuận Signal · chính/);
   assert.match(out, /data-price-book="fade" aria-pressed="true">Ngược Signal/);
   assert.match(out, /Lệnh đóng trong khung biểu đồ · Ngược Signal/);
+});
+
+test('signal line: today\'s signal, what the primary book does, and stale or missing runs', () => {
+  const now = parseAt(T('17T04:15:00Z'));
+  const neutral = plain(signalLine({ last_signal: 'TRUNG_TINH', last_run_at: T('17T04:10:00Z') }, 'base', now));
+  assert.match(neutral, /Tín hiệu hôm nay[\s\S]*Neutral[\s\S]*đứng ngoài, chờ tín hiệu/);
+  assert.match(plain(signalLine({ last_signal: 'NGHIENG_TRANH', last_run_at: T('17T04:10:00Z') }, 'base', now)), /Lean avoid[\s\S]*Short/);
+  assert.match(plain(signalLine({ last_signal: 'NGHIENG_TRANH', last_run_at: T('17T04:10:00Z') }, 'fade', now)), /Lean avoid[\s\S]*Long/);
+  assert.match(plain(signalLine({ last_signal: 'NGHIENG_MUA', last_run_at: T('16T04:10:00Z') }, 'base', now)), /Tín hiệu lần quét cuối[\s\S]*Long/);
+  assert.equal(String(signalLine({ last_signal: null, last_run_at: null }, 'base', now)), '');
 });
