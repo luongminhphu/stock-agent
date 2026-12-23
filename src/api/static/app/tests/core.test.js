@@ -134,3 +134,10 @@ test('screen cache evicts beyond MAX_ENTRIES', () => {
   assert.equal(recall('k0'), undefined);
   assert.equal(recall(`k${MAX_ENTRIES}`), MAX_ENTRIES);
 });
+
+test('a write during a load is not overwritten by the pre-write response', async () => {
+  forget();
+  const store = createStore(async () => { forget(); return { v: 'before-write' }; }, { cacheKey: '/w' });
+  await store.load();
+  assert.equal(recall('/w'), undefined);
+});

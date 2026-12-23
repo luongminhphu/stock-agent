@@ -73,3 +73,19 @@ async def test_returned_copy_is_safe() -> None:
     data["name"] = "changed"
     again, _, _ = await cached_screen("screen_ticker", "u1", compute, extra="FPT")
     assert "name" not in again
+
+
+async def test_eviction_during_compute_is_not_recached() -> None:
+    from src.readmodel.screen_cache import evict_screens
+
+    calls = [0]
+
+    async def compute() -> tuple[dict[str, Any], list[str]]:
+        calls[0] += 1
+        if calls[0] == 1:
+            evict_screens()  # a write lands while this screen is still being computed
+        return {"v": calls[0]}, []
+
+    await cached_screen("screen_board", "u1", compute)
+    second, _, _ = await cached_screen("screen_board", "u1", compute)
+    assert calls == [2] and second == {"v": 2}

@@ -27,6 +27,10 @@ SCREEN_NAMESPACES: tuple[str, ...] = tuple(SCREEN_TTL)
 
 ScreenResult = tuple[dict[str, Any], list[str]]
 
+# Bumped by every eviction: a screen computed across an eviction is not cached (it may hold
+# rows from before the write).
+_generation = 0
+
 
 async def cached_screen(
     namespace: str,
@@ -43,9 +47,10 @@ async def cached_screen(
     if hit is not None:
         data, generated_at = hit
         return dict(data), [], generated_at
+    started = _generation
     data, partial = await compute()
     generated_at = datetime.now(UTC)
-    if not partial:
+    if not partial and started == _generation:
         cache.set(
             namespace, user_id, (dict(data), generated_at), ttl=SCREEN_TTL[namespace], extra=extra
         )
@@ -54,6 +59,8 @@ async def cached_screen(
 
 def evict_screens() -> None:
     """Drop every cached screen (all users; the app has a single owner) after a write."""
+    global _generation
+    _generation += 1
     from src.readmodel.cache_subscriber import get_cache  # noqa: PLC0415 — avoids an import cycle
 
     for ns in SCREEN_NAMESPACES:
