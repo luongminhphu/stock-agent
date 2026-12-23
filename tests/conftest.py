@@ -108,3 +108,14 @@ async def session(engine) -> AsyncSession:
     async with factory() as s:
         yield s
         await s.rollback()
+
+
+@pytest.fixture(autouse=True)
+def _reset_screen_cache():  # type: ignore[no-untyped-def]
+    """The v2 screen cache is process-wide: never let one test read another's screens."""
+    from src.readmodel.cache_subscriber import get_cache
+    from src.readmodel.screen_cache import SCREEN_NAMESPACES
+
+    for ns in SCREEN_NAMESPACES:
+        get_cache().invalidate_namespace(ns)
+    yield

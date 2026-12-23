@@ -272,3 +272,31 @@ async def test_derivatives_screen_has_stories_field(app, bootstrapped_client) ->
     body = r.json()
     assert body["meta"]["partial"] == []
     assert "basis" in [s["kind"] for s in body["data"]["stories"]]
+
+
+async def test_board_screen_cached_until_write(app, bootstrapped_client, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    from src.readmodel.board_screen import BoardScreenQuery
+
+    _override_story_deps(app)
+    runs = [0]
+    real_run = BoardScreenQuery.run
+
+    async def counting_run(self, user_id, today):  # type: ignore[no-untyped-def]
+        runs[0] += 1
+        return await real_run(self, user_id, today)
+
+    monkeypatch.setattr(BoardScreenQuery, "run", counting_run)
+    await bootstrapped_client.post("/api/v1/watchlist", json={"ticker": "FPT"})
+    first = await bootstrapped_client.get("/api/v2/screens/board")
+    second = await bootstrapped_client.get("/api/v2/screens/board")
+    assert first.status_code == second.status_code == 200
+    assert runs[0] == 1  # second read served from the screen cache
+    assert second.json()["meta"]["generated_at"] == first.json()["meta"]["generated_at"]
+    await bootstrapped_client.post("/api/v1/watchlist", json={"ticker": "HPG"})
+    third = await bootstrapped_client.get("/api/v2/screens/board")
+    assert runs[0] == 2  # the write evicted the cached screen
+    assert {r["ticker"] for r in third.json()["data"]["rows"]} == {"FPT", "HPG"}
+    bad = await bootstrapped_client.post("/api/v1/watchlist", json={"ticker": "not a ticker"})
+    assert bad.status_code == 422
+    await bootstrapped_client.get("/api/v2/screens/board")
+    assert runs[0] == 2  # a rejected write keeps the cache

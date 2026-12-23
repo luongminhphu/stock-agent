@@ -46,9 +46,10 @@ from src.platform.bootstrap import (
     get_ticker_context_service as _get_tcs,
 )
 from src.platform.db import AsyncSessionLocal
+from src.readmodel.screen_cache import evict_screens
 
 
-async def get_db() -> AsyncGenerator[AsyncSession, None]:
+async def get_db(request: Request) -> AsyncGenerator[AsyncSession, None]:
     async with AsyncSessionLocal() as session:
         try:
             yield session
@@ -56,6 +57,10 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
         except Exception:
             await session.rollback()
             raise
+    # After the commit (D-28): the write middleware runs before this teardown, so a screen
+    # read in between could cache pre-commit rows; this second eviction removes them.
+    if request.method not in ("GET", "HEAD", "OPTIONS"):
+        evict_screens()
 
 
 def get_session_factory() -> Any:

@@ -24,7 +24,10 @@ export function mount(el) {
   let phase = urlPhase();
   const sent = {}; // brief id → outcome sent this session (feedback is append-only)
 
-  const store = createStore((_, signal) => get(`/api/v2/screens/today${phase ? `?phase=${phase}` : ''}`, { signal }), {
+  // Built per load: the phase switcher changes `phase` and reloads.
+  const url = () => `/api/v2/screens/today${phase ? `?phase=${phase}` : ''}`;
+  const store = createStore((_, signal) => get(url(), { signal }), {
+    cacheKey: url,
     isEmpty: () => false,
   });
 

@@ -17,7 +17,8 @@ export function section(key) {
         <h1 class="page-title" tabindex="-1">${key === 'ke-hoach' ? 'Plan' : `Plan · ${label}`}</h1>
         ${subNav(key)}<div data-body></div></section>`);
       const body = el.querySelector('[data-body]');
-      const store = createStore((_, signal) => get('/api/v2/screens/plans', { signal }), { isEmpty: () => false });
+      const url = '/api/v2/screens/plans';
+      const store = createStore((_, signal) => get(url, { signal }), { cacheKey: url, isEmpty: () => false });
       const unsubscribe = store.subscribe((state) => {
         if (!renderState(body, state, { onRetry: () => store.load(), rows: 6 })) render(body, plansView(state.data, key));
       });

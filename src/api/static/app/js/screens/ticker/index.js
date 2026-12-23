@@ -27,7 +27,9 @@ export function mount(el, { ticker }) {
   const body = el.querySelector('[data-body]');
   let disposers = [];
 
-  const store = createStore((_, signal) => get(`/api/v2/screens/ticker/${encodeURIComponent(t)}`, { signal }), {
+  const url = `/api/v2/screens/ticker/${encodeURIComponent(t)}`;
+  const store = createStore((_, signal) => get(url, { signal }), {
+    cacheKey: url,
     isEmpty: () => false,
   });
 

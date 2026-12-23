@@ -53,6 +53,7 @@ from src.readmodel.board_screen import BoardScreenQuery
 from src.readmodel.derivatives_screen import DerivativesScreenQuery
 from src.readmodel.market_screen import MarketScreenQuery
 from src.readmodel.plans_screen import PlansScreenQuery
+from src.readmodel.screen_cache import cached_screen
 from src.readmodel.ticker_screen import TickerScreenQuery
 from src.readmodel.today_screen import TodayScreenQuery, default_phase
 
@@ -68,12 +69,17 @@ async def get_board_screen(
     stats_svc: Any = Depends(get_optional_stats_service),
 ) -> Envelope[BoardScreenOut]:
     today = _today_ict()
-    data, partial = await BoardScreenQuery(session_factory, quote_svc, baserate_svc, stats_svc).run(
-        user_id, today
+    data, partial, at = await cached_screen(
+        "screen_board",
+        user_id,
+        lambda: BoardScreenQuery(session_factory, quote_svc, baserate_svc, stats_svc).run(
+            user_id, today
+        ),
+        extra=str(today),
     )
     return Envelope(
         data=BoardScreenOut.model_validate(data),
-        meta=Meta(as_of=today, generated_at=datetime.now(UTC), partial=partial),
+        meta=Meta(as_of=today, generated_at=at, partial=partial),
     )
 
 
@@ -90,14 +96,19 @@ async def get_ticker_screen(
     info = registry.get(ticker)
     if info is None:
         raise api_error(404, "TICKER_NOT_FOUND", f"Không tìm thấy Ticker {ticker}.")
-    data, partial = await TickerScreenQuery(
-        session_factory, quote_svc, baserate_svc, ohlcv_svc, stats_svc
-    ).run(user_id, ticker)
+    data, partial, at = await cached_screen(
+        "screen_ticker",
+        user_id,
+        lambda: TickerScreenQuery(
+            session_factory, quote_svc, baserate_svc, ohlcv_svc, stats_svc
+        ).run(user_id, ticker),
+        extra=ticker.upper(),
+    )
     data["name"] = info.name or None
     data["exchange"] = str(getattr(info.exchange, "value", info.exchange) or "") or None
     return Envelope(
         data=TickerScreenOut.model_validate(data),
-        meta=Meta(as_of=_today_ict(), generated_at=datetime.now(UTC), partial=partial),
+        meta=Meta(as_of=_today_ict(), generated_at=at, partial=partial),
     )
 
 
@@ -108,12 +119,16 @@ async def get_today_screen(
     session_factory: Any = Depends(get_session_factory),
 ) -> Envelope[TodayScreenOut]:
     now = datetime.now(UTC)
-    data, partial = await TodayScreenQuery(session_factory).run(
-        user_id, phase or default_phase(now), now
+    ph = phase or default_phase(now)
+    data, partial, at = await cached_screen(
+        "screen_today",
+        user_id,
+        lambda: TodayScreenQuery(session_factory).run(user_id, ph, now),
+        extra=f"{_today_ict()}:{ph}",
     )
     return Envelope(
         data=TodayScreenOut.model_validate(data),
-        meta=Meta(as_of=_today_ict(), generated_at=now, partial=partial),
+        meta=Meta(as_of=_today_ict(), generated_at=at, partial=partial),
     )
 
 
@@ -125,16 +140,20 @@ async def get_market_screen(
     baserate_svc: Any = Depends(get_baserate_service),
     stats_svc: Any = Depends(get_optional_stats_service),
 ) -> Envelope[MarketScreenOut]:
-    data, partial = await MarketScreenQuery(
-        session_factory,
-        quote_svc,
-        registry,
-        baserate_service=baserate_svc,
-        stats_service=stats_svc,
-    ).run(user_id)
+    data, partial, at = await cached_screen(
+        "screen_market",
+        user_id,
+        lambda: MarketScreenQuery(
+            session_factory,
+            quote_svc,
+            registry,
+            baserate_service=baserate_svc,
+            stats_service=stats_svc,
+        ).run(user_id),
+    )
     return Envelope(
         data=MarketScreenOut.model_validate(data),
-        meta=Meta(as_of=_today_ict(), generated_at=datetime.now(UTC), partial=partial),
+        meta=Meta(as_of=_today_ict(), generated_at=at, partial=partial),
     )
 
 
@@ -147,12 +166,17 @@ async def get_derivatives_screen(
     stats_svc: Any = Depends(get_optional_stats_service),
 ) -> Envelope[DerivativesScreenOut]:
     today = _today_ict()
-    data, partial = await DerivativesScreenQuery(
-        session_factory, quote_svc, deriv_svc, stats_svc
-    ).run(user_id, today)
+    data, partial, at = await cached_screen(
+        "screen_derivatives",
+        user_id,
+        lambda: DerivativesScreenQuery(session_factory, quote_svc, deriv_svc, stats_svc).run(
+            user_id, today
+        ),
+        extra=str(today),
+    )
     return Envelope(
         data=DerivativesScreenOut.model_validate(data),
-        meta=Meta(as_of=today, generated_at=datetime.now(UTC), partial=partial),
+        meta=Meta(as_of=today, generated_at=at, partial=partial),
     )
 
 
@@ -162,8 +186,12 @@ async def get_plans_screen(
     session_factory: Any = Depends(get_session_factory),
     stats_svc: Any = Depends(get_optional_stats_service),
 ) -> Envelope[PlansScreenOut]:
-    data, partial = await PlansScreenQuery(session_factory, stats_service=stats_svc).run(user_id)
+    data, partial, at = await cached_screen(
+        "screen_plans",
+        user_id,
+        lambda: PlansScreenQuery(session_factory, stats_service=stats_svc).run(user_id),
+    )
     return Envelope(
         data=PlansScreenOut.model_validate(data),
-        meta=Meta(as_of=_today_ict(), generated_at=datetime.now(UTC), partial=partial),
+        meta=Meta(as_of=_today_ict(), generated_at=at, partial=partial),
     )
