@@ -51,6 +51,7 @@ from src.platform.events import (
 from src.platform.logging import get_logger
 from src.readmodel import dashboard_service as _ds
 from src.readmodel.cache import DashboardTTLCache
+from src.readmodel.screen_cache import SCREEN_NAMESPACES
 
 logger = get_logger(__name__)
 
@@ -73,7 +74,13 @@ def get_cache() -> DashboardTTLCache:
 
 
 # Views that read theses, positions or decisions (D-28).
-THESIS_VIEW_NAMESPACES: tuple[str, ...] = ("thesis_detail", "stats", "attention", "recent_signals")
+THESIS_VIEW_NAMESPACES: tuple[str, ...] = (
+    "thesis_detail",
+    "stats",
+    "attention",
+    "recent_signals",
+    *SCREEN_NAMESPACES,
+)
 
 _PENDING_KEY = "_readmodel_cache_invalidate_pending"
 

@@ -58,6 +58,7 @@ from src.api.routes.v2_shell import router as v2_shell_router
 from src.api.routes.v2_stats import router as v2_stats_router
 from src.api.routes.v2_theses import router as v2_theses_router
 from src.api.routes.watchlist import router as watchlist_router
+from src.api.screen_cache_middleware import evict_screens_after_write
 from src.api.security_headers import (
     build_csp,
     inline_script_hashes,
@@ -152,6 +153,7 @@ def create_app() -> FastAPI:
     csp = build_csp(inline_script_hashes(_LOGIN_HTML, _APP_HTML))
     app.middleware("http")(make_security_headers_middleware(csp))
     app.middleware("http")(request_context_middleware)
+    app.middleware("http")(evict_screens_after_write)
 
     app.add_middleware(
         CORSMiddleware,
