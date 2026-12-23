@@ -1,5 +1,7 @@
 // api.js — fetch wrapper: same-origin session cookie, in-flight GET de-dup,
 // AbortSignal support, normalised errors (v2 `error` body or v1 `detail`).
+// A successful write clears the screen cache, so no screen shows numbers from before it.
+import { forget } from './screen-cache.js';
 
 export class ApiError extends Error {
   constructor(status, message, { code = null, traceId = null } = {}) {
@@ -47,6 +49,7 @@ export async function request(path, { method = 'GET', body, signal, fetchImpl = 
       throw new ApiError(401, 'Cần đăng nhập lại.', { code: 'AUTH_REQUIRED' });
     }
     if (!res.ok) throw await parseError(res);
+    if (!isGet) forget();
     if (res.status === 204) return null;
     return res.json();
   })();

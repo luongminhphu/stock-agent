@@ -76,3 +76,61 @@ test('api: dedups GETs, normalises v2 and v1 errors, 401 handler', async () => {
   await assert.rejects(request('/w', { fetchImpl: async () => new Response('', { status: 401 }) }));
   assert.ok(redirected);
 });
+
+// ── screen cache (stale-while-revalidate, 10/12/2026) ─────────────────────────
+import { forget, recall, remember, MAX_ENTRIES } from '../js/core/screen-cache.js';
+
+const statuses = (store) => { const seen = []; store.subscribe((s) => seen.push({ ...s })); return seen; };
+
+test('store shows cached data immediately then refreshes', async () => {
+  forget();
+  const first = createStore(async () => ({ v: 1 }), { cacheKey: '/s' });
+  await first.load();
+  let release;
+  const second = createStore(() => new Promise((r) => { release = () => r({ v: 2 }); }), { cacheKey: '/s' });
+  const seen = statuses(second);
+  const p = second.load();
+  assert.equal(seen.at(-1).status, 'ready');
+  assert.deepEqual(seen.at(-1).data, { v: 1 });
+  assert.equal(seen.at(-1).refreshing, true);
+  release();
+  await p;
+  assert.deepEqual(seen.at(-1).data, { v: 2 });
+  assert.equal(seen.at(-1).refreshing, false);
+  assert.ok(!seen.some((s) => s.status === 'loading'));
+});
+
+test('background refresh error keeps cached data', async () => {
+  forget();
+  await createStore(async () => ({ v: 1 }), { cacheKey: '/e' }).load();
+  const store = createStore(async () => { throw new Error('offline'); }, { cacheKey: '/e' });
+  const seen = statuses(store);
+  await store.load();
+  assert.equal(seen.at(-1).status, 'ready');
+  assert.deepEqual(seen.at(-1).data, { v: 1 });
+  assert.equal(seen.at(-1).refreshing, false);
+});
+
+test('cacheKey may be a function of the load params', async () => {
+  forget();
+  await createStore(async (p) => ({ p }), { cacheKey: (p) => `/t/${p}` }).load('FPT');
+  assert.deepEqual(recall('/t/FPT'), { p: 'FPT' });
+  assert.equal(recall('/t/HPG'), undefined);
+});
+
+test('write request clears screen cache, a failed one does not', async () => {
+  remember('k', 1);
+  const fail = async () => new Response('{"detail":"x"}', { status: 500, headers: { 'Content-Type': 'application/json' } });
+  await assert.rejects(request('/x', { method: 'POST', body: {}, fetchImpl: fail }));
+  assert.equal(recall('k'), 1);
+  const ok = async () => new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } });
+  await request('/x', { method: 'POST', body: {}, fetchImpl: ok });
+  assert.equal(recall('k'), undefined);
+});
+
+test('screen cache evicts beyond MAX_ENTRIES', () => {
+  forget();
+  for (let i = 0; i <= MAX_ENTRIES; i += 1) remember(`k${i}`, i);
+  assert.equal(recall('k0'), undefined);
+  assert.equal(recall(`k${MAX_ENTRIES}`), MAX_ENTRIES);
+});

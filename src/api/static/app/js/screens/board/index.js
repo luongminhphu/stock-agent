@@ -25,7 +25,9 @@ export function mount(el) {
   const body = el.querySelector('[data-body]');
   let filter = currentFilter();
 
-  const store = createStore((_, signal) => get('/api/v2/screens/board', { signal }), {
+  const url = '/api/v2/screens/board';
+  const store = createStore((_, signal) => get(url, { signal }), {
+    cacheKey: url,
     isEmpty: (res) => !res?.data?.rows?.length,
   });
 

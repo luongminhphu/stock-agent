@@ -13,7 +13,8 @@ export function mount(el) {
     <nav class="subnav" aria-label="Mục trong Derivatives"><a href="#/phai-sinh" aria-current="page">Book và Hedge</a><a href="#/phai-sinh/gia-lap">Simulator</a></nav>
     <div data-body></div></section>`);
   const body = el.querySelector('[data-body]');
-  const store = createStore((_, signal) => get('/api/v2/screens/derivatives', { signal }), { isEmpty: () => false });
+  const url = '/api/v2/screens/derivatives';
+  const store = createStore((_, signal) => get(url, { signal }), { cacheKey: url, isEmpty: () => false });
   const unsubscribe = store.subscribe((state) => {
     if (!renderState(body, state, { onRetry: () => store.load(), rows: 6 })) render(body, derivativesView(state.data));
   });

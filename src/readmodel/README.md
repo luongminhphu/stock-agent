@@ -43,6 +43,11 @@ their modules. Write-side mutations must go through domain segment services.
 - Known gap: `timeline_service` thesis timelines take only `thesis_id`, no `user_id` scope
   (audit D-32 / A-17).
 
+**Screen cache (`screen_cache.py`):** the six `/api/v2/screens/*` routes keep a full result
+30–60 s per user (+ ticker / day / phase); results with `partial` panels are never cached.
+`api/screen_cache_middleware.py` evicts every screen after any successful write to `/api/`.
+Per process (S-16): bot writes do not evict it; the TTL bounds how long numbers can lag.
+
 **Screen queries for `/app` (/api/v2):** `shell_query` — market strip (index quotes, ratios
 not percents) and ticker search (accent-insensitive, the user's known tickers first).
 `board_screen` — "Danh mục": position board + natural frequency (wins/episodes) + stored plan
