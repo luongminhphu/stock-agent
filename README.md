@@ -73,7 +73,7 @@ README riêng trong `src/<segment>/README.md`; tài liệu kiến trúc (event, 
 - Job định kỳ: logic ở `src/<segment>/jobs.py`, `bot/scheduler.py` chỉ đăng ký giờ
 - Side effect ra ngoài (Discord, AI tốn tiền) chuyển dần sang bảng `outbox`, ghi cùng transaction
 - `.importlinter` có 11 contract, tất cả chặn merge (`PYTHONPATH=. lint-imports --no-cache`)
-- Mỗi PR chạm tối đa 2 segment trong `src/` (`.github/workflows/pr-check.yml`)
+- Mỗi việc một PR; trước khi tạo PR chạy `pytest`, `ruff check`, `lint-imports` (và `node --test` nếu chạm giao diện). CI chạy sau khi vào `main`, không chặn merge
 
 Hướng dẫn làm việc cho agent: skill dự án `.claude/skills/stock-backend/` và
 `.claude/skills/stock-ui/`.

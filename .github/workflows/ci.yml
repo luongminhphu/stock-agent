@@ -1,9 +1,8 @@
 name: CI
 
+# CI reports after merge only and never blocks a PR (owner decision 10/12/2026, like Infra-Cap-Ops).
 on:
   push:
-    branches: [main, "feat/**", "fix/**", "chore/**"]
-  pull_request:
     branches: [main]
   workflow_dispatch:
 

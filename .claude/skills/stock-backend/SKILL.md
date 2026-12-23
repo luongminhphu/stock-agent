@@ -29,8 +29,9 @@ Segments: `ai api bot briefing core market platform portfolio readmodel thesis w
 | `ai-no-domain` | `ai` imports no thesis/watchlist/portfolio/briefing |
 | `portfolio-independent` | `portfolio` imports no thesis/watchlist/briefing/ai |
 
-Never add `ignore_imports` to make a contract pass. `pr-check.yml` fails a PR that touches more
-than **2 segments** under `src/`; pure backend PRs never carry UI changes.
+Never add `ignore_imports` to make a contract pass. One PR per piece of work; before opening it
+run `pytest`, `ruff check src tests`, `PYTHONPATH=. lint-imports --no-cache` (and `node --test` for
+UI changes). CI runs only after merge to `main` and never blocks a PR.
 
 ## Ports instead of imports
 

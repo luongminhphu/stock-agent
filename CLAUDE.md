@@ -42,7 +42,7 @@ python -m src.bot                               # Discord bot + scheduler
 - **AI:** `ai` không chứa luật thesis/watchlist/portfolio. Chỉ `ai/agents` được gọi `ai/client`.
 - **platform không import segment nghiệp vụ.** Thứ gì cần segment (vd lịch giao dịch) thì được
   inject vào. Ngoại lệ duy nhất là `platform/bootstrap`.
-- **Mỗi PR chạm tối đa 2 segment** (`pr-check.yml`). PR backend thuần không trộn với PR giao diện.
+- **Mỗi việc một PR.** Trước khi tạo PR chạy `pytest` (gồm characterization), `ruff check src tests`, `PYTHONPATH=. lint-imports --no-cache`, và `node --test src/api/static/app/tests/*.test.js` nếu chạm giao diện. CI chỉ chạy sau khi vào `main` và không chặn merge.
 - **Contract:**
   - `.importlinter` chặn merge: 11 contract, gồm `stats-pure` (`src/stats` thuần tính toán, không
     import segment nào), `glossary-independent` (`src/glossary` chỉ dùng `platform` và
